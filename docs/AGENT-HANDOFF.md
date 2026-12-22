@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-22 16:50 +07 (Claude)
+## State 2026-12-22 16:58 +07 (Claude)
 
 - **Linux 7.3.10 boots on the phone** (first try, 2026-12-22 13:54): tar 3
   through Odin into BOOT. Console over USB NCM, RAM test passed (STATUS.md).
@@ -38,15 +38,17 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   s2mpu09-regulator, exynos9610-g3d-pd, gpu-sched, panfrost. Tools (iw,
   btmgmt, kmscube) come from an Alpine root unpacked over / in RAM; `run` has
   no script support, use `run /bin/sh FILE`.
-- **BOOT holds tar 13** = `build/work/bringup-headphones-boot.img` (flashed
-  2026-12-22 about 16:36): tar 12 plus the headphone link in the device tree.
-  Its own exynos9610-abox.ko is silent on headphones: copy the one built from
-  kernel 2e3c5df35 over /lib/modules/a51/ before loading audio, until a tar 14.
-  It also has a 50 ms UFS VCC delay that did nothing and is not in the tree.
+- **BOOT holds tar 14** = `build/work/bringup-microphones-boot.img` (flashed
+  2026-12-22 about 16:53), the same code as kernel cfca39145: the headphone
+  fixes and the microphones. No module has to be copied over any more.
 - **Headphones** play (hw:0,1; the speaker is hw:0,0). Set "Stereo1 DAC MIXL
   DAC L1 Switch", "Stereo1 DAC MIXR DAC R1 Switch" and "HPO Playback Switch"
   on, and "Headphone Playback Volume" (0-15) low: it starts at 15.
-  The speaker was heard again after this change, clear.
+- **Microphones** record from hw:0,1. Main: "RECMIX1L/R BST3 Switch", "Main
+  Mic Switch", "IN3 Boost Volume"; second: BST4, "Sub Mic Switch", IN4. For
+  both: "Stereo1 ADC L/R Mux" = ADC1 L/R, "Stereo1 ADC L1/R1 Mux" = ADC and
+  the "Stereo1 ADC MIXL/R ADC1 Switch" on. The boost starts at 0 (-12 dB) and
+  is far too quiet there; 47 (+23 dB) was usable.
 - **Suspend**: s2idle works and the power key wakes the phone. The first real
   sleep (67 s, 2026-12-22 16:01) left the panel flickering orange without a
   picture, and blanking did not bring it back. **Seen once, cause unknown, not
@@ -95,7 +97,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - Trees: `src/linux-a51`, origin github.com/baoanh1123/linux-a51, HEAD
   7961f73996236609f4a063e79384efaaa22a9b9f, unmodified, not built.
 - Kernel (owner's wish: latest stable, functions kept): `src/linux-a51-7.3`,
-  a git worktree of that clone, branch `a51-7.3`, HEAD 2e3c5df35. Published
+  a git worktree of that clone, branch `a51-7.3`, HEAD cfca39145. Published
   on the owner's word at https://github.com/PTKDrake/linux-a51 (remote
   `ptkdrake`, default branch `a51-7.3`, full upstream history).
   `src/linux-full.git` is the full bare clone; the worktree is shallow. No
