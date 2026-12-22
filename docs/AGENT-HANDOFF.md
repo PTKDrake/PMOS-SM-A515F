@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-22 14:15 +07 (Claude)
+## State 2026-12-22 14:20 +07 (Claude)
 
 - **Linux 7.3.10 boots on the phone** (first try, 2026-12-22 13:54): tar 3
   through Odin into BOOT. Console over USB NCM, RAM test passed (STATUS.md).
@@ -18,6 +18,15 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   (the first try, tar 4, stopped there). The errors about queries idn 0xd and
   0x3 in dmesg are the read-only lock at work. The console's `write` says
   "ok" for a block device because the write is only cached; look in dmesg.
+
+- Next image, built and packed, not flashed: tar 6 =
+  `build/work/bringup-modules-boot.img`, storage (read only) plus modules
+  (`FRAGMENTS="bootchain/bringup-storage.config bootchain/bringup-modules.config"`).
+  Touch: `put` and `insmod` melfas_mss100.ko, then `evread /dev/input/event1`.
+  Display: drm_dma_helper.ko, panel-samsung-ea8076.ko, unbind
+  `ca000000.framebuffer` from simple-framebuffer, exynos9610_drm.ko, in that
+  order. A new build of a module needs no flashing; a panic ends in Download
+  mode, from where Vol Down + Power starts BOOT again.
 
 - Device: Android 13 A515FXXU5GVK6, Magisk, bootloader unlocked, on the
   Windows adb server of the owner's PC (WSL2 shares it; the phone is not
@@ -34,7 +43,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - Trees: `src/linux-a51`, origin github.com/baoanh1123/linux-a51, HEAD
   7961f73996236609f4a063e79384efaaa22a9b9f, unmodified, not built.
 - Kernel (owner's wish: latest stable, functions kept): `src/linux-a51-7.3`,
-  a git worktree of that clone, branch `a51-7.3`, HEAD 2d316852d. Published
+  a git worktree of that clone, branch `a51-7.3`, HEAD 9dfb29d7a. Published
   on the owner's word at https://github.com/PTKDrake/linux-a51 (remote
   `ptkdrake`, default branch `a51-7.3`, full upstream history).
   `src/linux-full.git` is the full bare clone; the worktree is shallow. No

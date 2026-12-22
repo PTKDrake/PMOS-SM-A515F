@@ -305,7 +305,7 @@ static void serve(int c)
 
 	wr(c, "SM-A515F mainline bring-up console. Commands: dmesg, peek ADDR, dump ADDR N, "
 	      "poke ADDR VAL, memcat ADDR LEN, cat PATH, write PATH VALUE, put PATH LEN, run PATH [ARGS], "
-	      "ls DIR, evread PATH [N] [SECS], memtest MIB, reboot [download|normal]\n> ");
+	      "ls DIR, evread PATH [N] [SECS], insmod PATH [PARAMS], rmmod NAME, memtest MIB, reboot [download|normal]\n> ");
 	for (;;) {
 		r = read(c, line + n, 1);
 		if (r <= 0) return;
@@ -502,6 +502,21 @@ static void serve(int c)
 			}
 			snprintf(fbuf, sizeof(fbuf), pid < 0 ? "run: fork failed\n" :
 				 "run: exit %d signal %d\n", (st >> 8) & 0xff, st & 0x7f);
+			wr(c, fbuf);
+		} else if (!strncmp(line, "insmod ", 7) || !strncmp(line, "rmmod ", 6)) {
+			/* a driver uploaded with put; its messages are in dmesg */
+			char *arg = strchr(line, ' ') + 1, *par = strchr(arg, ' ');
+			int fd = -1;
+
+			if (line[0] == 'i') {
+				if (par) *par++ = 0;
+				fd = open(arg, O_RDONLY);
+				r = fd < 0 ? fd : __nolibc_syscall3(__NR_finit_module, fd, par ? par : "", 0);
+			} else {
+				r = __nolibc_syscall2(__NR_delete_module, arg, O_NONBLOCK);
+			}
+			if (fd >= 0) close(fd);
+			snprintf(fbuf, sizeof(fbuf), r < 0 ? "error %d\n" : "ok\n", r);
 			wr(c, fbuf);
 		} else if (!strncmp(line, "memtest ", 8)) {
 			memtest(c, parse_num(line + 8, 0));

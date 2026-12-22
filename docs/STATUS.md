@@ -26,7 +26,7 @@ Legend: ✔ verified · ◐ partly / with caveats (stated) · ✘ broken ·
 | **USB-C: gadget** | DWC3 + PHY, NCM network and the console on Windows 11, seen after 11 s, C-C cable (2026-12-22) | ✔ | — | [PLAN.md](PLAN.md) |
 | **USB-C: host, power delivery** | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **PMIC, regulators** S2MPU09 | none run on this device | — | — | [PLAN.md](PLAN.md) |
-| **Display** EA8076, 1080x2400 | simpledrm on the framebuffer S-Boot leaves on; text seen by the owner (2026-12-22). No panel driver run | ◐ | — | [PLAN.md](PLAN.md) |
+| **Display** EA8076, 1080x2400 | simpledrm on the framebuffer S-Boot leaves on; text seen by the owner (2026-12-22). No panel driver run; one is built as a module | ◐ | — | [PLAN.md](PLAN.md) |
 | **Backlight** | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **GPU** Mali-G72 MP3 | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **Touch** MSS100 | none run on this device | — | — | [PLAN.md](PLAN.md) |

@@ -15,6 +15,8 @@ small chain there instead:
 - `bringup.sh`: only the bring-up Linux and its loader, from a local kernel
   tree, before the port has a kernel aport and a U-Boot board
 - `bringup-storage.config`: adds the internal storage to it, readable only
+- `bringup-modules.config`: touch and display drivers as modules, loaded over
+  the USB console
 - `bringup-pack.sh`: packs that loader into a BOOT image with the owner's stock
   header values and DTB; the result stays on their PC
 - `bringup.config`, `initramfs.list.in`: the bring-up Linux (kernel config

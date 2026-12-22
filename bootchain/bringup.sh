@@ -6,8 +6,8 @@
 #
 # Output in OUTDIR: uniLoader (loader + Linux + device tree + init, what goes
 # into a BOOT image as the kernel), ramdisk.cpio.gz (a filler for the boot
-# image, init is inside the kernel), config, System.map, MANIFEST. It flashes
-# nothing and holds no Samsung file; bootchain/bringup-pack.sh makes the image.
+# image, init is inside the kernel), config, System.map, MANIFEST, and modules/
+# when a fragment turns modules on. It flashes nothing and holds no Samsung file; bootchain/bringup-pack.sh makes the image.
 #
 # env: WORK (default ./build/bringup), JOBS (default nproc),
 #      CCPREFIX (default "ccache " when there is a ccache),
@@ -50,6 +50,12 @@ mk olddefconfig
 lost=$(grep -E '^CONFIG_[A-Z0-9_]+=' "$W/bringup.config" | grep -vxFf "$B/.config" || true)
 [ -z "$lost" ] || { printf 'options lost in the kernel config:\n%s\n' "$lost" >&2; exit 1; }
 mk -j"$JOBS" Image "$DTB"
+rm -rf "$OUT/modules"
+if grep -qx CONFIG_MODULES=y "$B/.config"; then
+	mk -j"$JOBS" modules
+	mkdir -p "$OUT/modules"
+	while read -r o; do cp "$B/${o%.o}.ko" "$OUT/modules/"; done < "$B/modules.order"
+fi
 
 echo "== loader"
 rm -rf "$UL"; cp -r "$R/bootchain/uniLoader" "$UL"
