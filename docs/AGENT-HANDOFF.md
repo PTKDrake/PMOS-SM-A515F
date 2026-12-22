@@ -41,7 +41,9 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - **BOOT holds tar 8** = `build/work/bringup-8cpu-boot.img` (2026-12-22
   15:02): all eight cores, CPU frequency, audio as modules. Its kernel lacks
   three later fixes (HSI2C timing, voltage table reservation, dispaud-pd);
-  the next image has them, the test used live copies of the modules.
+  tar 9 = `build/work/bringup-audio-boot.img` has them, plus the DSP's
+  buffer fix (tar 8 played silence) and the WPA defaults; packed, not
+  flashed yet.
   Audio order: snd core modules, exynos9610-abox, codecs, simple-card,
   exynos9610-dispaud-pd last, `abox_boot=1` and calliope_*.bin in
   /lib/firmware. Keep `abox_verbose` off: its log makes I2C time out.
@@ -67,7 +69,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - Trees: `src/linux-a51`, origin github.com/baoanh1123/linux-a51, HEAD
   7961f73996236609f4a063e79384efaaa22a9b9f, unmodified, not built.
 - Kernel (owner's wish: latest stable, functions kept): `src/linux-a51-7.3`,
-  a git worktree of that clone, branch `a51-7.3`, HEAD b3918c941. Published
+  a git worktree of that clone, branch `a51-7.3`, HEAD 82ca625af. Published
   on the owner's word at https://github.com/PTKDrake/linux-a51 (remote
   `ptkdrake`, default branch `a51-7.3`, full upstream history).
   `src/linux-full.git` is the full bare clone; the worktree is shallow. No
