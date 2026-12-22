@@ -130,5 +130,5 @@ UAIF1 (ours is on UAIF2).
 3. In progress: flashed on 2026-12-22, USB console and `memtest 5376` pass.
    A restart from Linux reaches
    Download mode, and the storage reads (phase 4; writing stays locked).
-   Left: let the watchdog fire once on purpose; then display, touch and
-   Wi-Fi in that order, each into STATUS.md.
+   Display, brightness and touch work as modules (phase 5; keys and GPU
+   left). Left: let the watchdog fire once on purpose; then Wi-Fi.

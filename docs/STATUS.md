@@ -26,10 +26,10 @@ Legend: ✔ verified · ◐ partly / with caveats (stated) · ✘ broken ·
 | **USB-C: gadget** | DWC3 + PHY, NCM network and the console on Windows 11, seen after 11 s, C-C cable (2026-12-22) | ✔ | — | [PLAN.md](PLAN.md) |
 | **USB-C: host, power delivery** | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **PMIC, regulators** S2MPU09 | none run on this device | — | — | [PLAN.md](PLAN.md) |
-| **Display** EA8076, 1080x2400 | simpledrm on the framebuffer S-Boot leaves on; text seen by the owner (2026-12-22). No panel driver run; one is built as a module | ◐ | — | [PLAN.md](PLAN.md) |
-| **Backlight** | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Display** EA8076, 1080x2400 | DECON, DSIM and panel drivers as modules, taking over from S-Boot: test pattern right in colour and geometry (owner's photo), three off/on cycles with a panel reset, no vblank timeouts. Three bright vertical lines on the right are in the bootloader too: panel damage (2026-12-22, `logs/test-runs/2026-12-22-touch-display/`) | ◐ | — | the TE interrupt counts 0 (the hardware trigger works without it); built-in probe order and suspend untested |
+| **Backlight** | DCS 0x51; levels 10, 128 and 255 read back from the panel (0x52); the change was not judged by eye (2026-12-22, `logs/test-runs/2026-12-22-touch-display/`) | ◐ | — | [PLAN.md](PLAN.md) |
 | **GPU** Mali-G72 MP3 | none run on this device | — | — | [PLAN.md](PLAN.md) |
-| **Touch** MSS100 | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Touch** MSS100 | module over I2C, interrupt driven: all four corners, swipes and three fingers at once give the right coordinates (2026-12-22, `logs/test-runs/2026-12-22-touch-display/`) | ✔ | — | [PLAN.md](PLAN.md) |
 | **Keys, hall** | gpio-keys: Volume Up restarts into Download mode (2026-12-22, seen by the owner); the other keys and the hall sensor not tried | ◐ | — | [PLAN.md](PLAN.md) |
 | **Vibrator** | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **Wi-Fi** SCSC mx140 | none run on this device | — | — | [PLAN.md](PLAN.md) |

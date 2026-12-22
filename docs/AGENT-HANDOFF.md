@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-22 14:20 +07 (Claude)
+## State 2026-12-22 14:40 +07 (Claude)
 
 - **Linux 7.3.10 boots on the phone** (first try, 2026-12-22 13:54): tar 3
   through Odin into BOOT. Console over USB NCM, RAM test passed (STATUS.md).
@@ -13,20 +13,26 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   mirrored network the interface loses its address after some minutes.
 
 - **The storage reads** (2026-12-22, tar 5 = `bringup-storage-boot.img`,
-  UFS that only reads, STATUS.md). BOOT holds this bring-up Linux now; Android
-  needs tar 1 back. Linux 7.3 needs `lanes-per-direction = <1>` in the DT
+  UFS that only reads, STATUS.md). Linux 7.3 needs `lanes-per-direction = <1>` in the DT
   (the first try, tar 4, stopped there). The errors about queries idn 0xd and
   0x3 in dmesg are the read-only lock at work. The console's `write` says
   "ok" for a block device because the write is only cached; look in dmesg.
 
-- Next image, built and packed, not flashed: tar 6 =
-  `build/work/bringup-modules-boot.img`, storage (read only) plus modules
+- **Display, brightness and touch work** (2026-12-22, STATUS.md), loaded as
+  modules. BOOT holds tar 6 = `build/work/bringup-modules-boot.img`, storage
+  (read only) plus modules; Android needs tar 1 back
   (`FRAGMENTS="bootchain/bringup-storage.config bootchain/bringup-modules.config"`).
   Touch: `put` and `insmod` melfas_mss100.ko, then `evread /dev/input/event1`.
   Display: drm_dma_helper.ko, panel-samsung-ea8076.ko, unbind
   `ca000000.framebuffer` from simple-framebuffer, exynos9610_drm.ko, in that
   order. A new build of a module needs no flashing; a panic ends in Download
-  mode, from where Vol Down + Power starts BOOT again.
+  mode, from where Vol Down + Power starts BOOT again. The console's
+  `reboot normal` restarts into BOOT too (the owner allowed the agent to use it
+  on 2026-12-22, that day only). Pstore was empty after a panic, so stream
+  `cat /dev/kmsg` on a second connection while loading a module.
+- Fixed for 7.3 and this phone (kernel branch): DPU and DSIM are one module,
+  the DSIM bridge has its state hooks, the panel is taken over instead of
+  reset, the HS clock starts after the panel reset, DCS reads no longer hang.
 
 - Device: Android 13 A515FXXU5GVK6, Magisk, bootloader unlocked, on the
   Windows adb server of the owner's PC (WSL2 shares it; the phone is not
@@ -43,7 +49,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - Trees: `src/linux-a51`, origin github.com/baoanh1123/linux-a51, HEAD
   7961f73996236609f4a063e79384efaaa22a9b9f, unmodified, not built.
 - Kernel (owner's wish: latest stable, functions kept): `src/linux-a51-7.3`,
-  a git worktree of that clone, branch `a51-7.3`, HEAD 9dfb29d7a. Published
+  a git worktree of that clone, branch `a51-7.3`, HEAD f5efa02bb. Published
   on the owner's word at https://github.com/PTKDrake/linux-a51 (remote
   `ptkdrake`, default branch `a51-7.3`, full upstream history).
   `src/linux-full.git` is the full bare clone; the worktree is shallow. No
@@ -81,7 +87,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   `-DANDROID_TOOLS_USE_BUNDLED_FMT=ON`, Debian 13's fmt is too old). The owner
   does not want Docker used.
 - Open: [PLAN.md](PLAN.md), next step 3: provoke a watchdog reset, then
-  display, touch and Wi-Fi.
+  Wi-Fi.
 - Download mode (2026-12-22, read only, nothing flashed by heimdall): entered with
   `adb reboot download` it fails USB enumeration on the owner's PC (two ports);
   entered with the keys it enumerates as 04e8:685d, with an A-C and a C-C cable. From there Vol Down +
