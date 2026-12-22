@@ -121,10 +121,9 @@ UAIF1 (ours is on UAIF2).
 
 ## Next three steps
 
-1. Partly done 2026-12-22 (AGENT-HANDOFF.md): keys, return to Android and PIT
-   read work; heimdall itself does not yet. Prove the way back, no flashing: heimdall on the PC, Download mode by
-   keys, read the KG state, `heimdall print-pit`, restart into Android.
-   Stock firmware is on the PC, battery 83 % (2026-12-22).
+1. Done 2026-12-22: the way back is proven. Download mode by keys, return to
+   Android, PIT read, and Odin on Windows wrote BOOT back with the same
+   content (AGENT-HANDOFF.md). heimdall does not work with this bootloader.
 2. Done 2026-12-22: the bring-up loader (`bootchain/bringup.sh`) is packed
    with the stock boot.img (`bootchain/bringup-pack.sh`); the parts read back
    unchanged. Repack after every kernel or loader change.

@@ -4,12 +4,12 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-22 13:45 +07 (Claude)
+## State 2026-12-22 13:55 +07 (Claude)
 
 - Device: Android 13 A515FXXU5GVK6, Magisk, bootloader unlocked, on the
   Windows adb server of the owner's PC (WSL2 shares it; the phone is not
-  attached to WSL itself). **Nothing of ours is installed, nothing was
-  written to it.**
+  attached to WSL itself). **Nothing of ours is installed.** The only
+  write so far: its own BOOT image, written back with Odin (below).
 - Incident: `firmware-snapshot --root` read debugfs `clk_summary` and the
   stock kernel panicked and rebooted; Android came back by itself. Debugfs is
   now behind `--debugfs`; the second run was clean.
@@ -59,7 +59,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   does not want Docker used.
 - Open: [PLAN.md](PLAN.md), next steps 1 and 3: prove the way back, then
   flash BOOT and test (step 2, packing, is done).
-- Download mode (2026-12-22, read only, nothing flashed): entered with
+- Download mode (2026-12-22, read only, nothing flashed by heimdall): entered with
   `adb reboot download` it fails USB enumeration on the owner's PC (two ports);
   entered with the keys it enumerates as 04e8:685d, with an A-C and a C-C cable. From there Vol Down +
   Power returns to Android (seen after the adb entry). usbipd: `bind --force` is done, a new
@@ -73,14 +73,19 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   read-only client that also skips the "file part size" request (0x64/5) and
   heimdall's 3 s pause read the PIT at once, so one of these two is the
   likely cause; not tested. In one Download mode entry only the first session
-  answered. **No flash before a tool has written BOOT successfully.** Next: Odin on
-  Windows, first writing back the boot image the phone already has. Tars for
-  it are on the owner's PC in `Downloads/a51-odin` (Samsung files, never
-  publish).
+  answered. **Odin works** (2026-12-22, v3.14.1 on Windows,
+  `Odin3 v3.14.1.exe` SHA-256 93e57dab07f0...; `Downloads/Odin3_v3.14.1_check`):
+  it wrote the phone's own Magisk boot image to BOOT, Android came back, root
+  works and BOOT reads back identical. The "3.14.4" from samfw is 3.14.1 with
+  changed resources; do not use it. Tars, one `boot.img` each, AP slot, Auto
+  Reboot and F. Reset Time only, are in `Downloads/a51-odin` (Samsung files,
+  never publish): 1 = Magisk Android (the way back), 2 = stock, 3 = the
+  bring-up Linux, **not flashed yet**.
 - The panel shows vertical white stripes on the right in the bootloader too:
   most likely damaged hardware, not a display driver bug.
-- Waiting for the owner: the KG STATE line of the Download screen, if it is
-  shown; whether the stripes are old; later, a separate yes for the first flash.
+- KG STATE: Checking (read by the owner on the key-entered screen).
+- Waiting for the owner: a yes for the first flash of tar 3; whether the
+  stripes are old.
 
 ## Who / what
 
