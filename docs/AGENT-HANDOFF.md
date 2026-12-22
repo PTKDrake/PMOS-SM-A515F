@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-22 16:05 +07 (Claude)
+## State 2026-12-22 16:10 +07 (Claude)
 
 - **Linux 7.3.10 boots on the phone** (first try, 2026-12-22 13:54): tar 3
   through Odin into BOOT. Console over USB NCM, RAM test passed (STATUS.md).
@@ -38,6 +38,9 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   s2mpu09-regulator, exynos9610-g3d-pd, gpu-sched, panfrost. Tools (iw,
   btmgmt, kmscube) come from an Alpine root unpacked over / in RAM; `run` has
   no script support, use `run /bin/sh FILE`.
+- **Suspend**: s2idle slept 67 s and woke by the power key (2026-12-22 16:01),
+  but the panel came back flickering orange without a picture; after 5 s of
+  pm_test it was fine. Being narrowed down: off time or the real sleep.
 - **BOOT holds tar 11** = `build/work/bringup-torch-boot.img` (2026-12-22
   15:54): eight cores, CPU frequency, WPA by default, speaker, torch
   (/sys/class/leds/white:torch), vibrator (gpio-vibra.ko). Unloading
