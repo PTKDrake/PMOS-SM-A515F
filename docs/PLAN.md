@@ -20,7 +20,7 @@ is a reference for behaviour, not a base.
 | Bootloader unlock on the current firmware | **Solved**: unlocked, boots a modified BOOT today (HARDWARE.md, this unit) | nothing to do; never flash vbmeta |
 | KnoxGuard / carrier lock | CSC XXV; KG STATE: Checking (2026-12-22), Odin writes a custom BOOT and it runs | look at it again if a flash is refused |
 | **Hypervisor memory** | S-Boot reserves two uH regions only in its own DT. linux-a51 boots a static DT and reserves neither (checked in our clone at 7961f7399). On a 4 GB unit that gave silent resets, cured by reserving them (galaxy-a51-mainline docs/port-notes.md). Probably also linux-a51's unsolved "instant reboot" (our inference) | in our branch; 5376 MiB `memtest` passed on 2026-12-22. Reserved: 0x87000000 + 0x200000 and **0x9_7de00000 + 0x2200000**. The published patch has the 4 GB address: do not copy it |
-| **Boot chain to systemd-boot** | Duranium needs EFI. uniLoader gives none; the vendored U-Boot has no Exynos 9610 clocks or UFS, and a troika U-Boot stops at "no ufs yet" (mainline research). An EDK2 port for the A51 exists, never shown to start Linux (trees research) | the largest gap before a first Duranium image: phase 6, started early and in parallel |
+| **Boot chain to systemd-boot** | Duranium needs EFI. uniLoader gives none; the vendored U-Boot now has the A51 with UFS, tested read only; a troika U-Boot stops at "no ufs yet" (mainline research). An EDK2 port for the A51 exists, never shown to start Linux (trees research) | the largest gap before a first Duranium image: phase 6, started early and in parallel |
 | Base tree is abandoned and squashed | linux-a51: author's phone broke, 6.18.58 imported as one commit, 120 commits | we own the kernel; split into reviewable patches when rebasing |
 | Kernel base | the owner wants the latest stable (2026-12-22). linux-a51 merged onto 7.3.10 builds completely, nothing booted yet; dw_mmc, ACPM/mailbox and the display, Wi-Fi and audio glue had to be adapted | bring up on 7.3.10; keep the untouched 6.18.58 tree to compare when a block fails. The aport's `_base` downloads from torvalds/linux, which has no stable tags: change its source before the first export |
 | Upstream pin table is wrong | 7.3's exynos9610 pinctrl puts the `gpa2` filter register at 0x0c; Samsung's source has 0x10 (LineageOS kernel, `pinctrl-exynos.c:434`), and it lacks the wake-up mask data | our branch keeps linux-a51's tables; check this on every kernel update |
@@ -133,4 +133,5 @@ UAIF1 (ours is on UAIF2).
    Display, brightness, touch, GPU, Wi-Fi scan, Bluetooth, charger and PMIC
    work as modules, so do all eight cores, CPU frequency and a Wi-Fi join
    (STATUS.md). Left: hearing the speaker, suspend, a provoked watchdog
-   reset; then phase 6.
+   reset. Phase 6 has started: U-Boot runs and reads the UFS; next
+   systemd-boot and a UKI from RAM, then UFS writes (ask the owner first).
