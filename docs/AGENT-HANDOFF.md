@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-22 17:32 +07 (Claude)
+## State 2026-12-22 17:36 +07 (Claude)
 
 - **Linux 7.3.10 boots on the phone** (first try, 2026-12-22 13:54): tar 3
   through Odin into BOOT. Console over USB NCM, RAM test passed (STATUS.md).
@@ -47,9 +47,15 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   away from 0xa0000000 (voltage table) and the hypervisor's ranges:
   `exynos9611_a51_dram_banks()`. The build in BOOT starts U-Boot at every
   boot, so reaching Linux takes two presses of the power key.
-- **In work**: systemd-boot and a UKI over EFI without writing to the phone.
-  A module copies a disk image into free RAM and restarts, U-Boot boots from
-  it (`ramdisk` in a51.env; tar 18, not flashed yet).
+- **In work, stopped for the night 2026-12-22**: systemd-boot and a UKI over
+  EFI without writing to the phone. Built, **not tested**: tar 18
+  (`18-efi-thu.tar` = `build/work/bringup-efi-boot.img`), whose U-Boot looks for a disk image in RAM (`ramdisk` in
+  a51.env). Next: the owner flashes tar 18; from Linux put the module
+  a51_ramdisk.ko and disk.img (both in `build/work/atools`, `rdsk/` and
+  `efi/`; `efi/mkdisk.sh` makes the image) on the phone, `insmod` with
+  `dry=1` first (ends in EAGAIN on purpose), then without: it copies the
+  image to free RAM and restarts. Ask the owner before that restart: their
+  permission was for 2026-12-22, and somebody has to press the power key.
 - **BOOT holds tar 17** = `build/work/bringup-chain-boot.img` (flashed
   2026-12-22 about 17:22): U-Boot and the kernel be7e48b08. It has the headphone
   and microphone work.
