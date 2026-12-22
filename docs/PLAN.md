@@ -123,11 +123,10 @@ UAIF1 (ours is on UAIF2).
 
 1. Prove the way back, no flashing: heimdall on the PC, Download mode by
    keys, read the KG state, `heimdall print-pit`, restart into Android.
-   Stock firmware package on the PC first; battery above 60 %.
-2. Pack the bring-up loader (`bootchain/bringup.sh`, built 2026-12-22) into a
-   BOOT image with `bootchain/bringup-pack.sh` and the boot.img of the stock
-   firmware. Tried with the Magisk boot.img of the snapshot: the parts read
-   back unchanged.
+   Stock firmware is on the PC, battery 83 % (2026-12-22).
+2. Done 2026-12-22: the bring-up loader (`bootchain/bringup.sh`) is packed
+   with the stock boot.img (`bootchain/bringup-pack.sh`); the parts read back
+   unchanged. Repack after every kernel or loader change.
 3. Flash it to BOOT only, on the owner's yes; USB console; let the watchdog
    fire once on purpose; `memtest 4096`; then storage, display, touch and
    Wi-Fi in that order, each into STATUS.md.

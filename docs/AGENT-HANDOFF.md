@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-22 11:30 +07 (Claude)
+## State 2026-12-22 11:50 +07 (Claude)
 
 - Device: Android 13 A515FXXU5GVK6, Magisk, bootloader unlocked, on the
   Windows adb server of the owner's PC (WSL2 shares it; the phone is not
@@ -36,10 +36,13 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   uniLoader + kernel + `initramfs/init.c`, RAM only; last output in
   `build/work/bringup-out`. No driver for storage, PMIC, charger, CPU clocks
   or panel is in it (checked in System.map). The console was tried on the PC
-  (upload, run, memtest), USB and the watchdog were not. A draft
-  BOOT image packed with the snapshot's Magisk boot.img is at
-  `build/work/bringup-boot-draft.img`, never flashed; repack it with the stock
-  boot.img (`bootchain/bringup-pack.sh`). `bootchain.enabled` stays false.
+  (upload, run, memtest), USB and the watchdog were not. The BOOT
+  image, packed with the stock boot.img, is `build/work/bringup-boot.img`,
+  **never flashed**.
+- Stock firmware: `firmware/stock/A515FXXU5GVK6-XXV/` (CSC A515FOLM5GVK6),
+  images in `img/`. Checksums and AVB signatures are good; dtbo and recovery
+  are identical to the phone's, vbmeta too apart from a 64-byte trailer; boot differs only by the Magisk patch (kernel and
+  ramdisk), its DTB section is the same. `bootchain.enabled` stays false.
 - CI after the push of 2026-12-22: check, images (nothing to build) and
   bootchain pass; pages fails because `pmos/sysupdate-public-key.asc` does not
   exist until `scripts/new-signing-key` is run (the owner's step).
@@ -54,12 +57,11 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   from the android-tools 37.0.1 source (github.com/nmeum/android-tools; needs
   `-DANDROID_TOOLS_USE_BUNDLED_FMT=ON`, Debian 13's fmt is too old). The owner
   does not want Docker used.
-- Open: the next three steps of [PLAN.md](PLAN.md): prove the way back;
-  pack the bring-up loader into a BOOT image; flash BOOT and test.
-- Waiting for the owner: charge the phone (9 % at 09:43), download the stock
-  firmware for A515FXXU5GVK6, a PC setup that can run heimdall (WSL needs
-  usbipd with a forced bind because of UsbDk; a native Linux PC is simpler),
-  then the Download mode keys.
+- Open: [PLAN.md](PLAN.md), next steps 1 and 3: prove the way back, then
+  flash BOOT and test (step 2, packing, is done).
+- Waiting for the owner: a yes to restart into Download mode; usbipd in an
+  Administrator PowerShell (`bind --force`, then `attach --wsl`) once the
+  phone shows up as 04e8:685d; later, a separate yes for the first flash.
 
 ## Who / what
 
