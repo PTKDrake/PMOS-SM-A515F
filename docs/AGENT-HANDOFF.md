@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-22 16:10 +07 (Claude)
+## State 2026-12-22 16:25 +07 (Claude)
 
 - **Linux 7.3.10 boots on the phone** (first try, 2026-12-22 13:54): tar 3
   through Odin into BOOT. Console over USB NCM, RAM test passed (STATUS.md).
@@ -38,13 +38,20 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   s2mpu09-regulator, exynos9610-g3d-pd, gpu-sched, panfrost. Tools (iw,
   btmgmt, kmscube) come from an Alpine root unpacked over / in RAM; `run` has
   no script support, use `run /bin/sh FILE`.
-- **Suspend**: s2idle slept 67 s and woke by the power key (2026-12-22 16:01),
-  but the panel came back flickering orange without a picture; after 5 s of
-  pm_test it was fine. Once in that state,
-  blanking for 5 or 60 s does not bring it back; the panel GPIOs and the TE
-  pin are right. Next test: does a second blank fail without any sleep?
-  Reading 0x148e00b4-0x148e00dc, 0x14811000-c or 0x148b0000-1c with the peek
-  module, one of them, reset the phone: do not.
+- **Suspend**: s2idle works and the power key wakes the phone. The first real
+  sleep (67 s, 2026-12-22 16:01) left the panel flickering orange without a
+  picture, and blanking for 5 and 60 s did not bring it back. **Not reproduced
+  since, not fixed**: picture back (owner looked) after blanking 5/5/60 s,
+  pm_test platform for 5 s, 67 s and with a power key press, and a second real
+  sleep of 39 s; then 30 platform cycles with DECON's frame counter running at
+  62/s each time. The logs of the bad and a good resume read the same.
+  What only the bad boot had: three suspend tests before the display driver was
+  loaded, and PM call tracing. Try that order next. If it happens again, leave
+  the phone as it is and read
+  `/sys/kernel/debug/148b0000.display-controller/trigger` twice (kernel
+  0d4157798; tar 11 has the older module): is frame_count moving?
+  A batch of peeks over 0x148e00b4-0x148e00dc, 0x14811000-c and 0x148b0000-1c
+  reset the phone: do not repeat it with the peek module.
 - **BOOT holds tar 11** = `build/work/bringup-torch-boot.img` (2026-12-22
   15:54): eight cores, CPU frequency, WPA by default, speaker, torch
   (/sys/class/leds/white:torch), vibrator (gpio-vibra.ko). Unloading
@@ -75,7 +82,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - Trees: `src/linux-a51`, origin github.com/baoanh1123/linux-a51, HEAD
   7961f73996236609f4a063e79384efaaa22a9b9f, unmodified, not built.
 - Kernel (owner's wish: latest stable, functions kept): `src/linux-a51-7.3`,
-  a git worktree of that clone, branch `a51-7.3`, HEAD 72c9695db. Published
+  a git worktree of that clone, branch `a51-7.3`, HEAD 0d4157798. Published
   on the owner's word at https://github.com/PTKDrake/linux-a51 (remote
   `ptkdrake`, default branch `a51-7.3`, full upstream history).
   `src/linux-full.git` is the full bare clone; the worktree is shallow. No
