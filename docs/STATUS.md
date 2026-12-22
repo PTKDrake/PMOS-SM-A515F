@@ -14,12 +14,12 @@ Legend: ✔ verified · ◐ partly / with caveats (stated) · ✘ broken ·
 
 | Block (stock spec) | Driver / state | Bring-up | Duranium | What is left |
 |---|---|---|---|---|
-| **CPU** 4x A53 + 4x A73 | 7.3.10, PSCI; the four A53 at the boot clock (2026-12-22, `logs/test-runs/2026-12-22-first-boot`). The A73 refuse to come up after boot ("Detected conflict for capability 82 (Spectre-v2)"): they have to be there from the start (`logs/test-runs/2026-12-22-wifi/`) | ◐ | — | boot without `maxcpus=4` |
-| **CPU frequency** | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **CPU** 4x A53 + 4x A73 | 7.3.10, PSCI: all eight cores from boot (2026-12-22, `logs/test-runs/2026-12-22-8cpu-audio/`). The A73 cannot be brought up later (Spectre-v2 capability conflict) | ✔ | — | [PLAN.md](PLAN.md) |
+| **CPU frequency** | exynos9610-cpuclk: 403-1742 MHz and 936-2314 MHz with this chip's own voltages from the bootloader's table; 24 s of load on eight cores throttles at about 90 °C and recovers (2026-12-22, `logs/test-runs/2026-12-22-8cpu-audio/`) | ◐ | — | a longer soak, the idle power it saves |
 | **CPU idle, suspend** | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **Clocks (CMU)** | enough for USB, timers and the watchdog, with `clk_ignore_unused` (2026-12-22) | ◐ | — | [PLAN.md](PLAN.md) |
 | **Pinctrl, GPIO** | none run on this device | — | — | [PLAN.md](PLAN.md) |
-| **UART, I2C, SPI (USI)** | the I2C buses of touch and SM5713 work (2026-12-22, `logs/test-runs/2026-12-22-wifi/`) | ◐ | — | the rest |
+| **UART, I2C, SPI (USI)** | the I2C buses of touch, SM5713, RT5665 and, with the USI v2 timing, RT5510 (HSI2C) work (2026-12-22, `logs/test-runs/2026-12-22-8cpu-audio/`) | ◐ | — | the rest |
 | **RAM** 6 GB | 5.8 GB seen; 5376 MiB written and read back without an error, with the hypervisor's regions reserved (2026-12-22, `logs/test-runs/2026-12-22-first-boot`) | ✔ | — | [PLAN.md](PLAN.md) |
 | **Storage (UFS)** 128 GB | read only (`SCSI_UFS_READ_ONLY`): all partitions listed, BOOT (sda12) read twice, both identical to the image flashed, 42 MB/s, no link errors; a write to BOOT was refused by the driver. Writing never tried (2026-12-22, `logs/test-runs/2026-12-22-ufs-read-only/`) | ◐ | — | [PLAN.md](PLAN.md) |
 | **microSD** | the host controller comes up and gets its rails; no card seen, none known to be in (2026-12-22, `logs/test-runs/2026-12-22-wifi/`) | ◐ | — | a card |
@@ -32,13 +32,13 @@ Legend: ✔ verified · ◐ partly / with caveats (stated) · ✘ broken ·
 | **Touch** MSS100 | module over I2C, interrupt driven: all four corners, swipes and three fingers at once give the right coordinates (2026-12-22, `logs/test-runs/2026-12-22-touch-display/`) | ✔ | — | [PLAN.md](PLAN.md) |
 | **Keys, hall** | gpio-keys: Volume Up restarts into Download mode (2026-12-22, seen by the owner); the other keys and the hall sensor not tried | ◐ | — | [PLAN.md](PLAN.md) |
 | **Vibrator** | none run on this device | — | — | [PLAN.md](PLAN.md) |
-| **Wi-Fi** SCSC mx140 | the driver loads the owner's own firmware (Android's, S620 2022-11-23), wlan0 finds 21 access points on 2.4 and 5 GHz (2026-12-22, `logs/test-runs/2026-12-22-wifi/`) | ◐ | — | joining a network |
-| **Bluetooth** SCSC mx140 | hci0 powers on; discovery finds LE and BR/EDR devices (2026-12-22, `logs/test-runs/2026-12-22-wifi/`). The address is a constant | ◐ | — | pairing, audio, an address per phone |
-| **Audio: headphones, speaker** ABOX, RT5665, RT5510 | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Wi-Fi** SCSC mx140 | the driver loads the owner's own firmware (Android's, S620 2022-11-23); WPA2 join, DHCP, 10 of 10 pings, 13 MB downloaded twice at 0.5-1 MB/s on 2.4 GHz (2026-12-22, `logs/test-runs/2026-12-22-8cpu-audio/`). Needs `rx_chain_frame=1 send_pmk=0` | ◐ | — | 5 GHz (the first join there timed out once), speed, WPA3, suspend |
+| **Bluetooth** SCSC mx140 | hci0 powers on; discovery finds LE and BR/EDR devices (2026-12-22, `logs/test-runs/2026-12-22-wifi/`). The address follows the random Wi-Fi one | ◐ | — | pairing, audio, a lasting address per phone |
+| **Audio: headphones, speaker** ABOX, RT5665, RT5510 | the ABOX DSP starts the owner's calliope firmware, the RT5510 answers, card "Galaxy A51" plays a WAV without an error (2026-12-22, `logs/test-runs/2026-12-22-8cpu-audio/`); not listened to yet. RT5665 answers, no link for it | ◐ | — | listen to the speaker; headphones |
 | **Audio: microphones** | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **Battery, charger** SM5713 | gauge, cable type (SDP) and charger: 95 %, 4.13 V, 31 °C, charging at the 500 mA USB limit, float 4.35 V as in the stock DT (2026-12-22, `logs/test-runs/2026-12-22-wifi/`) | ◐ | — | a full charge, a wall charger, the temperature limits |
 | **Flashlight** SM5713 | none run on this device | — | — | [PLAN.md](PLAN.md) |
-| **Thermal** | TMU and battery sensors: 33.5 °C and 31 °C at idle (2026-12-22, `logs/test-runs/2026-12-22-wifi/`) | ◐ | — | the trip points under load |
+| **Thermal** | TMU and battery sensors; the CPU cooling devices hold eight loaded cores at about 90 °C (2026-12-22, `logs/test-runs/2026-12-22-8cpu-audio/`) | ◐ | — | the GPU as a cooling device, the case temperature |
 | **Sensors** accel, gyro, magnetometer, light behind CHUB | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **Grip sensors** A96T3X6 | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **Cameras** IMX582, HI1336, 2x GC5035, IMX616 | none run on this device | — | — | [PLAN.md](PLAN.md) |

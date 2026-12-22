@@ -131,5 +131,6 @@ UAIF1 (ours is on UAIF2).
    A restart from Linux reaches
    Download mode, and the storage reads (phase 4; writing stays locked).
    Display, brightness, touch, GPU, Wi-Fi scan, Bluetooth, charger and PMIC
-   work as modules (STATUS.md). Left: all eight cores from boot, CPU
-   frequency, audio, suspend, a provoked watchdog reset; then phase 6.
+   work as modules, so do all eight cores, CPU frequency and a Wi-Fi join
+   (STATUS.md). Left: hearing the speaker, suspend, a provoked watchdog
+   reset; then phase 6.
