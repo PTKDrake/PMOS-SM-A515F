@@ -61,19 +61,22 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   flash BOOT and test (step 2, packing, is done).
 - Download mode (2026-12-22, read only, nothing flashed): entered with
   `adb reboot download` it fails USB enumeration on the owner's PC (two ports);
-  entered with the keys it enumerates as 04e8:685d. From there Vol Down +
+  entered with the keys it enumerates as 04e8:685d, with an A-C and a C-C cable. From there Vol Down +
   Power returns to Android (seen after the adb entry). usbipd: `bind --force` is done, a new
-  entry needs only `usbipd attach --wsl --busid 1-1`. The phone's PIT is read
+  entry needs only `usbipd attach --wsl --busid N` (bound: ports 1-1 and 3-1;
+  Odin needs them unbound). The phone's PIT is read
   (`firmware/stock/A515FXXU5GVK6-XXV/phone.pit`) and matches the stock one.
-- **heimdall 2.1.0 does not work here yet**: over usbipd it opens a session,
-  then gets no answer to the PIT request, and the bootloader hangs until the
-  next key entry. A small read-only client that sends no empty transfers, no
-  USB reset and no file part size read the PIT at once; which of the three
-  matters is not known. `src/heimdall` (branch `no-empty-transfers`,
-  uncommitted) can switch the first two off with HEIMDALL_NO_EMPTY=1 and
-  HEIMDALL_NO_RESET=1; built, not tried. One handshake per entry: a second one
-  got no answer. **No flash before a tool can write BOOT back.** Odin on
-  Windows is the other route, not tried.
+- **heimdall 2.1.0 does not work here**: over usbipd it opens a session, then
+  gets no answer to the PIT request, and the bootloader hangs until the next
+  key entry. The same with a build that sends no empty transfers and no USB
+  reset (`src/heimdall`, branch `no-empty-transfers`, uncommitted). A small
+  read-only client that also skips the "file part size" request (0x64/5) and
+  heimdall's 3 s pause read the PIT at once, so one of these two is the
+  likely cause; not tested. In one Download mode entry only the first session
+  answered. **No flash before a tool has written BOOT successfully.** Next: Odin on
+  Windows, first writing back the boot image the phone already has. Tars for
+  it are on the owner's PC in `Downloads/a51-odin` (Samsung files, never
+  publish).
 - The panel shows vertical white stripes on the right in the bootloader too:
   most likely damaged hardware, not a display driver bug.
 - Waiting for the owner: the KG STATE line of the Download screen, if it is
