@@ -46,7 +46,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - **Headphones** play (hw:0,1; the speaker is hw:0,0). Set "Stereo1 DAC MIXL
   DAC L1 Switch", "Stereo1 DAC MIXR DAC R1 Switch" and "HPO Playback Switch"
   on, and "Headphone Playback Volume" (0-15) low: it starts at 15.
-  The speaker has not been heard since this change.
+  The speaker was heard again after this change, clear.
 - **Suspend**: s2idle works and the power key wakes the phone. The first real
   sleep (67 s, 2026-12-22 16:01) left the panel flickering orange without a
   picture, and blanking did not bring it back. **Seen once, cause unknown, not
