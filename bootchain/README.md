@@ -12,6 +12,8 @@ small chain there instead:
   of the exynos-linux ports. A fix here reaches every device repo through
   GitHub's Sync fork. The board is picked by `bootchain.u_boot_defconfig`,
   `uniloader_defconfig` and `dtb` in config.toml
+- `bringup.sh`: only the bring-up Linux and its loader, from a local kernel
+  tree, before the port has a kernel aport and a U-Boot board
 - `bringup.config`, `initramfs.list.in`: the bring-up Linux (kernel config
   fragment, initramfs file list)
 - the payload is published as the `bootchain.tag` release, signed like the

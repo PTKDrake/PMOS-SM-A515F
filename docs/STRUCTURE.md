@@ -48,7 +48,8 @@ pmos/
   duranium/patches/ BASE  generic duranium-build hooks
   duranium/contrib/       the port's image build layer (-> contrib/<id>/)
   sysupdate-public-key.asc  VERIFIED
-bootchain/                BOOT payload: build.sh, the vendored u-boot/ and uniLoader/
+bootchain/                BOOT payload: build.sh, the vendored u-boot/ and uniLoader/;
+                          bringup.sh: the RAM-only bring-up loader from a kernel tree
 initramfs/                bring-up Linux init (nolibc), optional
 docs/                     this, CONFIG, PORTING, RELEASES, INSTALL, STATUS,
                           HARDWARE, PLAN, FIRMWARE, TESTPLAN, AGENT-HANDOFF
