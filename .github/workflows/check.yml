@@ -43,7 +43,7 @@ jobs:
       - name: No unfilled template values in a port
         run: |
           [ "$(scripts/config get project.template)" = true ] && exit 0
-          ! git grep -nE '@(VENDOR|CODENAME|DEVICE_ID|SOC|MODEL|DEVICE_NAME)@' -- ':!docs/PORTING.md' ':!scripts/init-device'
+          ! git grep -nE '@(VENDOR|CODENAME|DEVICE_ID|SOC|MODEL|DEVICE_NAME)@' -- ':!docs/PORTING.md' ':!scripts/init-device' ':!bootchain/u-boot' ':!bootchain/uniLoader'
 
   # the installer's offline suite needs the Android image tools (mkbootimg,
   # avbtool, lpmake, simg2img): Fedora's android-tools has them all

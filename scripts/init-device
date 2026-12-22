@@ -126,7 +126,9 @@ def main():
     ]
     edits = {}
     for f in git_files():
-        if f in SKIP or f == "config.toml":
+        # vendored trees are not ours to fill in (U-Boot's mxs Makefile has a
+        # sed "s@VENDOR@...")
+        if f in SKIP or f == "config.toml" or f.startswith(("bootchain/u-boot/", "bootchain/uniLoader/")):
             continue
         p = ROOT / f
         try:

@@ -5,6 +5,7 @@
 """
 import json
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -26,11 +27,13 @@ def run(*args, text=None, env=None):
 
 
 def port(**over):
-    """The template's config.toml as a filled-in port."""
+    """config.toml as a fictional port, in the template and in a real port."""
     t = (ROOT / "config.toml").read_text()
-    t = t.replace("template = true", "template = false")
-    t = t.replace('vendor = "vendor"', 'vendor = "samsung"').replace('codename = "codename"', 'codename = "testtab"')
-    t = t.replace('soc = "exynosxxxx"', 'soc = "exynos9999"')
+    for key, value in (("template", "false"), ("repo", '"exynos-linux/device-template"'),
+                       ("vendor", '"samsung"'), ("codename", '"testtab"'), ("name", '"Example tablet"'),
+                       ("soc", '"exynos9999"')):
+        # the first one: [project] and [device] come before [installer] name
+        t = re.sub(rf"^{key} = \S.*?(?=\s*(#.*)?$)", lambda m: f"{key} = {value}", t, count=1, flags=re.M)
     for a, b in over.items():
         t = t.replace(a, b)
     return t
