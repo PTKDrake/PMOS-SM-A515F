@@ -91,7 +91,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - The panel shows vertical white stripes on the right in the bootloader too:
   most likely damaged hardware, not a display driver bug.
 - KG STATE: Checking (read by the owner on the key-entered screen).
-- Not tried yet: keys, a restart from Linux, a provoked watchdog reset.
+- Volume Up in the bring-up Linux restarts into Download mode (2026-12-22).
+  Not tried yet: a provoked watchdog reset.
 - Waiting for the owner: whether the stripes are old.
 
 ## Who / what

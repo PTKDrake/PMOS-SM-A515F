@@ -128,6 +128,6 @@ UAIF1 (ours is on UAIF2).
    with the stock boot.img (`bootchain/bringup-pack.sh`); the parts read back
    unchanged. Repack after every kernel or loader change.
 3. In progress: flashed on 2026-12-22, USB console and `memtest 5376` pass.
-   Left: restart into Download mode from Linux, let the watchdog fire once on
-   purpose; then storage, display, touch and Wi-Fi in that order, each into
+   A restart from Linux reaches
+   Download mode. Left: let the watchdog fire once on purpose; then storage, display, touch and Wi-Fi in that order, each into
    STATUS.md.

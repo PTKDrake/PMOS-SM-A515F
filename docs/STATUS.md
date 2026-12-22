@@ -30,7 +30,7 @@ Legend: ✔ verified · ◐ partly / with caveats (stated) · ✘ broken ·
 | **Backlight** | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **GPU** Mali-G72 MP3 | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **Touch** MSS100 | none run on this device | — | — | [PLAN.md](PLAN.md) |
-| **Keys, hall** | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Keys, hall** | gpio-keys: Volume Up restarts into Download mode (2026-12-22, seen by the owner); the other keys and the hall sensor not tried | ◐ | — | [PLAN.md](PLAN.md) |
 | **Vibrator** | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **Wi-Fi** SCSC mx140 | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **Bluetooth** SCSC mx140 | none run on this device | — | — | [PLAN.md](PLAN.md) |
@@ -61,4 +61,4 @@ PLAN.md, not here.
 | USB debug layer in dev images | — |
 | Updates from the channels (systemd-sysupdate, boot counting) | — |
 | Suspend | — |
-| Hang recovery (watchdog, fallback) | — (bring-up: the loader's watchdog is taken over and fed, Download mode is armed; no reset provoked yet) |
+| Hang recovery (watchdog, fallback) | — (bring-up: the loader's watchdog is taken over and fed, an orderly restart reaches Download mode, 2026-12-22; no watchdog reset provoked yet) |
