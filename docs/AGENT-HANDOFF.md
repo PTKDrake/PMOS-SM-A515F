@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-22 15:35 +07 (Claude)
+## State 2026-12-22 15:50 +07 (Claude)
 
 - **Linux 7.3.10 boots on the phone** (first try, 2026-12-22 13:54): tar 3
   through Odin into BOOT. Console over USB NCM, RAM test passed (STATUS.md).
@@ -38,16 +38,17 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   s2mpu09-regulator, exynos9610-g3d-pd, gpu-sched, panfrost. Tools (iw,
   btmgmt, kmscube) come from an Alpine root unpacked over / in RAM; `run` has
   no script support, use `run /bin/sh FILE`.
-- **BOOT holds tar 8** = `build/work/bringup-8cpu-boot.img` (2026-12-22
-  15:02): all eight cores, CPU frequency, audio as modules. Its kernel lacks
-  three later fixes (HSI2C timing, voltage table reservation, dispaud-pd);
-  tar 9 = `build/work/bringup-audio-boot.img` has them, plus the DSP's
-  buffer fix (tar 8 played silence) and the WPA defaults; packed, not
-  flashed yet.
+- **BOOT holds tar 9** = `build/work/bringup-audio-boot.img` (2026-12-22
+  15:38): eight cores, CPU frequency, WPA by default, and **the speaker
+  plays** once the mixer format is set by hand (the owner heard it, with some
+  noise). Tar 10 = `build/work/bringup-speaker-boot.img` sets it in the
+  driver, reads the real play position (the noise, probably), empties the
+  I2C FIFO before reads and lets the volume be set while idle; packed, not
+  flashed yet. Unloading snd-soc-simple-card after a replay oopsed (NULL
+  pointer, not understood): do not swap audio modules live.
   Audio order: snd core modules, exynos9610-abox, codecs, simple-card,
   exynos9610-dispaud-pd last, `abox_boot=1` and calliope_*.bin in
   /lib/firmware. Keep `abox_verbose` off: its log makes I2C time out.
-  Wi-Fi: `rx_chain_frame=1 send_pmk=0`, else the WPA handshake fails.
 - Every restart stops at the bootloader's unlock warning until somebody
   presses the power key (owner, 2026-12-22): tell them before restarting.
 - Fixed for 7.3 and this phone (kernel branch): DPU and DSIM are one module,
@@ -69,7 +70,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - Trees: `src/linux-a51`, origin github.com/baoanh1123/linux-a51, HEAD
   7961f73996236609f4a063e79384efaaa22a9b9f, unmodified, not built.
 - Kernel (owner's wish: latest stable, functions kept): `src/linux-a51-7.3`,
-  a git worktree of that clone, branch `a51-7.3`, HEAD 82ca625af. Published
+  a git worktree of that clone, branch `a51-7.3`, HEAD e463099c2. Published
   on the owner's word at https://github.com/PTKDrake/linux-a51 (remote
   `ptkdrake`, default branch `a51-7.3`, full upstream history).
   `src/linux-full.git` is the full bare clone; the worktree is shallow. No
