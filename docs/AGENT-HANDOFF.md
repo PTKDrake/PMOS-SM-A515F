@@ -52,6 +52,12 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   0d4157798; tar 11 has the older module): is frame_count moving?
   A batch of peeks over 0x148e00b4-0x148e00dc, 0x14811000-c and 0x148b0000-1c
   reset the phone: do not repeat it with the peek module.
+- **Tar 12 is built, not flashed** (`build/work/bringup-sleep-boot.img`): tar 11
+  plus kernel 1a64f3420: UFS turns its link off in suspend (the hibern8 exit had
+  failed on every resume; level 5 set by hand on tar 11 resumed cleanly 3 of 3,
+  with one UIC data link error reported each time) and the pipe state in
+  debugfs. Check after flashing: spm_lvl reads 5, a resume without "hibern8
+  exit failed", a 64 MB read, then a real sleep.
 - **BOOT holds tar 11** = `build/work/bringup-torch-boot.img` (2026-12-22
   15:54): eight cores, CPU frequency, WPA by default, speaker, torch
   (/sys/class/leds/white:torch), vibrator (gpio-vibra.ko). Unloading
@@ -82,7 +88,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - Trees: `src/linux-a51`, origin github.com/baoanh1123/linux-a51, HEAD
   7961f73996236609f4a063e79384efaaa22a9b9f, unmodified, not built.
 - Kernel (owner's wish: latest stable, functions kept): `src/linux-a51-7.3`,
-  a git worktree of that clone, branch `a51-7.3`, HEAD 0d4157798. Published
+  a git worktree of that clone, branch `a51-7.3`, HEAD 1a64f3420. Published
   on the owner's word at https://github.com/PTKDrake/linux-a51 (remote
   `ptkdrake`, default branch `a51-7.3`, full upstream history).
   `src/linux-full.git` is the full bare clone; the worktree is shallow. No
