@@ -8,3 +8,11 @@ config SCSI
 	  interfaces as well as protocols for controlling devices and
 	  tranferring data. For every device configuration (IDs/LUNs) a block
 	  device is created with RAW read/write and filesystem support.
+
+config SCSI_READ_ONLY
+	bool "Refuse to write to SCSI devices"
+	depends on SCSI
+	help
+	  Every write or erase of a SCSI block device fails before a command
+	  is sent. For the bring-up of a board whose storage holds data that
+	  must not change.

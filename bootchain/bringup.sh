@@ -11,7 +11,9 @@
 #
 # env: WORK (default ./build/bringup), JOBS (default nproc),
 #      CCPREFIX (default "ccache " when there is a ccache),
-#      FRAGMENTS (more kernel config fragments, e.g. bootchain/bringup-storage.config)
+#      FRAGMENTS (more kernel config fragments, e.g. bootchain/bringup-storage.config),
+#      CHAIN=1 (U-Boot too: uniLoader starts it, and Linux after a watchdog
+#      reset or with the board's key held)
 set -euo pipefail
 R=$(cd "$(dirname "$0")/.." && pwd)
 K=$(cd "${1:?usage: bootchain/bringup.sh KERNEL_TREE OUTDIR}" && pwd)
@@ -59,11 +61,20 @@ fi
 
 echo "== loader"
 rm -rf "$UL"; cp -r "$R/bootchain/uniLoader" "$UL"
+LOADER_CONFIG=${CFG_DEVICE_CODENAME}_defconfig
+if [ "${CHAIN:-0}" = 1 ]; then
+	LOADER_CONFIG=$CFG_BOOTCHAIN_UNILOADER_DEFCONFIG
+	UB=$W/u-boot
+	make -s -C "$R/bootchain/u-boot" O="$UB" CROSS_COMPILE=$X "$CFG_BOOTCHAIN_U_BOOT_DEFCONFIG"
+	make -s -C "$R/bootchain/u-boot" O="$UB" CROSS_COMPILE=$X -j"$JOBS"
+	cp "$UB/u-boot.bin" "$UL/blob/u-boot.bin"
+	cp "$UB/u-boot.bin" "$OUT/u-boot.bin"
+fi
 cp "$B/arch/arm64/boot/Image" "$UL/blob/Image"
 cp "$B/arch/arm64/boot/dts/$DTB" "$UL/blob/dtb"
 # init is inside the Image; uniLoader wants a ramdisk file all the same
 "$B/usr/gen_init_cpio" "$W/build/initramfs.list" | gzip -9n > "$UL/blob/ramdisk"
-make -s -C "$UL" ARCH=aarch64 CROSS_COMPILE=$X "${CFG_DEVICE_CODENAME}_defconfig"
+make -s -C "$UL" ARCH=aarch64 CROSS_COMPILE=$X "$LOADER_CONFIG"
 make -s -C "$UL" ARCH=aarch64 CROSS_COMPILE=$X -j"$JOBS"
 cp "$UL/uniLoader" "$OUT/uniLoader"
 cp "$UL/blob/ramdisk" "$OUT/ramdisk.cpio.gz"

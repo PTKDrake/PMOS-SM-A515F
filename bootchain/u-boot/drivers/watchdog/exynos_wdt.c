@@ -137,7 +137,8 @@ static int exynos_wdt_probe(struct udevice *dev)
 	}
 
 	cluster = dev_read_u32_default(dev, "samsung,cluster-index", 0);
-	priv->pmu_bit = BIT(24 - cluster);	/* 24: cluster 0, 23: cluster 1 */
+	/* driver data: the bit of cluster 0; 9810: 24, cluster 1 is 23 */
+	priv->pmu_bit = BIT(dev_get_driver_data(dev) - cluster);
 
 	return 0;
 }
@@ -150,7 +151,9 @@ static const struct wdt_ops exynos_wdt_ops = {
 };
 
 static const struct udevice_id exynos_wdt_ids[] = {
-	{ .compatible = "samsung,exynos9810-wdt" },
+	/* 9610: bit 23 is cluster 0, only that one is supported here */
+	{ .compatible = "samsung,exynos9610-wdt", .data = 23 },
+	{ .compatible = "samsung,exynos9810-wdt", .data = 24 },
 	{ }
 };
 

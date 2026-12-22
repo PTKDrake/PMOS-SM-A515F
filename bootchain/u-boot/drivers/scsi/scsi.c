@@ -263,6 +263,11 @@ static ulong scsi_write(struct udevice *dev, lbaint_t blknr, lbaint_t blkcnt,
 	uintptr_t buf_addr;
 	struct scsi_cmd *pccb = (struct scsi_cmd *)&tempccb;
 
+	if (IS_ENABLED(CONFIG_SCSI_READ_ONLY)) {
+		printf("scsi: read-only build, write refused\n");
+		return 0;
+	}
+
 	/* Setup device */
 	pccb->target = block_dev->target;
 	pccb->lun = block_dev->lun;
@@ -321,6 +326,11 @@ static ulong scsi_erase(struct udevice *dev, lbaint_t blknr, lbaint_t blkcnt)
 	struct scsi_plat *uc_plat = dev_get_uclass_plat(bdev);
 	lbaint_t start, blks, max_blks, blocks;
 	struct scsi_cmd *pccb = (struct scsi_cmd *)&tempccb;
+
+	if (IS_ENABLED(CONFIG_SCSI_READ_ONLY)) {
+		printf("scsi: read-only build, erase refused\n");
+		return 0;
+	}
 
 	/* Setup device */
 	pccb->target = block_dev->target;

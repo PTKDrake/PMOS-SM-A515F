@@ -155,6 +155,7 @@ int exynosautov920_ufs_phy_wait_cdr_lock(struct phy *phy, u8 lane);
 void samsung_ufs_phy_config(struct samsung_ufs_phy *phy,
 			    const struct samsung_ufs_phy_cfg *cfg, u8 lane);
 
+extern const struct samsung_ufs_phy_drvdata exynos9610_ufs_phy;
 extern const struct samsung_ufs_phy_drvdata exynos9810_ufs_phy;
 extern const struct samsung_ufs_phy_drvdata exynos9820_ufs_phy;
 

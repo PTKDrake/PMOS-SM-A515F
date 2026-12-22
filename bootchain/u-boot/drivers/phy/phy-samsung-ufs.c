@@ -320,6 +320,9 @@ out:
 
 static const struct udevice_id samsung_ufs_phy_match[] = {
 	{
+		.compatible = "samsung,exynos9610-ufs-phy",
+		.data = (ulong)&exynos9610_ufs_phy,
+	}, {
 		.compatible = "samsung,exynos9810-ufs-phy",
 		.data = (ulong)&exynos9810_ufs_phy,
 	}, {

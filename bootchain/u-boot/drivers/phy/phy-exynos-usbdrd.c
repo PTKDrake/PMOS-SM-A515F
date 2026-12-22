@@ -78,6 +78,7 @@
  */
 struct exynos_usbdrd_phy {
 	u32 pmu_offset;
+	u32 pmu_mask;
 	void __iomem *reg_phy;
 	struct clk *clk;
 	struct clk *core_clk;
@@ -85,15 +86,13 @@ struct exynos_usbdrd_phy {
 	u32 extrefclk;
 };
 
-static void exynos_usbdrd_phy_isol(struct regmap *reg_pmu, u32 offset, bool isolate)
+static void exynos_usbdrd_phy_isol(struct exynos_usbdrd_phy *phy_drd, bool isolate)
 {
-	unsigned int val;
-
-	if (!reg_pmu)
+	if (!phy_drd->reg_pmu)
 		return;
 
-	val = isolate ? 0 : EXYNOS_PHY_ENABLE;
-	regmap_update_bits(reg_pmu, offset, EXYNOS_PHY_ENABLE, val);
+	regmap_update_bits(phy_drd->reg_pmu, phy_drd->pmu_offset,
+			   phy_drd->pmu_mask, isolate ? 0 : phy_drd->pmu_mask);
 }
 
 /*
@@ -291,7 +290,7 @@ static int exynos_usbdrd_phy_power_on(struct phy *phy)
 		return ret;
 
 	/* Power-on PHY */
-	exynos_usbdrd_phy_isol(phy_drd->reg_pmu, phy_drd->pmu_offset, false);
+	exynos_usbdrd_phy_isol(phy_drd, false);
 
 	return 0;
 }
@@ -303,7 +302,7 @@ static int exynos_usbdrd_phy_power_off(struct phy *phy)
 	dev_dbg(phy->dev, "Request to power_off usbdrd_phy phy\n");
 
 	/* Power-off the PHY */
-	exynos_usbdrd_phy_isol(phy_drd->reg_pmu, phy_drd->pmu_offset, true);
+	exynos_usbdrd_phy_isol(phy_drd, true);
 
 	clk_disable_unprepare(phy_drd->core_clk);
 
@@ -350,6 +349,10 @@ static int exynos_usbdrd_phy_probe(struct udevice *dev)
 		return -EINVAL;
 
 	phy_drd->pmu_offset = dev_get_driver_data(dev) ?: EXYNOS_USBDRD_PHY_CONTROL;
+	phy_drd->pmu_mask = EXYNOS_PHY_ENABLE;
+	/* Exynos9610: two PHY enables and bit 16, as the Linux driver sets them */
+	if (device_is_compatible(dev, "samsung,exynos9610-usbdrd-phy"))
+		phy_drd->pmu_mask = BIT(16) | BIT(1) | BIT(0);
 
 	err = exynos_usbdrd_phy_init_clk(dev);
 	if (err)
@@ -375,6 +378,9 @@ static const struct phy_ops exynos_usbdrd_phy_ops = {
 
 static const struct udevice_id exynos_usbdrd_phy_of_match[] = {
 	{
+		.compatible = "samsung,exynos9610-usbdrd-phy",
+		.data = EXYNOS_USBDRD_PHY_CONTROL,
+	}, {
 		.compatible = "samsung,exynos850-usbdrd-phy",
 		.data = EXYNOS_USBDRD_PHY_CONTROL,
 	}, {

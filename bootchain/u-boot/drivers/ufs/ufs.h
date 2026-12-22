@@ -801,6 +801,8 @@ struct ufs_hba {
 	struct utp_upiu_req *ucd_req_ptr;
 	struct utp_upiu_rsp *ucd_rsp_ptr;
 	struct ufshcd_sg_entry *ucd_prdt_ptr;
+	/* bytes per PRDT entry; 0: struct ufshcd_sg_entry with the FMP words */
+	u32 sg_entry_size;
 
 	/* Power Mode information */
 	enum ufs_dev_pwr_mode curr_dev_pwr_mode;

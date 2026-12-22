@@ -20,6 +20,7 @@
 #include <linux/log2.h>
 #include <linux/time.h>
 #include <regmap.h>
+#include <scsi.h>
 #include <syscon.h>
 #include <time.h>
 
@@ -108,6 +109,7 @@
 #define EXYNOS9820_RD_SHARABLE		BIT(22)
 #define EXYNOS9820_SHARABLE		(EXYNOS9820_WR_SHARABLE | \
 					 EXYNOS9820_RD_SHARABLE)
+#define EXYNOS9610_SHARABLE		(BIT(8) | BIT(9))
 #define UFS_SHAREABILITY_OFFSET		0x710
 
 /* Multi-host registers */
@@ -557,7 +559,8 @@ static void exynos_ufs_config_smu(struct exynos_ufs *ufs)
 {
 	u32 reg, val;
 
-	if (ufs->opts & EXYNOS_UFS_OPT_UFSPR_SECURE)
+	if (ufs->opts & (EXYNOS_UFS_OPT_UFSPR_SECURE |
+			 EXYNOS_UFS_OPT_SKIP_SMU_CONFIG))
 		return;
 
 	exynos_ufs_disable_auto_ctrl_hcc_save(ufs, &val);
@@ -686,8 +689,12 @@ static int exynos_ufs_pre_link(struct ufs_hba *hba)
 
 	exynos_ufs_setup_clocks(hba, true, PRE_CHANGE);
 
+	if (ufs->opts & EXYNOS_UFS_OPT_PHY_BEFORE_DME)
+		exynos_ufs_phy_init(ufs);
+
 	/* unipro */
-	exynos_ufs_config_unipro(ufs);
+	if (!(ufs->opts & EXYNOS_UFS_OPT_VENDOR_CAL))
+		exynos_ufs_config_unipro(ufs);
 
 	if (ufs->avail_ln_rx == 0 || ufs->avail_ln_tx == 0) {
 		ufshcd_dme_get(hba, UIC_ARG_MIB(PA_AVAILRXDATALANES),
@@ -703,8 +710,10 @@ static int exynos_ufs_pre_link(struct ufs_hba *hba)
 		ufs->drv_data->pre_link(ufs);
 
 	/* m-phy */
-	exynos_ufs_phy_init(ufs);
-	if (!(ufs->opts & EXYNOS_UFS_OPT_SKIP_CONFIG_PHY_ATTR)) {
+	if (!(ufs->opts & EXYNOS_UFS_OPT_PHY_BEFORE_DME))
+		exynos_ufs_phy_init(ufs);
+	if (!(ufs->opts & (EXYNOS_UFS_OPT_SKIP_CONFIG_PHY_ATTR |
+			   EXYNOS_UFS_OPT_VENDOR_CAL))) {
 		exynos_ufs_config_phy_time_attr(ufs);
 		exynos_ufs_config_phy_cap_attr(ufs);
 	}
@@ -1464,6 +1473,18 @@ static int exynos_ufs_probe(struct udevice *dev)
 	if (ret)
 		dev_err(dev, "ufshcd_probe() failed %d\n", ret);
 
+	/*
+	 * UFS 2.x devices have at most 8 LUNs, and here the controller answers
+	 * for a missing one with a fatal error each: do not try all 127.
+	 */
+	if (!ret && device_is_compatible(dev, "samsung,exynos9610-ufs")) {
+		struct udevice *scsi_dev;
+
+		device_find_first_child(dev, &scsi_dev);
+		if (scsi_dev)
+			((struct scsi_plat *)dev_get_uclass_plat(scsi_dev))->max_lun = 8;
+	}
+
 	return ret;
 }
 
@@ -1590,6 +1611,130 @@ static const struct exynos_ufs_drv_data exynos9810_ufs_drvs = {
 	.pre_pwr_change		= exynos9810_ufs_pre_pwr_change,
 };
 
+/*
+ * Exynos9610/9611: the UniPro half of Samsung's ufs-cal-9610.c, as in the
+ * Linux exynos9610 variant. One lane; the TX lane is selector 0, RX is 4.
+ */
+#define EXYNOS9610_RX_LANE_0	4
+
+static const struct exynos9610_ufs_attr {
+	u32 attr;
+	u32 val;
+} exynos9610_pre_link_attrs[] = {
+	{ UIC_ARG_MIB_SEL(0x5c, EXYNOS9610_RX_LANE_0), 0x38 },
+	{ UIC_ARG_MIB_SEL(0x0f, EXYNOS9610_RX_LANE_0), 0x00 },
+	{ UIC_ARG_MIB_SEL(0x65, EXYNOS9610_RX_LANE_0), 0x01 },
+	{ UIC_ARG_MIB_SEL(0x69, EXYNOS9610_RX_LANE_0), 0x01 },
+	{ UIC_ARG_MIB_SEL(0x21, EXYNOS9610_RX_LANE_0), 0x00 },
+	{ UIC_ARG_MIB_SEL(0x22, EXYNOS9610_RX_LANE_0), 0x00 },
+	{ UIC_ARG_MIB_SEL(0x84, EXYNOS9610_RX_LANE_0), 0x01 },
+	{ UIC_ARG_MIB_SEL(0x04, 0), 0x01 },
+	{ UIC_ARG_MIB_SEL(0x8f, 0), 0x3e },
+	{ UIC_ARG_MIB(0x200), 0x00 },
+	{ UIC_ARG_MIB(PA_DBG_AUTOMODE_THLD), 0x4e20 },
+	{ UIC_ARG_MIB(PA_DBG_OPTION_SUITE), 0x2e820183 },
+	{ UIC_ARG_MIB(PA_LOCAL_TX_LCC_ENABLE), 0x00 },
+	{ UIC_ARG_MIB(N_DEVICEID), 0x00 },
+	{ UIC_ARG_MIB(N_DEVICEID_VALID), 0x01 },
+	{ UIC_ARG_MIB(T_PEERDEVICEID), 0x01 },
+	{ UIC_ARG_MIB(T_CONNECTIONSTATE), 0x01 },
+}, exynos9610_post_link_attrs[] = {
+	{ UIC_ARG_MIB(PA_DBG_MODE), 0x01 },
+	{ UIC_ARG_MIB(PA_SAVECONFIGTIME), 0xfa },
+	{ UIC_ARG_MIB(PA_DBG_MODE), 0x00 },
+	{ UIC_ARG_MIB(0x200), 0x40 },
+	{ UIC_ARG_MIB_SEL(0x35, EXYNOS9610_RX_LANE_0), 0x05 },
+	{ UIC_ARG_MIB_SEL(0x73, EXYNOS9610_RX_LANE_0), 0x01 },
+	{ UIC_ARG_MIB_SEL(0x41, EXYNOS9610_RX_LANE_0), 0x02 },
+	{ UIC_ARG_MIB_SEL(0x42, EXYNOS9610_RX_LANE_0), 0xac },
+	{ UIC_ARG_MIB(0x200), 0x00 },
+};
+
+static void exynos9610_ufs_dme_table(struct exynos_ufs *ufs,
+				     const struct exynos9610_ufs_attr *t, int n)
+{
+	int ret;
+
+	for (; n > 0; n--, t++) {
+		ret = ufshcd_dme_set(ufs->hba, t->attr, t->val);
+		if (ret)
+			dev_err(ufs->hba->dev, "dme set 0x%08x = 0x%x: %d\n",
+				t->attr, t->val, ret);
+	}
+}
+
+static int exynos9610_ufs_drv_init(struct exynos_ufs *ufs)
+{
+	/* known here, so that nothing asks over DME before the PHY is on */
+	ufs->avail_ln_rx = 1;
+	ufs->avail_ln_tx = 1;
+
+	/* FMP stays off: plain 16 byte PRDT entries */
+	ufs->hba->sg_entry_size = 16;
+
+	return exynos_ufs_shareability(ufs);
+}
+
+static int exynos9610_ufs_pre_link(struct exynos_ufs *ufs)
+{
+	struct ufs_hba *hba = ufs->hba;
+	u32 period = NSEC_PER_SEC / ufs->mclk_rate;
+
+	ufshcd_dme_set(hba, UIC_ARG_MIB(PA_DBG_CLK_PERIOD), period);
+	ufshcd_dme_set(hba, UIC_ARG_MIB(0x200), 0x40);
+	ufshcd_dme_set(hba, UIC_ARG_MIB_SEL(0x12, EXYNOS9610_RX_LANE_0), period);
+	ufshcd_dme_set(hba, UIC_ARG_MIB_SEL(0xaa, 0), period);
+	exynos9610_ufs_dme_table(ufs, exynos9610_pre_link_attrs,
+				 ARRAY_SIZE(exynos9610_pre_link_attrs));
+
+	return 0;
+}
+
+static int exynos9610_ufs_post_link(struct exynos_ufs *ufs)
+{
+	exynos9610_ufs_dme_table(ufs, exynos9610_post_link_attrs,
+				 ARRAY_SIZE(exynos9610_post_link_attrs));
+
+	return 0;
+}
+
+static int exynos9610_ufs_pre_pwr_change(struct exynos_ufs *ufs,
+					 struct ufs_pa_layer_attr *pwr)
+{
+	if (!ufshcd_is_hs_mode(pwr) || pwr->hs_rate != PA_HS_MODE_B)
+		return 0;
+
+	/* the same timers as on the 9810 */
+	return exynos9810_ufs_pre_pwr_change(ufs, pwr);
+}
+
+static struct exynos_ufs_uic_attr exynos9610_uic_attr = {
+	.tx_trailingclks		= 0x10,
+};
+
+static const struct exynos_ufs_drv_data exynos9610_ufs_drvs = {
+	.uic_attr		= &exynos9610_uic_attr,
+	.quirks			= UFSHCD_QUIRK_PRDT_BYTE_GRAN |
+				  UFSHCI_QUIRK_BROKEN_REQ_LIST_CLR |
+				  UFSHCI_QUIRK_SKIP_RESET_INTR_AGGR |
+				  UFSHCD_QUIRK_BROKEN_OCS_FATAL_ERROR |
+				  UFSHCI_QUIRK_SKIP_MANUAL_WB_FLUSH_CTRL |
+				  UFSHCD_QUIRK_SKIP_DEF_UNIPRO_TIMEOUT_SETTING,
+	.opts			= EXYNOS_UFS_OPT_HAS_APB_CLK_CTRL |
+				  EXYNOS_UFS_OPT_BROKEN_AUTO_CLK_CTRL |
+				  EXYNOS_UFS_OPT_BROKEN_RX_SEL_IDX |
+				  EXYNOS_UFS_OPT_SKIP_CONNECTION_ESTAB |
+				  EXYNOS_UFS_OPT_USE_SW_HIBERN8_TIMER |
+				  EXYNOS_UFS_OPT_SKIP_SMU_CONFIG |
+				  EXYNOS_UFS_OPT_PHY_BEFORE_DME |
+				  EXYNOS_UFS_OPT_VENDOR_CAL,
+	.iocc_mask		= EXYNOS9610_SHARABLE,
+	.drv_init		= exynos9610_ufs_drv_init,
+	.pre_link		= exynos9610_ufs_pre_link,
+	.post_link		= exynos9610_ufs_post_link,
+	.pre_pwr_change		= exynos9610_ufs_pre_pwr_change,
+};
+
 static struct exynos_ufs_uic_attr exynos9820_uic_attr = {
 	.tx_trailingclks		= 0x3f,
 };
@@ -1617,6 +1762,8 @@ static const struct exynos_ufs_drv_data exynos9820_ufs_drvs = {
 };
 
 static const struct udevice_id exynos_ufs_of_match[] = {
+	{ .compatible = "samsung,exynos9610-ufs",
+	  .data	      = (ulong)&exynos9610_ufs_drvs },
 	{ .compatible = "samsung,exynos9810-ufs",
 	  .data	      = (ulong)&exynos9810_ufs_drvs },
 	{ .compatible = "samsung,exynos9820-ufs",

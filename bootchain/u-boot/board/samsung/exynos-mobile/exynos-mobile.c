@@ -161,7 +161,7 @@ static int exynos7870_fdt_match(struct exynos_board_info *board_info)
 }
 
 /*
- * Galaxy Tab Active3: match like the other boards, but when chain-loaded by
+ * Galaxy Tab Active3 and A51: match like the other boards, but when chain-loaded by
  * uniLoader without a usable S-Boot FDT (it then passes its own DTB, which
  * has no Samsung command line), still take the device tree if this image
  * is built for this board alone.
@@ -219,6 +219,14 @@ static struct exynos_board_info exynos_board_info_match[] = {
 		.dram_bank_bases = exynos9810_common_dram_bank_bases,
 		.match = exynos9810_gtactive3_match,
 		.match_model = "T570",
+		.match_max_rev = U8_MAX,
+	}, {
+		/* Samsung Galaxy A51 */
+		.name = "a51",
+		.chip = "exynos9611",
+		/* RAM: exynos9611_a51_dram_banks() */
+		.match = exynos9810_gtactive3_match,
+		.match_model = "A515",
 		.match_max_rev = U8_MAX,
 	}, {
 		/* Samsung Galaxy S10 */
@@ -387,6 +395,61 @@ int timer_init(void)
 	return 0;
 }
 
+#if CONFIG_NR_DRAM_BANKS >= 7
+/*
+ * Galaxy A51: RAM in pieces, without the ranges that must not even be read
+ * speculatively: the EL2 hypervisor's code (0x87000000) and its heap (the
+ * last 34 MiB of RAM), whose access resets the SoC, the voltage table (ECT)
+ * at 0xa0000000 and the secure log at 0xc0000000.
+ */
+#define A51_EL2_HEAP_SIZE	0x2200000UL
+
+static void exynos9611_a51_dram_banks(const void *prev_fdt)
+{
+	static const struct { u64 start, end; } banks[] = {
+		/* first: U-Boot and all EFI allocations live here */
+		{ 0x087200000, 0x0a0000000 },
+		{ 0x080000000, 0x087000000 },
+		{ 0x0a0200000, 0x0bab00000 },
+		{ 0x0c0200000, 0x0e0000000 },
+		{ 0x0e1900000, 0x100000000 },
+		{ 0x880000000, 0x900000000 },
+		{ 0x900000000, 0x980000000 },
+	};
+	int i, last = 5, offset;
+	u64 size;
+
+	/* the 6 GB model has one bank more; uniLoader or S-Boot tells */
+	if (!fdt_check_header(prev_fdt)) {
+		fdt_for_each_subnode(offset, prev_fdt, 0) {
+			if (strncmp(fdt_get_name(prev_fdt, offset, NULL), "memory", 6))
+				continue;
+			for (i = 0; ; i++) {
+				u64 addr = fdtdec_get_addr_size_fixed(prev_fdt,
+						offset, "reg", i,
+						fdt_address_cells(prev_fdt, 0),
+						fdt_size_cells(prev_fdt, 0),
+						&size, false);
+
+				if (addr == FDT_ADDR_T_NONE)
+					break;
+				if (addr == banks[6].start && size)
+					last = 6;
+			}
+		}
+	}
+
+	for (i = 0; i <= last; i++) {
+		mem_map[i + 1].phys = banks[i].start;
+		mem_map[i + 1].virt = banks[i].start;
+		mem_map[i + 1].size = banks[i].end - banks[i].start;
+		mem_map[i + 1].attrs = PTE_BLOCK_MEMTYPE(MT_NORMAL) |
+				       PTE_BLOCK_INNER_SHARE;
+	}
+	mem_map[last + 1].size -= A51_EL2_HEAP_SIZE;
+}
+#endif
+
 int board_early_init_f(void)
 {
 	const struct exynos_board_info *board_info;
@@ -394,6 +457,13 @@ int board_early_init_f(void)
 	if (!gd->board_type)
 		return -ENODATA;
 	board_info = (const struct exynos_board_info *)gd->board_type;
+
+#if CONFIG_NR_DRAM_BANKS >= 7
+	if (!strcmp(board_info->name, "a51")) {
+		exynos9611_a51_dram_banks((const void *)get_prev_bl_fdt_addr());
+		return 0;
+	}
+#endif
 
 	exynos_parse_dram_banks(board_info, gd->fdt_blob);
 	/*
@@ -659,6 +729,9 @@ int misc_init_r(void)
 		exynos_show_uniloader_record();
 		gtactive3_max77705_com_usb();
 	}
+
+	if (!strcmp(board_info->name, "a51"))
+		exynos_show_uniloader_record();
 
 	if (strlen(board_info->serial))
 		env_set("serial#", board_info->serial);

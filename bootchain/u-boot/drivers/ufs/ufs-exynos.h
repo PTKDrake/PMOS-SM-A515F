@@ -243,6 +243,12 @@ struct exynos_ufs {
 #define EXYNOS_UFS_OPT_SKIP_CONFIG_PHY_ATTR	BIT(5)
 #define EXYNOS_UFS_OPT_UFSPR_SECURE		BIT(6)
 #define EXYNOS_UFS_OPT_TIMER_TICK_SELECT	BIT(7)
+/* The UFSP registers fault when the OS touches them */
+#define EXYNOS_UFS_OPT_SKIP_SMU_CONFIG		BIT(8)
+/* The M-PHY has to leave isolation before the first DME command */
+#define EXYNOS_UFS_OPT_PHY_BEFORE_DME		BIT(9)
+/* All UniPro and M-PHY attributes come from the SoC's own table */
+#define EXYNOS_UFS_OPT_VENDOR_CAL		BIT(10)
 };
 
 #define for_each_ufs_rx_lane(ufs, i) \

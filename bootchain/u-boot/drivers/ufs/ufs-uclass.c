@@ -1613,19 +1613,22 @@ void ufshcd_prepare_utp_scsi_cmd_upiu(struct ufs_hba *hba,
 	ufshcd_cache_flush(hba->ucd_rsp_ptr, sizeof(*hba->ucd_rsp_ptr));
 }
 void exynos9820_ufs_fmp_fill_prdt(struct ufshcd_sg_entry *entry,struct scsi_cmd *pccb);
-static inline void prepare_prdt_desc(struct ufshcd_sg_entry *entry,struct scsi_cmd *pccb,
+static inline void prepare_prdt_desc(struct ufs_hba *hba,
+				     struct ufshcd_sg_entry *entry,struct scsi_cmd *pccb,
 				     unsigned char *buf, ulong len)
 {
 	entry->size = cpu_to_le32(len) | GENMASK(1, 0);
 	entry->base_addr = cpu_to_le32(lower_32_bits((unsigned long)buf));
 	entry->upper_addr = cpu_to_le32(upper_32_bits((unsigned long)buf));
-	exynos9820_ufs_fmp_fill_prdt(entry, pccb);
+	if (!hba->sg_entry_size)
+		exynos9820_ufs_fmp_fill_prdt(entry, pccb);
 }
 
 static void prepare_prdt_table(struct ufs_hba *hba, struct scsi_cmd *pccb)
 {
 	struct utp_transfer_req_desc *req_desc = hba->utrdl;
-	struct ufshcd_sg_entry *prd_table = hba->ucd_prdt_ptr;
+	void *prd_table = hba->ucd_prdt_ptr;
+	size_t entry_size = hba->sg_entry_size ?: sizeof(struct ufshcd_sg_entry);
 	ulong datalen = pccb->datalen;
 	int table_length;
 	u8 *buf;
@@ -1641,21 +1644,23 @@ static void prepare_prdt_table(struct ufs_hba *hba, struct scsi_cmd *pccb)
 	buf = pccb->pdata;
 	i = table_length;
 	while (--i) {
-		prepare_prdt_desc(&prd_table[table_length - i - 1], pccb, buf,
-				  MAX_PRDT_ENTRY - 1);
+		prepare_prdt_desc(hba, prd_table + (table_length - i - 1) * entry_size,
+				  pccb, buf, MAX_PRDT_ENTRY - 1);
 		buf += MAX_PRDT_ENTRY;
 		datalen -= MAX_PRDT_ENTRY;
 	}
 
-	prepare_prdt_desc(&prd_table[table_length - i - 1], pccb, buf, datalen - 1);
+	prepare_prdt_desc(hba, prd_table + (table_length - i - 1) * entry_size,
+			  pccb, buf, datalen - 1);
 
 	if (hba->quirks & UFSHCD_QUIRK_PRDT_BYTE_GRAN) {
 		req_desc->prd_table_length = cpu_to_le16(
-			(u16)(table_length * sizeof(struct ufshcd_sg_entry)) + 16);
+			(u16)(table_length * entry_size) +
+			(hba->sg_entry_size ? 0 : 16));
 	} else {
 		req_desc->prd_table_length = table_length;
 	}
-	ufshcd_cache_flush(prd_table, sizeof(*prd_table) * table_length);
+	ufshcd_cache_flush(prd_table, entry_size * table_length);
 	ufshcd_cache_flush(req_desc, sizeof(*req_desc));
 }
 
