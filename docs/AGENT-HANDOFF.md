@@ -39,6 +39,10 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   s2mpu09-regulator, exynos9610-g3d-pd, gpu-sched, panfrost. Tools (iw,
   btmgmt, kmscube) come from an Alpine root unpacked over / in RAM; `run` has
   no script support, use `run /bin/sh FILE`.
+- Next image, built and packed, not flashed: tar 8 =
+  `build/work/bringup-8cpu-boot.img`: all eight cores from boot, CPU
+  frequency, and audio (DSP, its power domain) as modules. Load
+  exynos9610-dispaud-pd.ko only to work on audio.
 - Fixed for 7.3 and this phone (kernel branch): DPU and DSIM are one module,
   the DSIM bridge has its state hooks, the panel is taken over instead of
   reset, the HS clock starts after the panel reset, DCS reads no longer hang.
@@ -58,7 +62,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - Trees: `src/linux-a51`, origin github.com/baoanh1123/linux-a51, HEAD
   7961f73996236609f4a063e79384efaaa22a9b9f, unmodified, not built.
 - Kernel (owner's wish: latest stable, functions kept): `src/linux-a51-7.3`,
-  a git worktree of that clone, branch `a51-7.3`, HEAD 906520b9f. Published
+  a git worktree of that clone, branch `a51-7.3`, HEAD a1b1b7255. Published
   on the owner's word at https://github.com/PTKDrake/linux-a51 (remote
   `ptkdrake`, default branch `a51-7.3`, full upstream history).
   `src/linux-full.git` is the full bare clone; the worktree is shallow. No
