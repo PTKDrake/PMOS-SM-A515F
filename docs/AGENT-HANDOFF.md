@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-22 14:40 +07 (Claude)
+## State 2026-12-22 15:00 +07 (Claude)
 
 - **Linux 7.3.10 boots on the phone** (first try, 2026-12-22 13:54): tar 3
   through Odin into BOOT. Console over USB NCM, RAM test passed (STATUS.md).
@@ -19,8 +19,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   "ok" for a block device because the write is only cached; look in dmesg.
 
 - **Display, brightness and touch work** (2026-12-22, STATUS.md), loaded as
-  modules. BOOT holds tar 6 = `build/work/bringup-modules-boot.img`, storage
-  (read only) plus modules; Android needs tar 1 back
+  modules. BOOT holds tar 7 = `build/work/bringup-all-boot.img`, storage
+  (read only) plus every driver as a module; Android needs tar 1 back
   (`FRAGMENTS="bootchain/bringup-storage.config bootchain/bringup-modules.config"`).
   Touch: `put` and `insmod` melfas_mss100.ko, then `evread /dev/input/event1`.
   Display: drm_dma_helper.ko, panel-samsung-ea8076.ko, unbind
@@ -30,6 +30,15 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   `reboot normal` restarts into BOOT too (the owner allowed the agent to use it
   on 2026-12-22, that day only). Pstore was empty after a panic, so stream
   `cat /dev/kmsg` on a second connection while loading a module.
+- **Wi-Fi scan, Bluetooth, GPU, PMIC, battery and charger work** (2026-12-22,
+  STATUS.md), each loaded by hand on tar 7. The phone charges in the bring-up
+  Linux once sm5713_charger.ko is in (regmap-i2c, exynos_adc, fuelgauge and
+  muic first). Wi-Fi: bluetooth.ko and its libraries, then exynos9610-wlbt.ko
+  `load_firmware=1`, with mx140.bin and the three .hcf files from the owner's
+  /vendor/etc/wifi in /lib/firmware/mx140. GPU: exynos-mailbox, acpm-protocol,
+  s2mpu09-regulator, exynos9610-g3d-pd, gpu-sched, panfrost. Tools (iw,
+  btmgmt, kmscube) come from an Alpine root unpacked over / in RAM; `run` has
+  no script support, use `run /bin/sh FILE`.
 - Fixed for 7.3 and this phone (kernel branch): DPU and DSIM are one module,
   the DSIM bridge has its state hooks, the panel is taken over instead of
   reset, the HS clock starts after the panel reset, DCS reads no longer hang.
@@ -49,7 +58,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - Trees: `src/linux-a51`, origin github.com/baoanh1123/linux-a51, HEAD
   7961f73996236609f4a063e79384efaaa22a9b9f, unmodified, not built.
 - Kernel (owner's wish: latest stable, functions kept): `src/linux-a51-7.3`,
-  a git worktree of that clone, branch `a51-7.3`, HEAD f5efa02bb. Published
+  a git worktree of that clone, branch `a51-7.3`, HEAD 906520b9f. Published
   on the owner's word at https://github.com/PTKDrake/linux-a51 (remote
   `ptkdrake`, default branch `a51-7.3`, full upstream history).
   `src/linux-full.git` is the full bare clone; the worktree is shallow. No
