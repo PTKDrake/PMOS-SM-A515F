@@ -36,7 +36,7 @@ is a reference for behaviour, not a base.
 
 | Tree (URL) | Kind | Match | Commit / SHA-256 | License | How we use it | What it gives us |
 |---|---|---|---|---|---|---|
-| github.com/baoanh1123/linux-a51 | mainline 6.18.58, ours on 7.3.10 | **this unit's variant**: 6 GB, REV01, EA8076 | 7961f73996236609f4a063e79384efaaa22a9b9f | GPL-2.0 | `src/linux-a51` clone, full history | nearly everything in "Blocks" |
+| github.com/baoanh1123/linux-a51 | mainline 6.18.58, ours on 7.3.10 | **this unit's variant**: 6 GB, REV01, EA8076 | 7961f73996236609f4a063e79384efaaa22a9b9f | GPL-2.0 | `src/linux-a51` clone; our branch `a51-7.3` is at github.com/PTKDrake/linux-a51 | nearly everything in "Blocks" |
 | github.com/baoanh1123/uniloader-a51 | loader | this device | 69eec0ec086e3e8387b602e73f35dd6bec3d1e07 | GPL-2.0 | raw files: the a51 board into `bootchain/uniLoader` | S-Boot to Linux |
 | github.com/YvesKindelD3v/galaxy-a51-mainline | 7 patches + 1 dev patch, all on linux-a51 1596c048 (older than our HEAD) | 4 GB, S6E3FA9 unit | 30ebc4d347e49bce5e6fcf223554967afc526eea | none stated | facts only | hypervisor regions, charge window, Wi-Fi limits, Download mode on reset, CPU capacities |
 | github.com/XDify01/archlinuxarm-a515f-exynos9611 | 1 patch on linux-a51 1596c048 (older than our HEAD) | this device | 1af5a8f040ec5f49c6e4499fe5f58ed4aa240cd6 | none stated | facts only | NFC, vibrator, torch, OTG, panel cold start |

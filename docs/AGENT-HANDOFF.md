@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-22 10:40 +07 (Claude)
+## State 2026-12-22 11:30 +07 (Claude)
 
 - Device: Android 13 A515FXXU5GVK6, Magisk, bootloader unlocked, on the
   Windows adb server of the owner's PC (WSL2 shares it; the phone is not
@@ -21,10 +21,11 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - Trees: `src/linux-a51`, origin github.com/baoanh1123/linux-a51, HEAD
   7961f73996236609f4a063e79384efaaa22a9b9f, unmodified, not built.
 - Kernel (owner's wish: latest stable, functions kept): `src/linux-a51-7.3`,
-  a git worktree of that clone, branch `a51-7.3`, HEAD 09486e37d. Committed
-  **on this PC only**: there is no repository for the kernel yet (ask the
-  owner), and no kernel aport export, because an export makes CI publish dev
-  images. c1ef08e7a merges linux-a51 into v7.3.10 with both histories; on top:
+  a git worktree of that clone, branch `a51-7.3`, HEAD 09486e37d. Published
+  on the owner's word at https://github.com/PTKDrake/linux-a51 (remote
+  `ptkdrake`, default branch `a51-7.3`, full upstream history).
+  `src/linux-full.git` is the full bare clone; the worktree is shallow. No
+  kernel aport export yet, because an export makes CI publish dev images. c1ef08e7a merges linux-a51 into v7.3.10 with both histories; on top:
   Exynos 9610 ADC, charger temperature window, hypervisor and seclog
   reservation, reboot modes, watchdog takeover, RT5510 (driver from
   samsung-gtactive3), defconfig. Everything builds (gcc 14.2, output
