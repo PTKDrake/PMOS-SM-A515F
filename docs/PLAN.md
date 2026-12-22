@@ -19,17 +19,17 @@ is a reference for behaviour, not a base.
 |---|---|---|
 | Bootloader unlock on the current firmware | **Solved**: unlocked, boots a modified BOOT today (HARDWARE.md, this unit) | nothing to do; never flash vbmeta |
 | KnoxGuard / carrier lock | CSC XXV, custom BOOT accepted; the KG line of the Download screen not read yet | read it at the first Download mode visit |
-| **Hypervisor memory** | S-Boot reserves two uH regions only in its own DT. linux-a51 boots a static DT and reserves neither (checked in our clone at 7961f7399). On a 4 GB unit that gave silent resets, cured by reserving them (galaxy-a51-mainline docs/port-notes.md). Probably also linux-a51's unsolved "instant reboot" (our inference) | first change on top of the tree, before any boot: reserve 0x87000000 + 0x200000 and **0x9_7de00000 + 0x2200000**. The published patch has the 4 GB address: do not copy it |
+| **Hypervisor memory** | S-Boot reserves two uH regions only in its own DT. linux-a51 boots a static DT and reserves neither (checked in our clone at 7961f7399). On a 4 GB unit that gave silent resets, cured by reserving them (galaxy-a51-mainline docs/port-notes.md). Probably also linux-a51's unsolved "instant reboot" (our inference) | in our branch since 2026-12-22, to be proven with `memtest`: reserve 0x87000000 + 0x200000 and **0x9_7de00000 + 0x2200000**. The published patch has the 4 GB address: do not copy it |
 | **Boot chain to systemd-boot** | Duranium needs EFI. uniLoader gives none; the vendored U-Boot has no Exynos 9610 clocks or UFS, and a troika U-Boot stops at "no ufs yet" (mainline research). An EDK2 port for the A51 exists, never shown to start Linux (trees research) | the largest gap before a first Duranium image: phase 6, started early and in parallel |
 | Base tree is abandoned and squashed | linux-a51: author's phone broke, 6.18.58 imported as one commit, 120 commits | we own the kernel; split into reviewable patches when rebasing |
 | Kernel base | the owner wants the latest stable (2026-12-22). linux-a51 merged onto 7.3.10 builds completely, nothing booted yet; dw_mmc, ACPM/mailbox and the display, Wi-Fi and audio glue had to be adapted | bring up on 7.3.10; keep the untouched 6.18.58 tree to compare when a block fails. The aport's `_base` downloads from torvalds/linux, which has no stable tags: change its source before the first export |
 | Upstream pin table is wrong | 7.3's exynos9610 pinctrl puts the `gpa2` filter register at 0x0c; Samsung's source has 0x10 (LineageOS kernel, `pinctrl-exynos.c:434`), and it lacks the wake-up mask data | our branch keeps linux-a51's tables; check this on every kernel update |
-| Charger driver | from Samsung's 4.14 driver, no datasheet; stops outside 0-50 degC only with galaxy-a51-mainline 0004 | temperature window in before charging unattended |
+| Charger driver | from Samsung's 4.14 driver, no datasheet. It re-armed charging without looking at a temperature; the gauge's TEMP is the gauge chip, not the pack. Since 2026-12-22 our branch charges only by the pack's thermistor (HARDWARE.md, Battery); not tried on a phone. linux-a51's development phone broke for a cause its README does not state | not in the bring-up image at all. Before the first charge under our kernel: compare the thermistor with Android's reading, then charge watched |
 | **DTBO trap** | S-Boot overlays the DTB in BOOT with the board's DTBO entry; a mainline DTB there may fail ("DT_LOAD fail", Download mode) (HARDWARE.md, Boot) | keep the stock `dt_table` in BOOT and leave `recovery_dtbo` empty; our DTB travels inside uniLoader |
 | Inherited display link | the working trees keep the bootloader's DSIM link; a cold start is rated L (mainline research) | loader, U-Boot and suspend must leave the link up |
 | CPU idle | a wrong per-core PMU setup before PSCI corrupts memory (mainline research) | keep C2 off until everything else is stable |
 | Bluetooth address | linux-a51 reads a file its README copies from EFS, which our rules never read | set the `bt_addr` parameter another way |
-| Hang without a way back | a rare halt in MMC init is reported (galaxy-a51-mainline README) | Download-mode-on-reset patch and a watchdog in every bring-up kernel |
+| Hang without a way back | a rare halt in MMC init is reported (galaxy-a51-mainline README) | our uniLoader board arms both before Linux starts (reset within ~82 s), the kernel takes the watchdog over; to be proven on the first boot |
 | Upstreaming | postmarketOS refuses AI-generated contributions (trees research) | the port lives in this repo; do not submit agent-written aports |
 
 ## Starting points
@@ -124,9 +124,9 @@ UAIF1 (ours is on UAIF2).
 1. Prove the way back, no flashing: heimdall on the PC, Download mode by
    keys, read the KG state, `heimdall print-pit`, restart into Android.
    Stock firmware package on the PC first; battery above 60 %.
-2. Branch `a51-7.3` (`src/linux-a51-7.3`, 7.3.10): hypervisor reservation, Download mode on
-   reset, watchdog, RT5510 instead of TAS2562 in the DT, charge temperature
-   window, each written by us (galaxy-a51-mainline has no license); build a
-   RAM-only bring-up image with the a51 uniLoader board.
-3. Flash it to BOOT only; USB shell; memory fill test; then storage, display,
-   touch and Wi-Fi in that order, each into STATUS.md.
+2. Pack the bring-up loader (`bootchain/bringup.sh`, built 2026-12-22) into a
+   BOOT image: kernel = `uniLoader`, the stock `dt_table` and header values
+   from the stock boot.img, `recovery_dtbo` empty. Needs the stock firmware.
+3. Flash it to BOOT only, on the owner's yes; USB console; let the watchdog
+   fire once on purpose; `memtest 4096`; then storage, display, touch and
+   Wi-Fi in that order, each into STATUS.md.

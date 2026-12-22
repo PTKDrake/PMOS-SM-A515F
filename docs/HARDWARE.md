@@ -88,7 +88,7 @@ unless noted. Present on this unit = seen in [snap] `i2c.txt` or `dmesg.txt`.
 | Vibrator | DC motor | gpg2-5 | - | - | on/off only |
 | Wi-Fi; Bluetooth | Samsung SCSC "mx140", mailbox 0x119c0000 | 42, 28, 72, 73 | - | `vendor/etc/wifi/mx140*` | not Broadcom |
 | Audio: headphones, speaker; Audio: microphones | ABOX 0x14a50000; RT5665 i2c-6 0x1b (UAIF0); RT5510 i2c-7 0x34 (UAIF2) | codec gpa1-2 | LDO40, LDO42 | `calliope_{sram,dram}.bin`, `rtdsp*.bin`, `AP*_AUDIO_SLSI.bin` | present |
-| Battery, charger | SM5713 i2c-1: charger 0x49, gauge 0x71, MUIC 0x25 | gpa2-2 | - | - | present, rev 6; 4000 mAh |
+| Battery, charger | SM5713 i2c-1: charger 0x49, gauge 0x71, MUIC 0x25; pack thermistor on ADC 0x11c30000 channel 1 (IRQ 271) | gpa2-2 | - | - | present, rev 6; 4000 mAh. Stock window: no charging from 50 or at 0 degC, reduced from 41 and below 15 degC, 4.35 V ([snap] `device-tree.dts`, `battery,*`) |
 | Flashlight | SM5713 flash LED | torch gpa1-3, flash gpg0-6 | - | - | |
 | Thermal | TMU 0x10070000 | 231 | - | - | |
 | Sensors | LSM6DSL, AK09918C, TCS3701 behind the CHUB hub | mailbox 0x11980000 | gpm24-0 | `shub_exynos9611_a51.fw` (in the kernel image, not in vendor) | no proximity chip: Android emulates it from touch ([snap] sensors.txt) |

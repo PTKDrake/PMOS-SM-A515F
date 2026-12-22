@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-22 09:45 +07 (Claude, setup session)
+## State 2026-12-22 10:40 +07 (Claude)
 
 - Device: Android 13 A515FXXU5GVK6, Magisk, bootloader unlocked, on the
   Windows adb server of the owner's PC (WSL2 shares it; the phone is not
@@ -14,21 +14,32 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   stock kernel panicked and rebooted; Android came back by itself. Debugfs is
   now behind `--debugfs`; the second run was clean.
 - Done: research (docs/research/), `scripts/init-device`, config.toml,
-  HARDWARE.md, PLAN.md, STATUS.md. Nothing is committed yet.
+  HARDWARE.md, PLAN.md, STATUS.md; committed and pushed on the owner's word.
 - Local only: `firmware/snapshot/SM-A515F_A515FXXU5GVK6/` (live DT, dmesg,
   boot/dtbo/recovery/vbmeta images, vendor tree). Its boot.img is the
   Magisk-patched one.
 - Trees: `src/linux-a51`, origin github.com/baoanh1123/linux-a51, HEAD
   7961f73996236609f4a063e79384efaaa22a9b9f, unmodified, not built.
-- Kernel update (owner's wish: latest stable, functions kept):
-  `src/linux-a51-7.3`, a git worktree of that clone, branch `a51-7.3` at
-  v7.3.10 with the merge of linux-a51 **in the working tree, not committed**
-  (commit it with both parents, v7.3.10 and origin/main, to keep the
-  authors' history). `Image`, modules and dtbs build without errors
-  (gcc 14.2, output `build/work/kbuild-a51-7.3`). **Built only, never
-  booted.** 12 files conflicted; rewritten by hand: exynos-mailbox,
-  exynos-acpm, dw_mmc. Look there first if power, CPU frequency or microSD
-  misbehave.
+- Kernel (owner's wish: latest stable, functions kept): `src/linux-a51-7.3`,
+  a git worktree of that clone, branch `a51-7.3`, HEAD 09486e37d. Committed
+  **on this PC only**: there is no repository for the kernel yet (ask the
+  owner), and no kernel aport export, because an export makes CI publish dev
+  images. c1ef08e7a merges linux-a51 into v7.3.10 with both histories; on top:
+  Exynos 9610 ADC, charger temperature window, hypervisor and seclog
+  reservation, reboot modes, watchdog takeover, RT5510 (driver from
+  samsung-gtactive3), defconfig. Everything builds (gcc 14.2, output
+  `build/work/kbuild-a51-7.3`). **Never booted.** Rewritten by hand in the
+  merge: exynos-mailbox, exynos-acpm, dw_mmc. Look there first if power, CPU
+  frequency or microSD misbehave.
+- Bring-up loader: `bootchain/bringup.sh src/linux-a51-7.3 OUT` builds
+  uniLoader + kernel + `initramfs/init.c`, RAM only; last output in
+  `build/work/bringup-out`. No driver for storage, PMIC, charger, CPU clocks
+  or panel is in it (checked in System.map). The console was tried on the PC
+  (upload, run, memtest), USB and the watchdog were not. Not packed into a
+  boot.img: that needs the stock one. `bootchain.enabled` stays false.
+- CI after the push of 2026-12-22: check, images (nothing to build) and
+  bootchain pass; pages fails because `pmos/sysupdate-public-key.asc` does not
+  exist until `scripts/new-signing-key` is run (the owner's step).
 - The author's defconfig never enabled SND_SOC, which silently drops ABOX and
   with it the Wi-Fi/Bluetooth driver, on 6.18.58 too. Fixed in our branch.
 - Defaults left in config.toml, on purpose: `android.tested_*`,
@@ -41,7 +52,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   `-DANDROID_TOOLS_USE_BUNDLED_FMT=ON`, Debian 13's fmt is too old). The owner
   does not want Docker used.
 - Open: the next three steps of [PLAN.md](PLAN.md): prove the way back;
-  build the bring-up image; flash BOOT and test.
+  pack the bring-up loader into a BOOT image; flash BOOT and test.
 - Waiting for the owner: charge the phone (9 % at 09:43), download the stock
   firmware for A515FXXU5GVK6, a PC setup that can run heimdall (WSL needs
   usbipd with a forced bind because of UsbDk; a native Linux PC is simpler),
