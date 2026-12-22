@@ -16,7 +16,7 @@ Legend: ✔ verified · ◐ partly / with caveats (stated) · ✘ broken ·
 |---|---|---|---|---|
 | **CPU** 4x A53 + 4x A73 | 7.3.10, PSCI: all eight cores from boot (2026-12-22, `logs/test-runs/2026-12-22-8cpu-audio/`). The A73 cannot be brought up later (Spectre-v2 capability conflict) | ✔ | — | [PLAN.md](PLAN.md) |
 | **CPU frequency** | exynos9610-cpuclk: 403-1742 MHz and 936-2314 MHz with this chip's own voltages from the bootloader's table; 24 s of load on eight cores throttles at about 90 °C and recovers (2026-12-22, `logs/test-runs/2026-12-22-8cpu-audio/`) | ◐ | — | a longer soak, the idle power it saves |
-| **CPU idle, suspend** | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **CPU idle, suspend** | s2idle: the test stages freezer, devices and platform pass; USB, storage, sound, torch and the panel (dark, then back, seen by the owner) work afterwards. UFS fails to leave hibern8 and recovers by a link reset each time (2026-12-22, `logs/test-runs/2026-12-22-8cpu-audio/`, tar 11). No PSCI suspend offered, no CPU idle states yet | ◐ | — | a real sleep with the power key, the UFS hibern8 exit, idle states, the power it saves |
 | **Clocks (CMU)** | enough for USB, timers and the watchdog, with `clk_ignore_unused` (2026-12-22) | ◐ | — | [PLAN.md](PLAN.md) |
 | **Pinctrl, GPIO** | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **UART, I2C, SPI (USI)** | the I2C buses of touch, SM5713, RT5665 and, with the USI v2 timing, RT5510 (HSI2C) work (2026-12-22, `logs/test-runs/2026-12-22-8cpu-audio/`) | ◐ | — | the rest |
