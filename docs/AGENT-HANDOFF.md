@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-22 16:58 +07 (Claude)
+## State 2026-12-22 17:09 +07 (Claude)
 
 - **Linux 7.3.10 boots on the phone** (first try, 2026-12-22 13:54): tar 3
   through Odin into BOOT. Console over USB NCM, RAM test passed (STATUS.md).
@@ -38,9 +38,10 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   s2mpu09-regulator, exynos9610-g3d-pd, gpu-sched, panfrost. Tools (iw,
   btmgmt, kmscube) come from an Alpine root unpacked over / in RAM; `run` has
   no script support, use `run /bin/sh FILE`.
-- **BOOT holds tar 14** = `build/work/bringup-microphones-boot.img` (flashed
-  2026-12-22 about 16:53), the same code as kernel cfca39145: the headphone
-  fixes and the microphones. No module has to be copied over any more.
+- **BOOT holds tar 16** = `build/work/bringup-ufslink-boot.img` (flashed
+  2026-12-22 about 17:06): kernel f511d90da plus a switch for UFS experiments
+  (`ufs_exynos.exp9610`, 0 = off, leave it) that is not in the tree. It has
+  the headphone and microphone work.
 - **Headphones** play (hw:0,1; the speaker is hw:0,0). Set "Stereo1 DAC MIXL
   DAC L1 Switch", "Stereo1 DAC MIXR DAC R1 Switch" and "HPO Playback Switch"
   on, and "Headphone Playback Volume" (0-15) low: it starts at 15.
@@ -61,11 +62,12 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   frame_count moving (62/s is normal)?
   A batch of peeks over 0x148e00b4-0x148e00dc, 0x14811000-c and 0x148b0000-1c
   reset the phone: do not repeat it with the peek module.
-- **UFS after a sleep**: no hibern8 failure any more, but every resume now has
-  one data link replay timeout (saved_uic_err 0x4) and one pass of the error
-  handler, about 30 ms after VCC comes back; then it reads 64 MB at 213 MB/s.
-  A 50 ms delay after VCC on changed nothing (tar 13, 3 of 3). Settle this
-  before UFS writes. The 3-5 s before tasks restart were the console
+- **UFS after a sleep** is clean (tar 16). The replay timeout on every resume
+  came from our own read-only guard: it refused the queries that turn
+  background operations off, so the core kept the link on while VCC went off.
+  Fixed in f511d90da. Reset, PHY and delay changes (tar 13 and 15) did nothing.
+  The error counters: `/sys/kernel/debug/ufshcd/13520000.ufs/stats`.
+  UFS writing is still locked. The 3-5 s before tasks restart were the console
   printing PM call tracing; without it 0.6 s.
 - **Tar 11** = `build/work/bringup-torch-boot.img` (2026-12-22
   15:54): eight cores, CPU frequency, WPA by default, speaker, torch
@@ -97,7 +99,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - Trees: `src/linux-a51`, origin github.com/baoanh1123/linux-a51, HEAD
   7961f73996236609f4a063e79384efaaa22a9b9f, unmodified, not built.
 - Kernel (owner's wish: latest stable, functions kept): `src/linux-a51-7.3`,
-  a git worktree of that clone, branch `a51-7.3`, HEAD cfca39145. Published
+  a git worktree of that clone, branch `a51-7.3`, HEAD f511d90da. Published
   on the owner's word at https://github.com/PTKDrake/linux-a51 (remote
   `ptkdrake`, default branch `a51-7.3`, full upstream history).
   `src/linux-full.git` is the full bare clone; the worktree is shallow. No
