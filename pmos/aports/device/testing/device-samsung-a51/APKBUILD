@@ -1,0 +1,74 @@
+# Reference: <https://postmarketos.org/devicepkg>
+#
+# The device package for Duranium. It must stay UI-neutral: anything for
+# one UI goes into a subpackage that installs itself with that UI
+# (install_if), so the same package serves every image (images.uis).
+# The USB debug layer is not a dependency: dev images add it
+# (images.dev_packages), release images leave it out.
+maintainer=""
+pkgname=device-samsung-a51
+pkgdesc="Samsung Galaxy A51"
+pkgver=1
+pkgrel=0
+url="https://github.com/PTKDrake/PMOS-SM-A515F"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck !strip !tracedeps"
+depends="
+	$pkgname-initramfs=$pkgver-r$pkgrel
+	linux-postmarketos-exynos9611
+	postmarketos-base
+	systemd-boot
+	zstd
+	"
+makedepends="devicepkg-dev"
+subpackages="$pkgname-initramfs:initramfs"
+source="
+	deviceinfo
+	kernel-cmdline.conf
+	firmware-path.tmpfiles
+	firmware-import.sh
+	firmware-import.service
+	nested-gpt.rules
+	system-watchdog.conf
+	"
+
+build() {
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+
+	# the owner's vendor firmware: imported from the ESP to the root
+	# partition (never in /usr, never in a published image)
+	install -Dm644 "$srcdir"/firmware-path.tmpfiles \
+		"$pkgdir"/usr/lib/tmpfiles.d/00-samsung-a51-firmware-path.conf
+	install -Dm755 "$srcdir"/firmware-import.sh \
+		"$pkgdir"/usr/libexec/samsung-a51/firmware-import
+	install -Dm644 "$srcdir"/firmware-import.service \
+		"$pkgdir"/usr/lib/systemd/system/samsung-a51-firmware-import.service
+	mkdir -p "$pkgdir"/usr/lib/systemd/system/sysinit.target.wants
+	ln -s ../samsung-a51-firmware-import.service \
+		"$pkgdir"/usr/lib/systemd/system/sysinit.target.wants/
+}
+
+initramfs() {
+	pkgdesc="$pkgdesc (initrd and early boot support)"
+	depends="kmod"
+
+	install -Dm644 "$srcdir"/nested-gpt.rules \
+		"$subpkgdir"/usr/lib/udev/rules.d/90-samsung-a51-nested-gpt.rules
+	install -Dm644 "$srcdir"/system-watchdog.conf \
+		"$subpkgdir"/usr/lib/systemd/system.conf.d/50-samsung-a51-watchdog.conf
+}
+
+sha512sums="
+5a5186d9bd93e72575b9947fb2a9dd2a7240d6931b1a20a0a2480863318baaa2c5d8ba18651bbb71cfcf01e9ffa9277e54f16c71a8aa94db204b458f76e57c14  deviceinfo
+b9133956459569319cb46895e8c76e75806c89dc61e378c9d20c8943c2f46eeb165614f98196f4b33974ab3d5b3be73a1204bc484db1c71ad75bace1fbc12152  kernel-cmdline.conf
+f8abfd66c30ecf37abbc9a7872de8d7152ff0289e81b144787aea04443b36a2559176f7aa7e7c2f505ba2cdb02b154d8302bece275bee67e678cf1080a13cfaa  firmware-path.tmpfiles
+19a58fac909b5bb6c32236282765535866328856c834d971c56484695bf6e4c66f5644d1f4e62bf2ec89737c0311fb1db3e18bd3ffaa92bba4aca9a77473fa5c  firmware-import.sh
+0de490f1e2f9a74034a74223715afc09a67c23bb11a5eb1632b1ea27323b684b95f609c378f891491e8a478f713a283ffeab235b18a65f4e9d374183afa5f279  firmware-import.service
+84dea5ddb56b6a94ffb0fcbe6896518cd5fd94a72d739657ad87245b26e79f6a71e41f1e9a9df48b93f5ae9d70894ff11e29df844413a9bc10301dc4dff58295  nested-gpt.rules
+0a1257830e299798eed25df8c1471f62bb48c0ece49daa652c0f98f98603b92cc842526aca6c8d98fe26595a5ee608b3c901b8434360505d355080bad6f4b40e  system-watchdog.conf
+"

@@ -14,40 +14,40 @@ schema = 1
 [project]
 # The template itself: CI checks the plumbing but builds and publishes
 # nothing. scripts/init-device sets this to false.
-template = true
+template = false
 # owner/name on GitHub. CI uses $GITHUB_REPOSITORY when it is set, so a
 # fork publishes to itself.
-repo = "exynos-linux/device-template"
+repo = "PTKDrake/PMOS-SM-A515F"
 # Shown on the site and in release notes.
-title = "Device template"
+title = "Samsung Galaxy A51"
 maintainers = ["@exynos-linux"]
 community = "https://discord.gg/exynos-linux"
 license = "GPL-2.0-only"
 
 [device]
 # postmarketOS naming: the device is "<vendor>-<codename>" (derived: id).
-vendor = "vendor"
-codename = "codename"
-name = "Example tablet"
-models = ["SM-XXXXX"]
-form_factor = "tablet"      # tablet | phone | other
+vendor = "samsung"
+codename = "a51"
+name = "Galaxy A51"
+models = ["SM-A515F"]
+form_factor = "phone"       # tablet | phone | other
 arch = "aarch64"
-soc = "exynosxxxx"          # lower case, as in the kernel's DT file names
-soc_name = "Exynos XXXX"
+soc = "exynos9611"          # lower case, as in the kernel's DT file names
+soc_name = "Exynos 9611"
 # bring-up: nothing published for users yet; testing: dev channel only;
 # stable: release channel with device-verified builds (pmos/VERIFIED).
 status = "bring-up"
 
 [android]
 # What the installer checks on the tablet's stock Android (adb getprop).
-product_device = "codename"           # ro.product.device
+product_device = "a51"           # ro.product.device
 # Samsung's firmware version in file names and ro.build.PDA (a regex).
-firmware_pattern = "XXXX[A-Z0-9]{8}"
+firmware_pattern = "A515F[A-Z0-9]{8}"
 # The firmware the boot chain was tested on: the installer warns on others.
 tested_firmware = ""
 tested_bootloader_rev = ""
 # Model for tools/fusdl.py (Samsung's firmware server); "" = not offered.
-fus_model = ""
+fus_model = "SM-A515F"
 # How Samsung formats userdata (the stock AP userdata.img), for
 # ./setup.sh restore-android: mkfs.f2fs options (at most 5 words, the
 # console runs at most 7 arguments) and the f2fs superblock feature word
@@ -165,7 +165,7 @@ boot_partition = "BOOT"
 recovery_partition = "RECOVERY"
 # Size of boot_partition in bytes (PIT: blocks x block size), for the boot
 # images' AVB footer. 0 = unknown: the installer builds no boot image.
-boot_partition_bytes = 0
+boot_partition_bytes = 61865984
 # GPT names on the main storage, from the live environment's console.
 userdata_partition = "userdata"
 metadata_partition = "metadata"
@@ -186,7 +186,7 @@ protected = [
   "sec_efs", "param", "up_param", "bota", "keystorage", "steady", "uh",
   "uhcfg", "blcmd", "radio", "cp_debug", "nad_refer", "persistent",
   "keyrefuge", "keydata", "dqmdbg", "vbmeta", "vbmeta_samsung", "prism",
-  "optics", "omr", "spu", "cpefs", "cm", "misc", "dtbo",
+  "optics", "omr", "spu", "cpefs", "cm", "misc", "dtbo", "nad_fw",
 ]
 # Vendor firmware the drivers need: without these the installer stops
 # (paths relative to /lib/firmware). Samsung's files never enter git.
