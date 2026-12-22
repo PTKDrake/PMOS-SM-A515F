@@ -1,4 +1,4 @@
-# @DEVICE_NAME@: hardware status, strictly
+# Samsung Galaxy A51: hardware status, strictly
 
 "Works" means **tested on the device** at that level. Two levels:
 
@@ -14,32 +14,42 @@ Legend: ✔ verified · ◐ partly / with caveats (stated) · ✘ broken ·
 
 | Block (stock spec) | Driver / state | Bring-up | Duranium | What is left |
 |---|---|---|---|---|
-| **CPU** @SOC_NAME@ | | — | — | |
-| **CPU frequency** | | — | — | |
-| **CPU idle** | | — | — | |
-| **GPU** | | — | — | |
-| **RAM** | | — | — | |
-| **Storage** (UFS / eMMC) | | — | — | |
-| **microSD** | | — | — | |
-| **Display** | | — | — | |
-| **Backlight** | | — | — | |
-| **Touch** | | — | — | |
-| **Pen** | | — | — | |
-| **Keys** | | — | — | |
-| **Vibrator** | | — | — | |
-| **Wi-Fi** | | — | — | |
-| **Bluetooth** | | — | — | |
-| **NFC** | | — | — | |
-| **Audio** (speaker, jack, mics) | | — | — | |
-| **USB-C** (charging, gadget, host) | | — | — | |
-| **Battery** / fuel gauge | | — | — | |
-| **Thermal** | | — | — | |
-| **PMIC** / regulators | | — | — | |
-| **Cameras** | | — | — | |
-| **Sensors** (accel, gyro, light, ...) | | — | — | |
-| **GPS** | | — | — | |
-| **Modem** | | — | — | |
-| **Fingerprint** | usually TrustZone-owned | — | — | |
+| **CPU** 4x A53 + 4x A73 | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **CPU frequency** | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **CPU idle, suspend** | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Clocks (CMU)** | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Pinctrl, GPIO** | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **UART, I2C, SPI (USI)** | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **RAM** 6 GB | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Storage (UFS)** 128 GB | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **microSD** | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **USB-C: gadget** | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **USB-C: host, power delivery** | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **PMIC, regulators** S2MPU09 | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Display** EA8076, 1080x2400 | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Backlight** | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **GPU** Mali-G72 MP3 | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Touch** MSS100 | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Keys, hall** | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Vibrator** | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Wi-Fi** SCSC mx140 | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Bluetooth** SCSC mx140 | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Audio: headphones, speaker** ABOX, RT5665, RT5510 | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Audio: microphones** | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Battery, charger** SM5713 | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Flashlight** SM5713 | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Thermal** | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Sensors** accel, gyro, magnetometer, light behind CHUB | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Grip sensors** A96T3X6 | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Cameras** IMX582, HI1336, 2x GC5035, IMX616 | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Video codec** MFC | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **NFC** PN547 | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Fingerprint** Egis, TrustZone-owned | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Modem** Shannon | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **GNSS** | none run on this device | — | — | [PLAN.md](PLAN.md) |
+
+Nothing of ours has booted on the device yet (2026-12-22). Results other
+trees report for this phone are in PLAN.md, not here.
 
 ## postmarketOS (Duranium) integration
 

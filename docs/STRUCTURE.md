@@ -53,6 +53,7 @@ initramfs/                bring-up Linux init (nolibc), optional
 docs/                     this, CONFIG, PORTING, RELEASES, INSTALL, STATUS,
                           HARDWARE, PLAN, FIRMWARE, TESTPLAN, AGENT-HANDOFF
   re/                     reverse engineering notes, our own words (re/README.md)
+  research/               dated research reports behind HARDWARE.md and PLAN.md
 tests/
   config/                 scripts/config tests
   installer/              offline installer tests (mock tablet, mock server)
