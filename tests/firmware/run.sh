@@ -24,7 +24,7 @@ printf '\177ELF\2\1\1' >"$FS/vendor/lib64/hw/audio.primary.exynos9999.so"
 echo '<manifest><hal><name>android.hardware.audio</name></hal></manifest>' >"$FS/vendor/etc/vintf/manifest.xml"
 python3 -I "$HERE/fixtures.py" bootimg "$FS/dev/block/by-name/boot"
 echo "IDENTITY" >"$FS/dev/block/by-name/efs"
-python3 -I "$HERE/fixtures.py" fdt "$FS/fdt.dtb" "Live board" "test,live-board" "test,soc"
+python3 -I "$HERE/fixtures.py" fdt "$FS/fdt.dtb" "Live board R52TESTSERIAL1" "test,live-board" "test,soc"
 
 export ADB=$HERE/mock/adb MOCK_FS=$FS MOCK_LOG=$RUN/adb.log
 SNAP=$REPO/scripts/firmware-snapshot
@@ -75,7 +75,7 @@ grep -q 'boot.img' "$D/partitions/SHA256SUMS" || fail "no checksums"
 grep -q 'test,live-board' "$D/dt.txt" || fail "live DT not decoded"
 grep -q 'test,board' "$D/dt/dtbs.txt" || fail "boot image DTB not carved"
 grep -q 'efs' "$MOCK_LOG" && fail "EFS was touched"
-grep -rq R52TESTSERIAL1 "$RUN/s2" && fail "serial in dmesg"
+grep -rq R52TESTSERIAL1 "$RUN/s2" && fail "serial in dmesg or the live DT"
 ok "root: partitions (allow-list only), live DT, boot DTB; EFS untouched"
 
 # 7. an identity partition in the allow-list is refused
@@ -87,5 +87,14 @@ if CONFIG=$cfg MOCK_ROOT=1 "$SNAP" run --yes --root --no-tree --out "$RUN/s3" >"
 fi
 grep -q "refusing to read efs" "$RUN/out.txt" || fail "no refusal message"
 ok "efs in firmware.snapshot_partitions: config check and the snapshot refuse"
+
+# 8. debugfs can panic the device: only when asked for by name
+: >"$MOCK_LOG"
+MOCK_ROOT=1 "$SNAP" run --yes --root --no-tree --out "$RUN/s4" >"$RUN/out.txt" 2>&1 || fail "root snapshot failed"
+grep -q '/sys/kernel/debug' "$MOCK_LOG" && fail "debugfs read without --debugfs"
+MOCK_ROOT=1 "$SNAP" run --yes --root --debugfs --no-tree --out "$RUN/s5" >"$RUN/out.txt" 2>&1 || fail "--debugfs snapshot failed"
+grep -q '/sys/kernel/debug/clk/clk_summary' "$MOCK_LOG" || fail "--debugfs read no clocks"
+"$SNAP" run --yes --debugfs --no-tree --out "$RUN/s6" >"$RUN/out.txt" 2>&1 && fail "--debugfs ran without --root"
+ok "debugfs only with --root --debugfs"
 
 echo "firmware tests: $pass passed"

@@ -10,8 +10,13 @@
 # options:
 #   --yes        do not ask (for agents, after the owner said yes in chat)
 #   --root       also read as root (Magisk su; the device asks to allow it):
-#                the live DT, dmesg, clocks, GPIOs, regulators, the kernel
-#                config and the firmware.snapshot_partitions images
+#                the live DT, dmesg, the kernel config and the
+#                firmware.snapshot_partitions images
+#   --debugfs    with --root: also the clock, GPIO, pinmux and regulator
+#                summaries. They make the kernel read registers of blocks
+#                that may be powered off: clk_summary panicked an
+#                Exynos 9611 (4.14.113). Only with the owner's yes to a
+#                possible reboot
 #   --no-tree    skip the vendor/odm file tree (the slowest part, ~1 GB)
 #   --out DIR    another directory (must be gitignored)
 #
@@ -35,13 +40,14 @@ NEVER_READ="efs sec_efs persistent param up_param keystorage keydata keyrefuge s
 die() { echo "firmware-snapshot: $*" >&2; exit 1; }
 say() { printf '== %s\n' "$*"; }
 
-YES=0 USE_ROOT=0 TREE=1 OUT=$CFG_FIRMWARE_SNAPSHOT_DIR
+YES=0 USE_ROOT=0 USE_DEBUGFS=0 TREE=1 OUT=$CFG_FIRMWARE_SNAPSHOT_DIR
 CMD=${1:-}
 [ $# -gt 0 ] && shift
 while [ $# -gt 0 ]; do
 	case $1 in
 	--yes) YES=1 ;;
 	--root) USE_ROOT=1 ;;
+	--debugfs) USE_DEBUGFS=1 ;;
 	--no-tree) TREE=0 ;;
 	--out) OUT=${2:?--out DIR}; shift ;;
 	*) die "unknown option $1 (see the top of $0)" ;;
@@ -107,6 +113,7 @@ confirm() {
 	and private: they stay on this PC and are never committed.
 	EOF
 	[ "$USE_ROOT" = 1 ] && echo "With --root the device asks to allow root access (Magisk): allow it once."
+	[ "$USE_DEBUGFS" = 1 ] && echo "--debugfs can crash and reboot the device: save open work on it first."
 	read -r -p "Take the snapshot? [y/N] " a
 	case $a in y | Y | yes) ;; *) die "cancelled" ;; esac
 }
@@ -180,14 +187,20 @@ run() {
 
 	if [ "$USE_ROOT" = 1 ]; then
 		has_root || die "su did not give root (allow it on the device, then run again)"
-		say "root: live DT, kernel log, clocks, pins, regulators"
+		say "root: live DT, kernel log"
 		while IFS='|' read -r name c; do
 			[ -n "$name" ] || continue
+			case $c in */sys/kernel/debug/*) [ "$USE_DEBUGFS" = 1 ] || continue ;; esac
 			sh_dev "su -c '$c'" 2>&1 | tr -d '\r' | RED >"$d/system/$name.txt" ||
 				echo "$name (root): failed" >>"$d/errors.txt"
+			# never go on after a crash: the next read would hide which one did it
+			[ "$(adb_state)" = device ] || die "the device went away while reading $name: did it reboot? Not going on"
 		done <<-'EOF'
 		dmesg|dmesg
+		cmdline|cat /proc/cmdline
 		iomem|cat /proc/iomem
+		input-devices|cat /proc/bus/input/devices
+		asound|cat /proc/asound/cards /proc/asound/pcm
 		clk-summary|cat /sys/kernel/debug/clk/clk_summary
 		gpio|cat /sys/kernel/debug/gpio
 		pinmux|cat /sys/kernel/debug/pinctrl/*/pinmux-pins
@@ -195,7 +208,14 @@ run() {
 		EOF
 		"$ADB" exec-out "su -c 'cat /sys/firmware/fdt'" >"$d/system/fdt.dtb" 2>/dev/null || true
 		if [ -s "$d/system/fdt.dtb" ]; then
-			python3 -I "$TOOL" dtb "$d/system/fdt.dtb" -o "$d/dt" >"$d/dt.txt" || true
+			python3 -I "$TOOL" dtb "$d/system/fdt.dtb" -o "$d/dt" | RED >"$d/dt.txt" || true
+			# S-Boot puts the command line (serial, device id) into the live DT:
+			# keep the redacted .dts only, a .dtb cannot be redacted as text
+			for p in "$d"/dt/fdt-*.dts; do
+				[ -f "$p" ] || continue
+				RED <"$p" >"$p.part" && mv "$p.part" "$p"
+			done
+			rm -f "$d/system/fdt.dtb" "$d"/dt/fdt-*.dtb
 			[ -f "$d/dt/fdt-00.dts" ] && cp "$d/dt/fdt-00.dts" "$d/system/device-tree.dts"
 		else
 			rm -f "$d/system/fdt.dtb"
@@ -267,6 +287,8 @@ run() {
 	[ -s "$d/errors.txt" ] && echo "not collected: $(wc -l <"$d/errors.txt") items (errors.txt; many need --root)"
 	echo "Private: Samsung's files and this device's data. Never commit them; write what you learn to docs/."
 }
+
+[ "$USE_DEBUGFS" = 0 ] || [ "$USE_ROOT" = 1 ] || die "--debugfs needs --root"
 
 case $CMD in
 doctor) doctor ;;

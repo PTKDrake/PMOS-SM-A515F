@@ -17,7 +17,7 @@ only our own words). Details: `docs/FIRMWARE.md`. Paths come from
 | Which chip, bus, address, IRQ, GPIO, regulator | stock DT: `<stock_dir>/<ver>/dt/*.dts`, or the live one `<snapshot_dir>/<dev>/system/device-tree.dts` (`--root`) |
 | What the stock driver does | Samsung's GPL kernel source (not a blob: port from it with attribution) |
 | Which firmware file a driver loads | the GPL source, then `SUMMARY.md` "Firmware files" |
-| Clocks, pin muxing, voltages at runtime | snapshot `--root`: `clk-summary.txt`, `pinmux.txt`, `regulator-summary.txt` |
+| Clocks, pin muxing, voltages at runtime | snapshot `--root --debugfs` (can panic the device: ask first): `clk-summary.txt`, `pinmux.txt`, `regulator-summary.txt` |
 | How userspace drives the hardware (HAL ioctls, sysfs writes, mixer paths) | decompile the HAL; also `vendor/etc` configs in the tree |
 | How a DSP/MCU firmware is laid out or talks to Linux | decompile the firmware (raw: needs CPU + load address) |
 

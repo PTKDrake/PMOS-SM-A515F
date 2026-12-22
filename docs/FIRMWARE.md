@@ -45,7 +45,8 @@ connect it; tap **Allow** on its screen.
 ```
 scripts/firmware-snapshot doctor       # adb, the device, root: what a run gets
 scripts/firmware-snapshot run          # asks, then reads (--yes: already asked)
-scripts/firmware-snapshot run --root   # + live DT, dmesg, clocks, pins, regulators, partition images
+scripts/firmware-snapshot run --root   # + live DT, dmesg, partition images
+scripts/firmware-snapshot run --root --debugfs   # + clocks, pins, regulators: can panic the device
 ```
 
 Without root: `getprop`, `/proc` (cpuinfo, partitions, interrupts, ...),
@@ -55,9 +56,15 @@ audio routing, the partition names, the storage's block size and the
 `vendor`, `odm` and `vendor_dlkm` trees with `/system/etc` (the slowest
 part; `--no-tree` skips it). With root (Magisk, already set up by the
 owner) also: the live device tree (`/sys/firmware/fdt`, decoded to
-`.dts`), `dmesg`, debugfs clock/GPIO/pinmux/regulator summaries, the
-kernel config and the images of `firmware.snapshot_partitions` (boot,
-dtbo, vendor_boot, ...: never identity partitions), with their DTBs.
+`.dts`), `dmesg`, the kernel config and the images of
+`firmware.snapshot_partitions` (boot, dtbo, vendor_boot, ...: never
+identity partitions), with their DTBs.
+
+`--debugfs` (with `--root`) adds the clock, GPIO, pinmux and regulator
+summaries. It writes nothing, but it can crash the device: on an
+SM-A515F (Exynos 9611, 4.14.113, A515FXXU5GVK6) reading `clk_summary`
+ended in a kernel panic and a reboot (2026-12-22). Ask the owner for it
+separately; a downstream kernel of our own is the safer place to read it.
 
 ```
 <snapshot_dir>/SM-X306B_X306BXXU1AXB5/
