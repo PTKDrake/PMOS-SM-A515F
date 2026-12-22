@@ -121,7 +121,8 @@ UAIF1 (ours is on UAIF2).
 
 ## Next three steps
 
-1. Prove the way back, no flashing: heimdall on the PC, Download mode by
+1. Partly done 2026-12-22 (AGENT-HANDOFF.md): keys, return to Android and PIT
+   read work; heimdall itself does not yet. Prove the way back, no flashing: heimdall on the PC, Download mode by
    keys, read the KG state, `heimdall print-pit`, restart into Android.
    Stock firmware is on the PC, battery 83 % (2026-12-22).
 2. Done 2026-12-22: the bring-up loader (`bootchain/bringup.sh`) is packed

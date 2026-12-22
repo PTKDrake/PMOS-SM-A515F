@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-22 11:50 +07 (Claude)
+## State 2026-12-22 13:45 +07 (Claude)
 
 - Device: Android 13 A515FXXU5GVK6, Magisk, bootloader unlocked, on the
   Windows adb server of the owner's PC (WSL2 shares it; the phone is not
@@ -59,9 +59,25 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   does not want Docker used.
 - Open: [PLAN.md](PLAN.md), next steps 1 and 3: prove the way back, then
   flash BOOT and test (step 2, packing, is done).
-- Waiting for the owner: a yes to restart into Download mode; usbipd in an
-  Administrator PowerShell (`bind --force`, then `attach --wsl`) once the
-  phone shows up as 04e8:685d; later, a separate yes for the first flash.
+- Download mode (2026-12-22, read only, nothing flashed): entered with
+  `adb reboot download` it fails USB enumeration on the owner's PC (two ports);
+  entered with the keys it enumerates as 04e8:685d. From there Vol Down +
+  Power returns to Android (seen after the adb entry). usbipd: `bind --force` is done, a new
+  entry needs only `usbipd attach --wsl --busid 1-1`. The phone's PIT is read
+  (`firmware/stock/A515FXXU5GVK6-XXV/phone.pit`) and matches the stock one.
+- **heimdall 2.1.0 does not work here yet**: over usbipd it opens a session,
+  then gets no answer to the PIT request, and the bootloader hangs until the
+  next key entry. A small read-only client that sends no empty transfers, no
+  USB reset and no file part size read the PIT at once; which of the three
+  matters is not known. `src/heimdall` (branch `no-empty-transfers`,
+  uncommitted) can switch the first two off with HEIMDALL_NO_EMPTY=1 and
+  HEIMDALL_NO_RESET=1; built, not tried. One handshake per entry: a second one
+  got no answer. **No flash before a tool can write BOOT back.** Odin on
+  Windows is the other route, not tried.
+- The panel shows vertical white stripes on the right in the bootloader too:
+  most likely damaged hardware, not a display driver bug.
+- Waiting for the owner: the KG STATE line of the Download screen, if it is
+  shown; whether the stripes are old; later, a separate yes for the first flash.
 
 ## Who / what
 
