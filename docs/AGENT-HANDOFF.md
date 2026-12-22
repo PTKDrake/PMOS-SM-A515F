@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-22 15:50 +07 (Claude)
+## State 2026-12-22 15:55 +07 (Claude)
 
 - **Linux 7.3.10 boots on the phone** (first try, 2026-12-22 13:54): tar 3
   through Odin into BOOT. Console over USB NCM, RAM test passed (STATUS.md).
@@ -38,14 +38,11 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   s2mpu09-regulator, exynos9610-g3d-pd, gpu-sched, panfrost. Tools (iw,
   btmgmt, kmscube) come from an Alpine root unpacked over / in RAM; `run` has
   no script support, use `run /bin/sh FILE`.
-- **BOOT holds tar 9** = `build/work/bringup-audio-boot.img` (2026-12-22
-  15:38): eight cores, CPU frequency, WPA by default, and **the speaker
-  plays** once the mixer format is set by hand (the owner heard it, with some
-  noise). Tar 10 = `build/work/bringup-speaker-boot.img` sets it in the
-  driver, reads the real play position (the noise, probably), empties the
-  I2C FIFO before reads and lets the volume be set while idle; packed, not
-  flashed yet. Unloading snd-soc-simple-card after a replay oopsed (NULL
-  pointer, not understood): do not swap audio modules live.
+- **BOOT holds tar 10** = `build/work/bringup-speaker-boot.img` (2026-12-22
+  15:49): eight cores, CPU frequency, WPA by default, **the speaker plays**
+  without anything set by hand. Unloading snd-soc-simple-card after a replay
+  oopsed on tar 9 (NULL pointer, not understood): do not swap audio modules
+  live.
   Audio order: snd core modules, exynos9610-abox, codecs, simple-card,
   exynos9610-dispaud-pd last, `abox_boot=1` and calliope_*.bin in
   /lib/firmware. Keep `abox_verbose` off: its log makes I2C time out.
