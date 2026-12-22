@@ -10,7 +10,8 @@
 # nothing and holds no Samsung file; bootchain/bringup-pack.sh makes the image.
 #
 # env: WORK (default ./build/bringup), JOBS (default nproc),
-#      CCPREFIX (default "ccache " when there is a ccache)
+#      CCPREFIX (default "ccache " when there is a ccache),
+#      FRAGMENTS (more kernel config fragments, e.g. bootchain/bringup-storage.config)
 set -euo pipefail
 R=$(cd "$(dirname "$0")/.." && pwd)
 K=$(cd "${1:?usage: bootchain/bringup.sh KERNEL_TREE OUTDIR}" && pwd)
@@ -39,6 +40,8 @@ sed "s|@P@|$W|g" "$R/bootchain/initramfs.list.in" > "$W/build/initramfs.list"
 
 echo "== kernel"
 sed "s|@P@|$W|g" "$R/$CFG_BOOTCHAIN_BRINGUP_CONFIG" > "$W/bringup.config"
+# shellcheck disable=SC2086 # a list of files
+[ -z "${FRAGMENTS:-}" ] || (cd "$R" && cat $FRAGMENTS) >> "$W/bringup.config"
 mk allnoconfig >/dev/null
 (cd "$K" && KCONFIG_CONFIG=$B/.config scripts/kconfig/merge_config.sh -m -O "$B" \
 	"$B/.config" "$W/bringup.config" >/dev/null)

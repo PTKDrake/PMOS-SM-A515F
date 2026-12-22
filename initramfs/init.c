@@ -13,6 +13,7 @@
  *
  * It mounts no storage and loads no driver: the kernel it runs on
  * (bootchain/bringup.config) has none for UFS, PMIC, charger or CPU clocks.
+ * With bringup-storage.config the UFS is there, but its driver only reads.
  */
 #include <linux/input.h>
 #include <linux/reboot.h>

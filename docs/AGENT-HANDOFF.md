@@ -8,7 +8,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
 - **Linux 7.3.10 boots on the phone** (first try, 2026-12-22 13:54): tar 3
   through Odin into BOOT. Console over USB NCM, RAM test passed (STATUS.md).
-  BOOT holds the bring-up Linux now; Android needs tar 1 back. Reach the
+  The owner put Android (tar 1) back the same day. Reach the
   console from Windows, `fe80::57:aff:fe00:1%<ifIndex>` port 23: in WSL's
   mirrored network the interface loses its address after some minutes.
 
@@ -27,7 +27,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - Trees: `src/linux-a51`, origin github.com/baoanh1123/linux-a51, HEAD
   7961f73996236609f4a063e79384efaaa22a9b9f, unmodified, not built.
 - Kernel (owner's wish: latest stable, functions kept): `src/linux-a51-7.3`,
-  a git worktree of that clone, branch `a51-7.3`, HEAD 09486e37d. Published
+  a git worktree of that clone, branch `a51-7.3`, HEAD f631c91e6. Published
   on the owner's word at https://github.com/PTKDrake/linux-a51 (remote
   `ptkdrake`, default branch `a51-7.3`, full upstream history).
   `src/linux-full.git` is the full bare clone; the worktree is shallow. No
@@ -91,6 +91,12 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - The panel shows vertical white stripes on the right in the bootloader too:
   most likely damaged hardware, not a display driver bug.
 - KG STATE: Checking (read by the owner on the key-entered screen).
+- Next image, built and packed, not flashed: tar 4 =
+  `bringup-storage-boot.img`, the bring-up Linux plus UFS that only reads
+  (`FRAGMENTS=bootchain/bringup-storage.config`, SCSI_UFS_READ_ONLY in the
+  kernel branch). Test: read BOOT (sda12) and compare it with the packed
+  image, check that a write is refused. Never read EFS and the other identity
+  partitions.
 - Volume Up in the bring-up Linux restarts into Download mode (2026-12-22).
   Not tried yet: a provoked watchdog reset.
 - Waiting for the owner: whether the stripes are old.
