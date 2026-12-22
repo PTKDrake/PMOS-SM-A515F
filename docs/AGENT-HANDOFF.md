@@ -40,9 +40,9 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   image, packed with the stock boot.img, is `build/work/bringup-boot.img`,
   **never flashed**.
 - Stock firmware: `firmware/stock/A515FXXU5GVK6-XXV/` (CSC A515FOLM5GVK6),
-  images in `img/`. Checksums and AVB signatures are good; dtbo and recovery
-  are identical to the phone's, vbmeta too apart from a 64-byte trailer; boot differs only by the Magisk patch (kernel and
-  ramdisk), its DTB section is the same. `bootchain.enabled` stays false.
+  images in `img/`. Checksums and AVB signatures are good; dtbo, recovery
+  and vbmeta are identical to the phone's; boot differs in kernel and ramdisk
+  (Magisk), its DTB section is the same. `bootchain.enabled` stays false.
 - CI after the push of 2026-12-22: check, images (nothing to build) and
   bootchain pass; pages fails because `pmos/sysupdate-public-key.asc` does not
   exist until `scripts/new-signing-key` is run (the owner's step).
