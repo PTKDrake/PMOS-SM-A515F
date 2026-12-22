@@ -4,13 +4,20 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-22 14:05 +07 (Claude)
+## State 2026-12-22 14:15 +07 (Claude)
 
 - **Linux 7.3.10 boots on the phone** (first try, 2026-12-22 13:54): tar 3
   through Odin into BOOT. Console over USB NCM, RAM test passed (STATUS.md).
-  The owner put Android (tar 1) back the same day. Reach the
+  Reach the
   console from Windows, `fe80::57:aff:fe00:1%<ifIndex>` port 23: in WSL's
   mirrored network the interface loses its address after some minutes.
+
+- **The storage reads** (2026-12-22, tar 5 = `bringup-storage-boot.img`,
+  UFS that only reads, STATUS.md). BOOT holds this bring-up Linux now; Android
+  needs tar 1 back. Linux 7.3 needs `lanes-per-direction = <1>` in the DT
+  (the first try, tar 4, stopped there). The errors about queries idn 0xd and
+  0x3 in dmesg are the read-only lock at work. The console's `write` says
+  "ok" for a block device because the write is only cached; look in dmesg.
 
 - Device: Android 13 A515FXXU5GVK6, Magisk, bootloader unlocked, on the
   Windows adb server of the owner's PC (WSL2 shares it; the phone is not
@@ -27,7 +34,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - Trees: `src/linux-a51`, origin github.com/baoanh1123/linux-a51, HEAD
   7961f73996236609f4a063e79384efaaa22a9b9f, unmodified, not built.
 - Kernel (owner's wish: latest stable, functions kept): `src/linux-a51-7.3`,
-  a git worktree of that clone, branch `a51-7.3`, HEAD f631c91e6. Published
+  a git worktree of that clone, branch `a51-7.3`, HEAD 2d316852d. Published
   on the owner's word at https://github.com/PTKDrake/linux-a51 (remote
   `ptkdrake`, default branch `a51-7.3`, full upstream history).
   `src/linux-full.git` is the full bare clone; the worktree is shallow. No
@@ -44,8 +51,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   `build/work/bringup-out`. No driver for storage, PMIC, charger, CPU clocks
   or panel is in it (checked in System.map). The console was tried on the PC
   (upload, run, memtest), USB and the watchdog were not. The BOOT
-  image, packed with the stock boot.img, is `build/work/bringup-boot.img`,
-  **never flashed**.
+  image, packed with the stock boot.img, is `build/work/bringup-boot.img`
+  (tar 3).
 - Stock firmware: `firmware/stock/A515FXXU5GVK6-XXV/` (CSC A515FOLM5GVK6),
   images in `img/`. Checksums and AVB signatures are good; dtbo, recovery
   and vbmeta are identical to the phone's; boot differs in kernel and ramdisk
@@ -64,8 +71,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   from the android-tools 37.0.1 source (github.com/nmeum/android-tools; needs
   `-DANDROID_TOOLS_USE_BUNDLED_FMT=ON`, Debian 13's fmt is too old). The owner
   does not want Docker used.
-- Open: [PLAN.md](PLAN.md), next steps 1 and 3: prove the way back, then
-  flash BOOT and test (step 2, packing, is done).
+- Open: [PLAN.md](PLAN.md), next step 3: provoke a watchdog reset, then
+  display, touch and Wi-Fi.
 - Download mode (2026-12-22, read only, nothing flashed by heimdall): entered with
   `adb reboot download` it fails USB enumeration on the owner's PC (two ports);
   entered with the keys it enumerates as 04e8:685d, with an A-C and a C-C cable. From there Vol Down +
@@ -87,16 +94,11 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   changed resources; do not use it. Tars, one `boot.img` each, AP slot, Auto
   Reboot and F. Reset Time only, are in `Downloads/a51-odin` (Samsung files,
   never publish): 1 = Magisk Android (the way back), 2 = stock, 3 = the
-  bring-up Linux.
+  bring-up Linux, 5 = the same with storage, read only.
 - The panel shows vertical white stripes on the right in the bootloader too:
   most likely damaged hardware, not a display driver bug.
 - KG STATE: Checking (read by the owner on the key-entered screen).
-- Next image, built and packed, not flashed: tar 4 =
-  `bringup-storage-boot.img`, the bring-up Linux plus UFS that only reads
-  (`FRAGMENTS=bootchain/bringup-storage.config`, SCSI_UFS_READ_ONLY in the
-  kernel branch). Test: read BOOT (sda12) and compare it with the packed
-  image, check that a write is refused. Never read EFS and the other identity
-  partitions.
+- Never read EFS and the other identity partitions through the console.
 - Volume Up in the bring-up Linux restarts into Download mode (2026-12-22).
   Not tried yet: a provoked watchdog reset.
 - Waiting for the owner: whether the stripes are old.

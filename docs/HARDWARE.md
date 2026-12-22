@@ -76,7 +76,7 @@ unless noted. Present on this unit = seen in [snap] `i2c.txt` or `dmesg.txt`.
 | Clocks (CMU) | [hwmap] 1 | - | - | - | reading `clk_summary` panicked the stock kernel (2026-12-22) |
 | Pinctrl, GPIO | [hwmap] 1 | - | - | - | |
 | UART, I2C, SPI (USI) | UART0 0x13820000 | - | - | - | USB-C debug-cable pinout ? |
-| Storage (UFS) | 0x13520000, 1 lane | SPI 157 | gpg4-0 | - | 128 GB, 4096-byte sectors ([snap] dmesg) |
+| Storage (UFS) | 0x13520000, 1 lane | SPI 157 | gpg4-0 | - | Samsung KLUDG4U1EA-B0C1, 128 GB, 4096-byte sectors, HS gear 3 series B ([snap] dmesg; our dmesg 2026-12-22) |
 | microSD | dwmmc2 0x13550000 | CD gpa2-4 | LDO35, LDO2 | - | |
 | USB-C: gadget; USB-C: host, power delivery | DWC3 0x13200000; SM5713 PD i2c-0 0x33 | gpa2-3 | LDO12-14 | - | USB 2.0 only |
 | PMIC, regulators | S2MPU09, speedy 0x00; S2MPB03 (camera) i2c-3 0x56 | gpa2-0 | - | - | present |

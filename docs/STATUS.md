@@ -21,7 +21,7 @@ Legend: ✔ verified · ◐ partly / with caveats (stated) · ✘ broken ·
 | **Pinctrl, GPIO** | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **UART, I2C, SPI (USI)** | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **RAM** 6 GB | 5.8 GB seen; 5376 MiB written and read back without an error, with the hypervisor's regions reserved (2026-12-22, `logs/test-runs/2026-12-22-first-boot`) | ✔ | — | [PLAN.md](PLAN.md) |
-| **Storage (UFS)** 128 GB | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Storage (UFS)** 128 GB | read only (`SCSI_UFS_READ_ONLY`): all partitions listed, BOOT (sda12) read twice, both identical to the image flashed, 42 MB/s, no link errors; a write to BOOT was refused by the driver. Writing never tried (2026-12-22, `logs/test-runs/2026-12-22-ufs-read-only/`) | ◐ | — | [PLAN.md](PLAN.md) |
 | **microSD** | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **USB-C: gadget** | DWC3 + PHY, NCM network and the console on Windows 11, seen after 11 s, C-C cable (2026-12-22) | ✔ | — | [PLAN.md](PLAN.md) |
 | **USB-C: host, power delivery** | none run on this device | — | — | [PLAN.md](PLAN.md) |
