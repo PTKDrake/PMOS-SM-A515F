@@ -14,19 +14,19 @@ Legend: ✔ verified · ◐ partly / with caveats (stated) · ✘ broken ·
 
 | Block (stock spec) | Driver / state | Bring-up | Duranium | What is left |
 |---|---|---|---|---|
-| **CPU** 4x A53 + 4x A73 | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **CPU** 4x A53 + 4x A73 | 7.3.10, PSCI; the four A53 at the boot clock (2026-12-22, `logs/test-runs/2026-12-22-first-boot`). The A73 are off on purpose (`maxcpus=4`) | ◐ | — | [PLAN.md](PLAN.md) |
 | **CPU frequency** | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **CPU idle, suspend** | none run on this device | — | — | [PLAN.md](PLAN.md) |
-| **Clocks (CMU)** | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Clocks (CMU)** | enough for USB, timers and the watchdog, with `clk_ignore_unused` (2026-12-22) | ◐ | — | [PLAN.md](PLAN.md) |
 | **Pinctrl, GPIO** | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **UART, I2C, SPI (USI)** | none run on this device | — | — | [PLAN.md](PLAN.md) |
-| **RAM** 6 GB | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **RAM** 6 GB | 5.8 GB seen; 5376 MiB written and read back without an error, with the hypervisor's regions reserved (2026-12-22, `logs/test-runs/2026-12-22-first-boot`) | ✔ | — | [PLAN.md](PLAN.md) |
 | **Storage (UFS)** 128 GB | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **microSD** | none run on this device | — | — | [PLAN.md](PLAN.md) |
-| **USB-C: gadget** | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **USB-C: gadget** | DWC3 + PHY, NCM network and the console on Windows 11, seen after 11 s, C-C cable (2026-12-22) | ✔ | — | [PLAN.md](PLAN.md) |
 | **USB-C: host, power delivery** | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **PMIC, regulators** S2MPU09 | none run on this device | — | — | [PLAN.md](PLAN.md) |
-| **Display** EA8076, 1080x2400 | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Display** EA8076, 1080x2400 | simpledrm on the framebuffer S-Boot leaves on; text seen by the owner (2026-12-22). No panel driver run | ◐ | — | [PLAN.md](PLAN.md) |
 | **Backlight** | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **GPU** Mali-G72 MP3 | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **Touch** MSS100 | none run on this device | — | — | [PLAN.md](PLAN.md) |
@@ -48,8 +48,9 @@ Legend: ✔ verified · ◐ partly / with caveats (stated) · ✘ broken ·
 | **Modem** Shannon | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **GNSS** | none run on this device | — | — | [PLAN.md](PLAN.md) |
 
-Nothing of ours has booted on the device yet (2026-12-22). Results other
-trees report for this phone are in PLAN.md, not here.
+First boot of ours: 2026-12-22, the RAM-only bring-up Linux from BOOT, up for
+6 minutes without a reset. Results other trees report for this phone are in
+PLAN.md, not here.
 
 ## postmarketOS (Duranium) integration
 
@@ -60,4 +61,4 @@ trees report for this phone are in PLAN.md, not here.
 | USB debug layer in dev images | — |
 | Updates from the channels (systemd-sysupdate, boot counting) | — |
 | Suspend | — |
-| Hang recovery (watchdog, fallback) | — |
+| Hang recovery (watchdog, fallback) | — (bring-up: the loader's watchdog is taken over and fed, Download mode is armed; no reset provoked yet) |

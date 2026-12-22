@@ -4,12 +4,18 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-22 13:55 +07 (Claude)
+## State 2026-12-22 14:05 +07 (Claude)
+
+- **Linux 7.3.10 boots on the phone** (first try, 2026-12-22 13:54): tar 3
+  through Odin into BOOT. Console over USB NCM, RAM test passed (STATUS.md).
+  BOOT holds the bring-up Linux now; Android needs tar 1 back. Reach the
+  console from Windows, `fe80::57:aff:fe00:1%<ifIndex>` port 23: in WSL's
+  mirrored network the interface loses its address after some minutes.
 
 - Device: Android 13 A515FXXU5GVK6, Magisk, bootloader unlocked, on the
   Windows adb server of the owner's PC (WSL2 shares it; the phone is not
-  attached to WSL itself). **Nothing of ours is installed.** The only
-  write so far: its own BOOT image, written back with Odin (below).
+  attached to WSL itself). Only BOOT was
+  ever written, with Odin (below).
 - Incident: `firmware-snapshot --root` read debugfs `clk_summary` and the
   stock kernel panicked and rebooted; Android came back by itself. Debugfs is
   now behind `--debugfs`; the second run was clean.
@@ -29,7 +35,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   Exynos 9610 ADC, charger temperature window, hypervisor and seclog
   reservation, reboot modes, watchdog takeover, RT5510 (driver from
   samsung-gtactive3), defconfig. Everything builds (gcc 14.2, output
-  `build/work/kbuild-a51-7.3`). **Never booted.** Rewritten by hand in the
+  `build/work/kbuild-a51-7.3`). The full kernel has **never booted**, only
+  the bring-up configuration. Rewritten by hand in the
   merge: exynos-mailbox, exynos-acpm, dw_mmc. Look there first if power, CPU
   frequency or microSD misbehave.
 - Bring-up loader: `bootchain/bringup.sh src/linux-a51-7.3 OUT` builds
@@ -80,12 +87,12 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   changed resources; do not use it. Tars, one `boot.img` each, AP slot, Auto
   Reboot and F. Reset Time only, are in `Downloads/a51-odin` (Samsung files,
   never publish): 1 = Magisk Android (the way back), 2 = stock, 3 = the
-  bring-up Linux, **not flashed yet**.
+  bring-up Linux.
 - The panel shows vertical white stripes on the right in the bootloader too:
   most likely damaged hardware, not a display driver bug.
 - KG STATE: Checking (read by the owner on the key-entered screen).
-- Waiting for the owner: a yes for the first flash of tar 3; whether the
-  stripes are old.
+- Not tried yet: keys, a restart from Linux, a provoked watchdog reset.
+- Waiting for the owner: whether the stripes are old.
 
 ## Who / what
 
