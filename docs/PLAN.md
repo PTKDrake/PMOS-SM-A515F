@@ -96,7 +96,7 @@ sailfishos-a51 reports on this phone.
 | Audio: headphones, speaker | rt5665 yes; ABOX, RT5510 none | **samsung-gtactive3 has the same RT5665 + RT5510 pair with an audible speaker**: its `docs/re/abox.md`, `patches/linux/0104`, `0108`, UCM; [A] for the 9610 clocks and power domain | L | clocks | ✔ |
 | Audio: microphones | none | the same (internal mic verified there) | M after playback | speaker | ? |
 | Battery, charger | none for SM5713 | [A] | M: safety review | - | ✔ |
-| Flashlight | none | archlinuxarm-a515f, vendor driver | S-M | - | ? |
+| Flashlight | none; torch in our sm5713_charger | vendor driver | S-M | charger | ✔ |
 | Thermal | none for 9610 | [A] | S | - | ✔ |
 | Sensors | none | gta4xl CHUB driver + A51 hub firmware | M | - | ✔ |
 | Grip sensors | none | samsung-gtactive3 | S | - | ? |

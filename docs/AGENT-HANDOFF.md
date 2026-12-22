@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-22 15:55 +07 (Claude)
+## State 2026-12-22 16:00 +07 (Claude)
 
 - **Linux 7.3.10 boots on the phone** (first try, 2026-12-22 13:54): tar 3
   through Odin into BOOT. Console over USB NCM, RAM test passed (STATUS.md).
@@ -43,6 +43,10 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   without anything set by hand. Unloading snd-soc-simple-card after a replay
   oopsed on tar 9 (NULL pointer, not understood): do not swap audio modules
   live.
+  Tar 11 = `build/work/bringup-torch-boot.img`: no tear at the end of a
+  stream, the torch in sm5713_charger (/sys/class/leds/white:torch), the
+  vibrator (gpio-vibra.ko); packed, not flashed yet. The owner wants test
+  sounds quiet: half.wav, a peak of 1 % of full scale.
   Audio order: snd core modules, exynos9610-abox, codecs, simple-card,
   exynos9610-dispaud-pd last, `abox_boot=1` and calliope_*.bin in
   /lib/firmware. Keep `abox_verbose` off: its log makes I2C time out.
@@ -67,7 +71,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - Trees: `src/linux-a51`, origin github.com/baoanh1123/linux-a51, HEAD
   7961f73996236609f4a063e79384efaaa22a9b9f, unmodified, not built.
 - Kernel (owner's wish: latest stable, functions kept): `src/linux-a51-7.3`,
-  a git worktree of that clone, branch `a51-7.3`, HEAD e463099c2. Published
+  a git worktree of that clone, branch `a51-7.3`, HEAD 72c9695db. Published
   on the owner's word at https://github.com/PTKDrake/linux-a51 (remote
   `ptkdrake`, default branch `a51-7.3`, full upstream history).
   `src/linux-full.git` is the full bare clone; the worktree is shallow. No
