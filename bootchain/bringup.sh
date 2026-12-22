@@ -5,8 +5,9 @@
 #   bootchain/bringup.sh KERNEL_TREE OUTDIR
 #
 # Output in OUTDIR: uniLoader (loader + Linux + device tree + init, what goes
-# into a BOOT image as the kernel), config, System.map, MANIFEST. It flashes
-# nothing and holds no Samsung file.
+# into a BOOT image as the kernel), ramdisk.cpio.gz (a filler for the boot
+# image, init is inside the kernel), config, System.map, MANIFEST. It flashes
+# nothing and holds no Samsung file; bootchain/bringup-pack.sh makes the image.
 #
 # env: WORK (default ./build/bringup), JOBS (default nproc),
 #      CCPREFIX (default "ccache " when there is a ccache)
@@ -56,11 +57,12 @@ cp "$B/arch/arm64/boot/dts/$DTB" "$UL/blob/dtb"
 make -s -C "$UL" ARCH=aarch64 CROSS_COMPILE=$X "${CFG_DEVICE_CODENAME}_defconfig"
 make -s -C "$UL" ARCH=aarch64 CROSS_COMPILE=$X -j"$JOBS"
 cp "$UL/uniLoader" "$OUT/uniLoader"
+cp "$UL/blob/ramdisk" "$OUT/ramdisk.cpio.gz"
 cp "$B/.config" "$OUT/config"
 cp "$B/System.map" "$OUT/System.map"
 {
 	echo "linux: $(git -C "$K" describe --tags --always --dirty 2>/dev/null || echo unknown)"
 	echo "repo: $(git -C "$R" describe --always --dirty 2>/dev/null || echo unknown)"
-	(cd "$OUT" && sha256sum uniLoader config System.map)
+	(cd "$OUT" && sha256sum uniLoader ramdisk.cpio.gz config System.map)
 } > "$OUT/MANIFEST"
 cat "$OUT/MANIFEST"

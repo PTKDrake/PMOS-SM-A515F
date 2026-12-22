@@ -125,8 +125,9 @@ UAIF1 (ours is on UAIF2).
    keys, read the KG state, `heimdall print-pit`, restart into Android.
    Stock firmware package on the PC first; battery above 60 %.
 2. Pack the bring-up loader (`bootchain/bringup.sh`, built 2026-12-22) into a
-   BOOT image: kernel = `uniLoader`, the stock `dt_table` and header values
-   from the stock boot.img, `recovery_dtbo` empty. Needs the stock firmware.
+   BOOT image with `bootchain/bringup-pack.sh` and the boot.img of the stock
+   firmware. Tried with the Magisk boot.img of the snapshot: the parts read
+   back unchanged.
 3. Flash it to BOOT only, on the owner's yes; USB console; let the watchdog
    fire once on purpose; `memtest 4096`; then storage, display, touch and
    Wi-Fi in that order, each into STATUS.md.

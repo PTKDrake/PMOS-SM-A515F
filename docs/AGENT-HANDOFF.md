@@ -36,8 +36,10 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   uniLoader + kernel + `initramfs/init.c`, RAM only; last output in
   `build/work/bringup-out`. No driver for storage, PMIC, charger, CPU clocks
   or panel is in it (checked in System.map). The console was tried on the PC
-  (upload, run, memtest), USB and the watchdog were not. Not packed into a
-  boot.img: that needs the stock one. `bootchain.enabled` stays false.
+  (upload, run, memtest), USB and the watchdog were not. A draft
+  BOOT image packed with the snapshot's Magisk boot.img is at
+  `build/work/bringup-boot-draft.img`, never flashed; repack it with the stock
+  boot.img (`bootchain/bringup-pack.sh`). `bootchain.enabled` stays false.
 - CI after the push of 2026-12-22: check, images (nothing to build) and
   bootchain pass; pages fails because `pmos/sysupdate-public-key.asc` does not
   exist until `scripts/new-signing-key` is run (the owner's step).

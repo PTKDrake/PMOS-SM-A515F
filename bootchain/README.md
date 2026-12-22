@@ -14,6 +14,8 @@ small chain there instead:
   `uniloader_defconfig` and `dtb` in config.toml
 - `bringup.sh`: only the bring-up Linux and its loader, from a local kernel
   tree, before the port has a kernel aport and a U-Boot board
+- `bringup-pack.sh`: packs that loader into a BOOT image with the owner's stock
+  header values and DTB; the result stays on their PC
 - `bringup.config`, `initramfs.list.in`: the bring-up Linux (kernel config
   fragment, initramfs file list)
 - the payload is published as the `bootchain.tag` release, signed like the
