@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-22 16:25 +07 (Claude)
+## State 2026-12-22 16:35 +07 (Claude)
 
 - **Linux 7.3.10 boots on the phone** (first try, 2026-12-22 13:54): tar 3
   through Odin into BOOT. Console over USB NCM, RAM test passed (STATUS.md).
@@ -38,27 +38,28 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   s2mpu09-regulator, exynos9610-g3d-pd, gpu-sched, panfrost. Tools (iw,
   btmgmt, kmscube) come from an Alpine root unpacked over / in RAM; `run` has
   no script support, use `run /bin/sh FILE`.
+- **BOOT holds tar 12** = `build/work/bringup-sleep-boot.img` (flashed
+  2026-12-22 about 16:26), kernel 1a64f3420: tar 11 (below) plus UFS link off in
+  suspend and the pipe state in debugfs.
 - **Suspend**: s2idle works and the power key wakes the phone. The first real
   sleep (67 s, 2026-12-22 16:01) left the panel flickering orange without a
-  picture, and blanking for 5 and 60 s did not bring it back. **Not reproduced
-  since, not fixed**: picture back (owner looked) after blanking 5/5/60 s,
-  pm_test platform for 5 s, 67 s and with a power key press, and a second real
-  sleep of 39 s; then 30 platform cycles with DECON's frame counter running at
-  62/s each time. The logs of the bad and a good resume read the same.
-  What only the bad boot had: three suspend tests before the display driver was
-  loaded, and PM call tracing. Try that order next. If it happens again, leave
-  the phone as it is and read
-  `/sys/kernel/debug/148b0000.display-controller/trigger` twice (kernel
-  0d4157798; tar 11 has the older module): is frame_count moving?
+  picture, and blanking did not bring it back. **Seen once, cause unknown, not
+  fixed**: two more real sleeps (39 s, 75 s) brought the picture back (owner
+  looked), the second after replaying the bad boot's order (three tests before
+  the display driver, PM call tracing). So did blanking and the platform stage
+  for 5 and 67 s and with a key press; 30 more platform cycles were judged by
+  the frame counter only. If it happens again, leave the phone as it is and
+  read `/sys/kernel/debug/148b0000.display-controller/trigger` twice: is
+  frame_count moving (62/s is normal)?
   A batch of peeks over 0x148e00b4-0x148e00dc, 0x14811000-c and 0x148b0000-1c
   reset the phone: do not repeat it with the peek module.
-- **Tar 12 is built, not flashed** (`build/work/bringup-sleep-boot.img`): tar 11
-  plus kernel 1a64f3420: UFS turns its link off in suspend (the hibern8 exit had
-  failed on every resume; level 5 set by hand on tar 11 resumed cleanly 3 of 3,
-  with one UIC data link error reported each time) and the pipe state in
-  debugfs. Check after flashing: spm_lvl reads 5, a resume without "hibern8
-  exit failed", a 64 MB read, then a real sleep.
-- **BOOT holds tar 11** = `build/work/bringup-torch-boot.img` (2026-12-22
+- **UFS after a sleep**: no hibern8 failure any more, but every resume now has
+  one data link replay timeout (saved_uic_err 0x4) and one pass of the error
+  handler, about 30 ms after VCC comes back; then it reads 64 MB at 213 MB/s.
+  To try: a delay after VCC on (guess: the device is not ready yet). Settle
+  this before UFS writes. The 3-5 s before tasks restart were the console
+  printing PM call tracing; without it 0.6 s.
+- **Tar 11** = `build/work/bringup-torch-boot.img` (2026-12-22
   15:54): eight cores, CPU frequency, WPA by default, speaker, torch
   (/sys/class/leds/white:torch), vibrator (gpio-vibra.ko). Unloading
   snd-soc-simple-card after a replay oopsed on tar 9 (NULL pointer, not
