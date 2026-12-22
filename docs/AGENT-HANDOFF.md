@@ -40,7 +40,11 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   no script support, use `run /bin/sh FILE`.
 - **Suspend**: s2idle slept 67 s and woke by the power key (2026-12-22 16:01),
   but the panel came back flickering orange without a picture; after 5 s of
-  pm_test it was fine. Being narrowed down: off time or the real sleep.
+  pm_test it was fine. Once in that state,
+  blanking for 5 or 60 s does not bring it back; the panel GPIOs and the TE
+  pin are right. Next test: does a second blank fail without any sleep?
+  Reading 0x148e00b4-0x148e00dc, 0x14811000-c or 0x148b0000-1c with the peek
+  module, one of them, reset the phone: do not.
 - **BOOT holds tar 11** = `build/work/bringup-torch-boot.img` (2026-12-22
   15:54): eight cores, CPU frequency, WPA by default, speaker, torch
   (/sys/class/leds/white:torch), vibrator (gpio-vibra.ko). Unloading
