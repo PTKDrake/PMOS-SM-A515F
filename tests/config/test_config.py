@@ -31,7 +31,7 @@ def port(**over):
     t = (ROOT / "config.toml").read_text()
     for key, value in (("template", "false"), ("repo", '"exynos-linux/device-template"'),
                        ("vendor", '"samsung"'), ("codename", '"testtab"'), ("name", '"Example tablet"'),
-                       ("soc", '"exynos9999"')):
+                       ("soc", '"exynos9999"'), ("fingerprint", '""')):
         # the first one: [project] and [device] come before [installer] name
         t = re.sub(rf"^{key} = \S.*?(?=\s*(#.*)?$)", lambda m: f"{key} = {value}", t, count=1, flags=re.M)
     for a, b in over.items():

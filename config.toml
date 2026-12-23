@@ -132,7 +132,7 @@ pages = ""
 # The public half of the signing key (scripts/new-signing-key makes it).
 public_key = "pmos/sysupdate-public-key.asc"
 # Its fingerprint, for humans and the installer (scripts/new-signing-key).
-fingerprint = ""
+fingerprint = "A681036AF007D29DC6B78AF13A8B020DFA1CB5CD"
 # The file in every image that names its update channel.
 # derived: /usr/lib/<device.id>/update-channel
 channel_file = ""
