@@ -97,7 +97,7 @@ unless noted. Present on this unit = seen in [snap] `i2c.txt` or `dmesg.txt`.
 | Video codec | MFC 0x12c30000 | 175 | - | `mfc_fw.bin` | |
 | NFC | PN547, i2c-8 0x2b (USI02: gpm8-0, gpm9-0) | gpa1-0 (level), VEN gpg0-0, firmware mode gpg1-0, clock request gpa2-6 | LDO39 | `nfc/libpn553_fw.so` | NCI 1.0; 26 MHz reference from XCLKOUT1 on gpq0-0, switched by PMU 0x0a0c ([snap] device-tree.dts, tested 2026-12-23) |
 | Fingerprint | Egis ET715, SPI | gpg3-0 | LDO38 | TrustZone | |
-| Modem | Shannon, shared memory, mailbox 0x11920000 | 40 | - | RADIO partition | dual SIM |
+| Modem | Shannon, shared memory 0xed000000, mailbox 0x11920000, start 0x14000000 | 40; 75 watchdog | - | `modem.bin` of the stock package (RADIO partition) | dual SIM; start sequence in [re/modem.md](re/modem.md) |
 | GNSS | shared memory 0xfb000000, mailbox 0x11a00000, windows 0x13ed0000 and 0x13ee0000 | 43; 27, 79, 81 | - | inside `vendor/bin/hw/gpsd` | the daemon loads 914904 bytes through /dev/gnss_ipc ([snap] dmesg.txt); the radio is in the modem's RF chip ([re/gnss.md](re/gnss.md)) |
 
 Out of scope for now: FM radio (`fm@14ac0000`) and MST (`sec-mst`), both in

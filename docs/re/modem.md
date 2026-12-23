@@ -1,0 +1,52 @@
+# Cellular modem (Shannon 337, inside the Exynos 9611)
+
+How the stock system starts the modem, for `exynos9610_modem` in our kernel.
+Sources: [K] = map220v/kernel_samsung_a51-linux at 9941c7a0f25c (GPL-2.0),
+[snap] = the kernel log of the owner's phone on stock Android
+(`dmesg.txt` of the snapshot), [pkg] = `modem.bin` of the stock package
+A515FXXU5GVK6. Nothing here comes from decompiling the modem or its daemon.
+
+## Image
+
+`modem.bin` starts with a table of 32-byte entries: name (12 bytes), offset in
+the file, address in memory, size, CRC, number [pkg]. The modem sees its memory
+at 0x40000000; Linux has it at 0xed000000 (stock device tree, `modem_if`).
+
+| Part | Address (modem) | Size |
+|---|---|---|
+| BOOT | 0x40000000 | 0x1cd0 |
+| MAIN | 0x40010000 | 0x21e42ac |
+| NV (from EFS, not in the package) | 0x47300000 | 0x100000 |
+| VSS (voice) | 0x47900000 | 0x55a2a8 |
+| shared window with the AP | 0x48000000 | 0x800000 |
+
+BOOT holds a second table at 0xa0 with the layout: own memory 0x7900000, VSS
+0x700000, shared window 0x800000, voice parameters 0x200000, log 0x1e00000
+[pkg]. Android gives the log's memory back when logging is off [snap], so only
+0x8a00000 bytes are needed.
+
+## Start
+
+Order on stock Android, 1.7 s in all [snap]; registers from [K]
+`modem_ctrl_ss310ap.c`, `link_device_shmem.c`, `pmucal_cp_exynos9610.h`:
+
+1. Power on through the PMU, if the sequencer (0x11860504) reads 0. The two
+   control registers 0x11860030 and 0x11860034 go through SMC 0x82000700,
+   functions 3 (read) and 4 (write).
+2. SMC 0x82000700 function 2 gives the memory back; the first time it answers 11,
+   "not working", which is fine.
+3. Copy BOOT, MAIN, VSS, NV.
+4. SMC 0x82000700 with 0xed000000, size of BOOT, size of MAIN: the secure world
+   checks the signature (150 ms) and locks the memory.
+5. Clear the mailbox (0x11920000), set board revision 6 and two SIM slots, write 1
+   to 0x14000000: the modem runs.
+6. Magic "BOOT" into the shared window, then two messages on channel 0xd7:
+   0x900d is answered with 0xa00d, 0x9f00 with 0xaf00.
+7. The firmware asks for the rings (command 1); we describe 9 channels and answer
+   with command 0xd. It reports that it runs (command 8).
+8. Once the programs for calls and for files have opened their channels, command 2.
+
+## NV
+
+Stock Android copies `nv_data.bin` (1 MiB) from EFS in step 3. Our rules never
+read EFS. The driver leaves that memory zeroed; what the firmware then does is to be seen.

@@ -45,7 +45,7 @@ Legend: ✔ verified · ◐ partly / with caveats (stated) · ✘ broken ·
 | **Video codec** MFC | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **NFC** PN547 | nxp-nci, as a test module: a card read over netlink; ~test3 brings up nfc0 from its own device tree, no card tried there (2026-12-23, `logs/test-runs/2026-12-23-sensors-nfc-gps/`) | — | ◐ | a card on the image's own driver; a user space (neard) and an app |
 | **Fingerprint** Egis, TrustZone-owned | none run on this device | — | — | [PLAN.md](PLAN.md) |
-| **Modem** Shannon | none run on this device | — | — | [PLAN.md](PLAN.md) |
+| **Modem** Shannon | driver written and built, not run yet (kernel r6, ~test5; [re/modem.md](re/modem.md)) | — | — | first start; [PLAN.md](PLAN.md) |
 | **GNSS** | no position. exynos9610-gnss starts the receiver, Samsung's gpsd loads its firmware, and the receiver answers with its version; it stops as soon as it is told to search, because its radio is in the modem's RF chip and does not answer (2026-12-23, [re/gnss.md](re/gnss.md)) | — | ✘ | the modem |
 
 First boot of ours: 2026-12-22, the RAM-only bring-up Linux from BOOT, up for

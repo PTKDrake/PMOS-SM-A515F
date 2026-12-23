@@ -4,11 +4,11 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-23 15:35 +07 (Claude)
+## State 2026-12-23 16:00 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
-  device: never rewrite the root, deliver A/B updates. It runs ~test3; ~test4
+  device: never rewrite the root, deliver A/B updates. It runs ~test3; ~test5
   is in the other slot (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
 - **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
   --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
@@ -31,27 +31,30 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   picks in the app Dòng sạc, now 2000 mA; goes once the driver reads the CC status itself) and
   `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
   remove it when its journal stays empty for some days).
-- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 2edfa0c7b, pushed to
-  `ptkdrake` and exported into the aport (r5). ~test3 has the commit before it,
-  without the fix of the GNSS frame header. Never write the GPU's devfreq settings
+- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 60e69dad0, pushed to
+  `ptkdrake` and exported into the aport (r6). ~test3 lacks the fix of the GNSS
+  frame header and the modem driver. Never write the GPU's devfreq settings
   on an image before ~test2: it panics.
-- **Image ~test4** (sensor hub loaded once the root is mounted, kernel r5) is
-  installed and verified in the slot ~test2 had. It starts at the next restart
-  (two tries, then ~test3 again), which waits for the owner.
+- **Image ~test5** (sensor hub loaded once the root is mounted, modem driver,
+  kernel r6) replaced ~test4, which never ran, and is verified. It starts at the
+  next restart (two tries, then ~test3 again), which waits for the owner.
 - **Not pushed**: the commits of today in this repo. A push of `pmos/**`,
   `config.toml` or `ci/**` makes CI build and publish. Waits for the owner: the
   secret SYSUPDATE_SIGNING_KEY, that push, a try with a wall charger and one
   with a microSD card.
 - **GPS stops at the modem**: gpsd, the receiver and the messages work, but the
   radio is in the modem's RF chip and nothing starts the modem (`docs/re/gnss.md`).
-  Waits for the owner: whether to start on a modem driver (XL), and whether the
-  modem may get its data from EFS, which our rules forbid to read.
+- **Modem** (`docs/re/modem.md`): the owner agreed to a driver and a start without EFS;
+  ask again if EFS turns out to be needed. On ~test5: `/var/lib/a51-test/modem/hold.py`
+  opens the channels, `echo start > /sys/class/remoteproc/remoteproc0/state` starts it.
+  The image is in `/var/lib/firmware/samsung/a51/modem.bin` on the phone. Do not turn the
+  radio on (no calibration). A crash ends in the bring-up Linux.
 - **Never read registers through /dev/mem that Samsung's source does not name**:
   two crashes today.
 - After a WSL restart: `sh build/work/atools/binfmt.sh`, or mkosi fails with
   "Exec format error". Builds run with a memory limit (systemd-run --scope
   -p MemoryMax=8G) and JOBS=8.
-- Next steps: PLAN.md, "Next three steps": publish, ~test4, then the
+- Next steps: PLAN.md, "Next three steps": publish, ~test5 and the modem, then the
   half-done blocks.
 - Known, not fixed: callaudiod crashes at every start; no plug detection for
   headphones; the
