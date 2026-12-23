@@ -9,7 +9,7 @@ maintainer=""
 pkgname=device-samsung-a51
 pkgdesc="Samsung Galaxy A51"
 pkgver=1
-pkgrel=0
+pkgrel=4
 url="https://github.com/PTKDrake/PMOS-SM-A515F"
 license="MIT"
 arch="aarch64"
@@ -31,6 +31,17 @@ source="
 	firmware-import.service
 	nested-gpt.rules
 	system-watchdog.conf
+	modprobe.conf
+	wlbt.service
+	samsung-a51.preset
+	load-drivers.sh
+	sound.service
+	sdcard.service
+	ucm-card.conf
+	ucm-hifi.conf
+	wireplumber.conf
+	torch.rules
+	feedbackd.json
 	"
 
 build() {
@@ -51,6 +62,35 @@ package() {
 	mkdir -p "$pkgdir"/usr/lib/systemd/system/sysinit.target.wants
 	ln -s ../samsung-a51-firmware-import.service \
 		"$pkgdir"/usr/lib/systemd/system/sysinit.target.wants/
+	install -Dm644 "$srcdir"/wlbt.service \
+		"$pkgdir"/usr/lib/systemd/system/samsung-a51-wlbt.service
+	install -Dm644 "$srcdir"/samsung-a51.preset \
+		"$pkgdir"/usr/lib/systemd/system-preset/80-samsung-a51.preset
+	mkdir -p "$pkgdir"/usr/lib/systemd/system/multi-user.target.wants
+	ln -s ../samsung-a51-wlbt.service \
+		"$pkgdir"/usr/lib/systemd/system/multi-user.target.wants/
+
+	# sound and microSD, left out after a start they broke
+	install -Dm755 "$srcdir"/load-drivers.sh \
+		"$pkgdir"/usr/libexec/samsung-a51/load-drivers
+	install -Dm644 "$srcdir"/sound.service \
+		"$pkgdir"/usr/lib/systemd/system/samsung-a51-sound.service
+	install -Dm644 "$srcdir"/sdcard.service \
+		"$pkgdir"/usr/lib/systemd/system/samsung-a51-sdcard.service
+	install -Dm644 "$srcdir"/ucm-card.conf \
+		"$pkgdir"/usr/share/alsa/ucm2/Samsung/a51/a51.conf
+	install -Dm644 "$srcdir"/ucm-hifi.conf \
+		"$pkgdir"/usr/share/alsa/ucm2/Samsung/a51/HiFi.conf
+	mkdir -p "$pkgdir"/usr/share/alsa/ucm2/conf.d/simple-card
+	ln -s ../../Samsung/a51/a51.conf \
+		"$pkgdir"/usr/share/alsa/ucm2/conf.d/simple-card/samsung-SamsungGalaxyA51SM_A515F.conf
+	install -Dm644 "$srcdir"/wireplumber.conf \
+		"$pkgdir"/usr/share/wireplumber/wireplumber.conf.d/50-samsung-a51.conf
+	install -Dm644 "$srcdir"/torch.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/75-samsung-a51-torch.rules
+	# the motor needs 60 ms to be felt, the default key press is 7 ms
+	install -Dm644 "$srcdir"/feedbackd.json \
+		"$pkgdir"/usr/share/feedbackd/themes/samsung,a51.json
 }
 
 initramfs() {
@@ -59,16 +99,29 @@ initramfs() {
 
 	install -Dm644 "$srcdir"/nested-gpt.rules \
 		"$subpkgdir"/usr/lib/udev/rules.d/90-samsung-a51-nested-gpt.rules
+	install -Dm644 "$srcdir"/modprobe.conf \
+		"$subpkgdir"/usr/lib/modprobe.d/samsung-a51.conf
 	install -Dm644 "$srcdir"/system-watchdog.conf \
 		"$subpkgdir"/usr/lib/systemd/system.conf.d/50-samsung-a51-watchdog.conf
 }
 
 sha512sums="
-5a5186d9bd93e72575b9947fb2a9dd2a7240d6931b1a20a0a2480863318baaa2c5d8ba18651bbb71cfcf01e9ffa9277e54f16c71a8aa94db204b458f76e57c14  deviceinfo
+4e86ded59de85c1fe6978e60b242a2c9f1cd5599486bd791e2bc5095a460867e223617a717538ebfb8727221f9a4c041f3be0edb865babcc7f55a4540c649dba  deviceinfo
 b9133956459569319cb46895e8c76e75806c89dc61e378c9d20c8943c2f46eeb165614f98196f4b33974ab3d5b3be73a1204bc484db1c71ad75bace1fbc12152  kernel-cmdline.conf
 f8abfd66c30ecf37abbc9a7872de8d7152ff0289e81b144787aea04443b36a2559176f7aa7e7c2f505ba2cdb02b154d8302bece275bee67e678cf1080a13cfaa  firmware-path.tmpfiles
 19a58fac909b5bb6c32236282765535866328856c834d971c56484695bf6e4c66f5644d1f4e62bf2ec89737c0311fb1db3e18bd3ffaa92bba4aca9a77473fa5c  firmware-import.sh
 0de490f1e2f9a74034a74223715afc09a67c23bb11a5eb1632b1ea27323b684b95f609c378f891491e8a478f713a283ffeab235b18a65f4e9d374183afa5f279  firmware-import.service
 84dea5ddb56b6a94ffb0fcbe6896518cd5fd94a72d739657ad87245b26e79f6a71e41f1e9a9df48b93f5ae9d70894ff11e29df844413a9bc10301dc4dff58295  nested-gpt.rules
 0a1257830e299798eed25df8c1471f62bb48c0ece49daa652c0f98f98603b92cc842526aca6c8d98fe26595a5ee608b3c901b8434360505d355080bad6f4b40e  system-watchdog.conf
+fbfb73656fccfa57f6da977c49746f2d45fbf69921e24a325ad4922b260d4a3aac1ced282919eafcb79572542b8563309acaec8d9ae6e6ceee6563d267bee0fb  modprobe.conf
+b54b72cc75e767969d8fe4ce3b9ce36d3964b4123fca3bf8ab6194b34a2efec5b50ce67df0520a29bedcedfb5d1cb42c6a916bc3ff90379e15d7bcb14b17e5f8  wlbt.service
+48280dfa541362dbbb2088c20b18613241cc3319369d14492eb608132e195e70848973b283aeb749d6e42552767338763eafb820447a492fdc727ff95897076f  samsung-a51.preset
+ce0c69e6ec3a2c1840d6be2509d92824d3e3f227203340d51e0cf20b9eb3811a844a0017bcb6f1561410f0cbc3a65ec3c641fe91ce33446a0019657114f9f30c  load-drivers.sh
+053f439b087cbc958d56374c5c5ca009bf84f3fee7858b483286087eafec83f4b4cc3550da067a85846927e0caca688803999195456cbf2c8cdf1b88bd5a9654  sound.service
+85dc0e6a850bf653abd7d2ac3440557146a0802138fd9a676440ffce8950d8dc072b7b6d4e5fe99b2da56c11a39d4bd21d945a03e1a8d2136434ba1f78adae05  sdcard.service
+6681b2d1a0e99e7bb43f2e9bd8f6e7da0a1b9704a91a5fa55ba092136f021c96fe6ad429b3423c89c537b3d03d39d8c0a1b36f76913132fa57c4e227ae5df786  ucm-card.conf
+5f6ab67921e980d2a28af7183a9e82db7569ccc9bdac735b7e1d64f09da9ce77b57a3db89e24081338f961c2a43298be0b8d826a8bef22a8656ee25c9c1f64fe  ucm-hifi.conf
+150ebb59fe4ba0dd8676bc16d45f0a60ea25334d3fd78d9a4d739307f08290966c506d942e6de20316a2e44552962d1930cc06a9a8cb4528bef2b032eb8e70bc  wireplumber.conf
+0afe5f382bcca8417aab5a196c6c3983f5edba067606b935d6d4031cf90e3fc3f9a969bacdcbb7de0d8a3808f982d17f9e0d865321a6f2bb2dd3280bfb07e03c  torch.rules
+e93601653ae7665bf7f393d93784ffa8a3cb5fb8edf5378b074b166d534d1aca0e7474ad0ac93e30b1b24563571b5374906f2c53bbea857c5e0812dfe559773d  feedbackd.json
 "

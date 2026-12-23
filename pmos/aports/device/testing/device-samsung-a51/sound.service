@@ -1,0 +1,15 @@
+[Unit]
+Description=Load the sound drivers
+# exynos9610-wlbt pulls in exynos9610-abox; the power domain comes last and
+# starts them all
+After=samsung-a51-firmware-import.service samsung-a51-wlbt.service
+RequiresMountsFor=/var/lib
+ConditionPathExists=/var/lib/firmware/calliope_sram.bin
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/samsung-a51/load-drivers sound exynos9610-abox snd-soc-rt5665 snd-soc-mt6660 snd-soc-simple-card exynos9610-dispaud-pd
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,13 @@
+[Unit]
+Description=Load the microSD driver
+# late, and apart from the rest: other ports report a rare hang while it starts
+After=samsung-a51-sound.service graphical.target
+RequiresMountsFor=/var/lib
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/samsung-a51/load-drivers sdcard dw_mmc-exynos
+
+[Install]
+WantedBy=graphical.target

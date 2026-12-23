@@ -1,0 +1,6 @@
+# mkosi runs "systemctl preset-all", which drops the package's own .wants links
+# for everything no preset names
+enable samsung-a51-firmware-import.service
+enable samsung-a51-wlbt.service
+enable samsung-a51-sound.service
+enable samsung-a51-sdcard.service

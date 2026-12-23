@@ -1,0 +1,2 @@
+# the torch is no notification light for feedbackd
+SUBSYSTEM=="leds", KERNEL=="white:torch", ENV{FEEDBACKD_TYPE}=""

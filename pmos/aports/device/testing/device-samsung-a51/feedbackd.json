@@ -1,0 +1,41 @@
+{
+  "name": "$device",
+  "parent-name": "default",
+  "profiles": [
+    {
+      "name": "quiet",
+      "feedbacks": [
+        {
+          "event-name": "key-pressed",
+          "type": "VibraRumble",
+          "duration": 60
+        },
+        {
+          "event-name": "key-released",
+          "type": "Dummy",
+          "duration": 10
+        },
+        {
+          "event-name": "button-pressed",
+          "type": "VibraRumble",
+          "duration": 60
+        },
+        {
+          "event-name": "button-released",
+          "type": "Dummy",
+          "duration": 10
+        },
+        {
+          "event-name": "window-close",
+          "type": "VibraRumble",
+          "duration": 40
+        },
+        {
+          "event-name": "message-new-instant",
+          "type": "VibraRumble",
+          "duration": 300
+        }
+      ]
+    }
+  ]
+}

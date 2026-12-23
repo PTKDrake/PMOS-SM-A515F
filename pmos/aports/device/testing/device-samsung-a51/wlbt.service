@@ -1,0 +1,14 @@
+[Unit]
+Description=Load the Wi-Fi and Bluetooth driver
+After=samsung-a51-firmware-import.service systemd-remount-fs.service
+RequiresMountsFor=/var/lib
+Before=NetworkManager.service bluetooth.service
+ConditionPathExists=/var/lib/firmware/mx140/mx140.bin
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/sbin/modprobe exynos9610-wlbt
+
+[Install]
+WantedBy=multi-user.target
