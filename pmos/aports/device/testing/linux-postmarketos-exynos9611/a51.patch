@@ -1420,10 +1420,10 @@ index 8c48ce2e0..0371d2dd5 100644
  	exynos990-r8s.dtb               \
 diff --git a/arch/arm64/boot/dts/exynos/exynos9611-a51.dts b/arch/arm64/boot/dts/exynos/exynos9611-a51.dts
 new file mode 100644
-index 000000000..2d08a69a4
+index 000000000..54445c455
 --- /dev/null
 +++ b/arch/arm64/boot/dts/exynos/exynos9611-a51.dts
-@@ -0,0 +1,1266 @@
+@@ -0,0 +1,1268 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Samsung Galaxy A51 device tree source
@@ -2526,13 +2526,10 @@ index 000000000..2d08a69a4
 +};
 +
 +/*
-+ * GPU DVFS.  These are this chip's own G3D ASV voltages, read live from the
-+ * running vendor kernel:
-+ *
-+ *   /sys/devices/platform/11500000.mali/asv_table
-+ *
-+ * The vendor kernel picks the table from the chip's ASV group, so these are
-+ * calibrated values for this A51 rather than placeholders.
++ * GPU DVFS.  Every chip needs its own voltages, by its ASV group.  The clock
++ * driver takes them from the boot chain's tables; the ones here are those of
++ * the most demanding group (ECT dvfs_g3d, version 3, group 0), for the case
++ * that it cannot.
 + */
 +/ {
 +	gpu_opp_table: opp-table-gpu {
@@ -2541,49 +2538,54 @@ index 000000000..2d08a69a4
 +
 +		opp-1053000000 {
 +			opp-hz = /bits/ 64 <1053000000>;
-+			opp-microvolt = <993750>;
++			opp-microvolt = <1100000>;
 +		};
 +		opp-949000000 {
 +			opp-hz = /bits/ 64 <949000000>;
-+			opp-microvolt = <900000>;
++			opp-microvolt = <993750>;
 +		};
 +		opp-839000000 {
 +			opp-hz = /bits/ 64 <839000000>;
-+			opp-microvolt = <818750>;
++			opp-microvolt = <912500>;
 +		};
 +		opp-764000000 {
 +			opp-hz = /bits/ 64 <764000000>;
-+			opp-microvolt = <775000>;
++			opp-microvolt = <862500>;
 +		};
 +		opp-683000000 {
 +			opp-hz = /bits/ 64 <683000000>;
-+			opp-microvolt = <737500>;
++			opp-microvolt = <812500>;
 +		};
 +		opp-572000000 {
 +			opp-hz = /bits/ 64 <572000000>;
-+			opp-microvolt = <687500>;
++			opp-microvolt = <762500>;
 +		};
 +		opp-546000000 {
 +			opp-hz = /bits/ 64 <546000000>;
-+			opp-microvolt = <681250>;
++			opp-microvolt = <750000>;
 +		};
 +		opp-455000000 {
 +			opp-hz = /bits/ 64 <455000000>;
-+			opp-microvolt = <643750>;
++			opp-microvolt = <712500>;
 +		};
 +		opp-385000000 {
 +			opp-hz = /bits/ 64 <385000000>;
-+			opp-microvolt = <618750>;
++			opp-microvolt = <681250>;
 +		};
 +		opp-338000000 {
 +			opp-hz = /bits/ 64 <338000000>;
-+			opp-microvolt = <606250>;
++			opp-microvolt = <668750>;
 +		};
 +		opp-260000000 {
 +			opp-hz = /bits/ 64 <260000000>;
-+			opp-microvolt = <581250>;
++			opp-microvolt = <637500>;
 +		};
 +	};
++};
++
++&gpu_clk {
++	operating-points-v2 = <&gpu_opp_table>;
++	memory-region = <&ect_mem>;
 +};
 +
 +&gpu {
@@ -4520,10 +4522,10 @@ index b3c4ef4e0..9d6647cbd 100644
  obj-$(CONFIG_EXYNOS_ARM64_COMMON_CLK)	+= clk-exynosautov9.o
 diff --git a/drivers/clk/samsung/clk-exynos9610-g3d.c b/drivers/clk/samsung/clk-exynos9610-g3d.c
 new file mode 100644
-index 000000000..b5c39fa8a
+index 000000000..14b14f50b
 --- /dev/null
 +++ b/drivers/clk/samsung/clk-exynos9610-g3d.c
-@@ -0,0 +1,304 @@
+@@ -0,0 +1,493 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Exynos 9610 G3D (Mali-G72) clock control.
@@ -4537,16 +4539,22 @@ index 000000000..b5c39fa8a
 + * runtime PM reference before touching any register.  The mapping must cover
 + * the whole CMU block: the bus mux lives at +0x1004 and the divider at +0x1800,
 + * beyond the first 4 KiB page.
++ *
++ * It also gives the GPU's operating points the voltages this chip was graded
++ * for, before the GPU, a consumer of this clock, reads them.
 + */
 +
++#include <linux/bitfield.h>
 +#include <linux/clk-provider.h>
 +#include <linux/delay.h>
 +#include <linux/io.h>
 +#include <linux/module.h>
 +#include <linux/of.h>
++#include <linux/of_address.h>
 +#include <linux/platform_device.h>
 +#include <linux/pm_runtime.h>
 +#include <linux/slab.h>
++#include <linux/unaligned.h>
 +
 +#define G3D_FIN_HZ		26000000UL
 +#define G3D_BOOT_HZ		260000000UL
@@ -4757,6 +4765,184 @@ index 000000000..b5c39fa8a
 +	.set_rate		= g3d_clk_set_rate,
 +};
 +
++/*
++ * The boot chain leaves the vendor's parameter block (ECT) in memory.  Its ASV
++ * part lists, per domain and table version, a voltage for every level and
++ * every group of chips; two eFuse words say which group and version this is.
++ */
++#define G3D_ASV_EFUSE		0x10009000
++#define G3D_ASV_GROUP		0x4
++#define G3D_ASV_VERSION		0xc
++#define G3D_ASV_STEP_UV		6250
++#define G3D_ASV_MIN_UV		500000
++#define G3D_ASV_MAX_UV		1200000
++
++struct g3d_ect {
++	const u8 *data;
++	u32 size;
++};
++
++static u32 g3d_ect_u32(const struct g3d_ect *ect, u32 off)
++{
++	if (off > ect->size - 4)
++		return 0;
++
++	return get_unaligned_le32(ect->data + off);
++}
++
++/* An entry is {name length, name, padded with at least one 0, offset}. */
++static u32 g3d_ect_find(const struct g3d_ect *ect, u32 pos, u32 num,
++			const char *name)
++{
++	u32 i, len;
++
++	for (i = 0; i < num && i < 32; i++) {
++		len = g3d_ect_u32(ect, pos);
++		pos += 4;
++		if (len > 64 || pos + len > ect->size)
++			return 0;
++		if (len == strlen(name) && !memcmp(ect->data + pos, name, len))
++			return g3d_ect_u32(ect, pos + ((len + 4) & ~3));
++		pos += ((len + 4) & ~3) + 4;
++	}
++
++	return 0;
++}
++
++static int g3d_set_opp_voltage(struct device_node *np, u32 uv)
++{
++	struct property *prop;
++	__be32 *val;
++
++	/* the device tree keeps both for good */
++	prop = kzalloc(sizeof(*prop), GFP_KERNEL);
++	val = kmalloc(sizeof(*val), GFP_KERNEL);
++	if (!prop || !val) {
++		kfree(prop);
++		kfree(val);
++		return -ENOMEM;
++	}
++	*val = cpu_to_be32(uv);
++	prop->name = "opp-microvolt";
++	prop->length = sizeof(*val);
++	prop->value = val;
++
++	return of_update_property(np, prop);
++}
++
++static int g3d_apply_voltages(struct device *dev, const struct g3d_ect *ect,
++			      struct device_node *opps, u32 group, u32 version)
++{
++	u32 asv, dom, ngroup, nlevel, ntable, size, tbl, steps = 0, best = 0, i;
++
++	if (memcmp(ect->data, "PARA", 4))
++		return -ENOENT;
++	asv = g3d_ect_find(ect, 16, g3d_ect_u32(ect, 12), "ASV");
++	if (!asv)
++		return -ENOENT;
++	dom = g3d_ect_find(ect, asv + 12, g3d_ect_u32(ect, asv + 8), "dvfs_g3d");
++	if (!dom)
++		return -ENOENT;
++
++	/* {groups, levels, tables, MHz of every level}, then the tables */
++	dom += asv;
++	ngroup = g3d_ect_u32(ect, dom);
++	nlevel = g3d_ect_u32(ect, dom + 4);
++	ntable = g3d_ect_u32(ect, dom + 8);
++	if (group >= ngroup || ngroup > 64 || !nlevel || nlevel > 64)
++		return -EINVAL;
++
++	/* {version, boot, resume, enable[levels], step[levels][groups]} */
++	size = 12 + 4 * nlevel + ALIGN(nlevel * ngroup, 4);
++	tbl = dom + 12 + 4 * nlevel;
++	for (i = 0; i < ntable && tbl + size <= ect->size; i++, tbl += size) {
++		u32 v = g3d_ect_u32(ect, tbl);
++
++		if (v > version || (steps && v < best))
++			continue;
++		best = v;
++		steps = tbl + 12 + 4 * nlevel;
++	}
++	if (!steps)
++		return -ENOENT;
++
++	for_each_available_child_of_node_scoped(opps, np) {
++		u64 hz;
++		u32 uv;
++		int ret;
++
++		if (of_property_read_u64(np, "opp-hz", &hz))
++			continue;
++		for (i = 0; i < nlevel; i++)
++			if (g3d_ect_u32(ect, dom + 12 + 4 * i) * 1000000ULL == hz)
++				break;
++		if (i == nlevel) {
++			dev_warn(dev, "no voltage for %llu Hz\n", hz);
++			continue;
++		}
++		uv = ect->data[steps + i * ngroup + group] * G3D_ASV_STEP_UV;
++		if (uv < G3D_ASV_MIN_UV || uv > G3D_ASV_MAX_UV)
++			return -ERANGE;
++		ret = g3d_set_opp_voltage(np, uv);
++		if (ret)
++			return ret;
++	}
++	dev_info(dev, "GPU voltages of chip group %u, table %u\n", group, best);
++
++	return 0;
++}
++
++static int g3d_init_voltages(struct device *dev)
++{
++	struct device_node *opps __free(device_node) =
++		of_parse_phandle(dev->of_node, "operating-points-v2", 0);
++	struct device_node *mem __free(device_node) =
++		of_parse_phandle(dev->of_node, "memory-region", 0);
++	void __iomem *efuse, *io;
++	struct g3d_ect ect;
++	struct resource res;
++	u32 word, version;
++	u8 *data;
++	int group, ret;
++
++	if (!opps || !mem)
++		return 0;
++
++	efuse = ioremap(G3D_ASV_EFUSE, 0x10);
++	if (!efuse)
++		return -ENOMEM;
++	word = readl(efuse + G3D_ASV_GROUP);
++	version = FIELD_GET(GENMASK(6, 0), readl(efuse + G3D_ASV_VERSION));
++	iounmap(efuse);
++	/* the second field corrects the first, with a sign */
++	group = FIELD_GET(GENMASK(3, 0), word) +
++		sign_extend32(FIELD_GET(GENMASK(7, 4), word), 3);
++	if (group < 0)
++		return -ERANGE;
++
++	ret = of_address_to_resource(mem, 0, &res);
++	if (ret)
++		return ret;
++	ect.size = resource_size(&res);
++	if (ect.size < 16)
++		return -EINVAL;
++	io = ioremap(res.start, ect.size);
++	if (!io)
++		return -ENOMEM;
++	data = kvmalloc(ect.size, GFP_KERNEL);
++	if (data) {
++		memcpy_fromio(data, io, ect.size);
++		ect.data = data;
++		ret = g3d_apply_voltages(dev, &ect, opps, group, version);
++		kvfree(data);
++	} else {
++		ret = -ENOMEM;
++	}
++	iounmap(io);
++
++	return ret;
++}
++
 +static int exynos9610_g3d_clk_probe(struct platform_device *pdev)
 +{
 +	struct device *dev = &pdev->dev;
@@ -4778,6 +4964,11 @@ index 000000000..b5c39fa8a
 +	mutex_init(&g3d->lock);
 +	of_property_read_u32(dev->of_node, "clock-frequency", &boot_hz);
 +	g3d->rate = boot_hz;
++
++	/* the device tree's own voltages are enough for any chip */
++	ret = g3d_init_voltages(dev);
++	if (ret)
++		dev_warn(dev, "no voltages for this chip: %d\n", ret);
 +
 +	init.name = "g3d";
 +	init.ops = &g3d_clk_ops;
@@ -7065,10 +7256,10 @@ index 000000000..53a047b4d
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/cpufreq/exynos9610-cpuclk.c b/drivers/cpufreq/exynos9610-cpuclk.c
 new file mode 100644
-index 000000000..e433cbc24
+index 000000000..3809136d1
 --- /dev/null
 +++ b/drivers/cpufreq/exynos9610-cpuclk.c
-@@ -0,0 +1,1879 @@
+@@ -0,0 +1,1918 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Exynos9610 CPU cluster clock (CMU_CPUCL0 / CMU_CPUCL1).
@@ -7188,6 +7379,9 @@ index 000000000..e433cbc24
 +#define CPUCL_ASV_EFUSE		0x10009000
 +#define CPUCL_ASV_MODIFY_MASK	GENMASK(7, 4)
 +#define CPUCL_ASV_LITTLE_SHIFT	16
++/* Version of the voltage tables this chip was graded for. */
++#define CPUCL_ASV_VERSION	0x1000900c
++#define CPUCL_ASV_VERSION_MASK	GENMASK(6, 0)
 +
 +/* S2MPU09 buck layout, from mfd/samsung/s2mpu09-regulator.h. */
 +#define CPUCL_BUCK_MIN_UV	300000
@@ -7970,6 +8164,37 @@ index 000000000..e433cbc24
 +}
 +
 +/*
++ * The ASV block has one table per version.  Of those that are not newer than
++ * the chip's own version, the newest counts: that is what the vendor kernel
++ * shows as this chip's voltages.
++ */
++static int cpucl_asv_table(unsigned int first, unsigned int size,
++			   unsigned int ntable, unsigned int *off)
++{
++	unsigned int i, chip, best = 0;
++	void __iomem *efuse;
++	int ret = -ENOENT;
++
++	efuse = ioremap(CPUCL_ASV_VERSION, 4);
++	if (!efuse)
++		return -ENOMEM;
++	chip = FIELD_GET(CPUCL_ASV_VERSION_MASK, readl(efuse));
++	iounmap(efuse);
++
++	for (i = 0; i < ntable && first + size <= CPUCL_ECT_SIZE; i++, first += size) {
++		unsigned int version = readl(cpucl_ect_base + first);
++
++		if (version > chip || (!ret && version < best))
++			continue;
++		best = version;
++		*off = first;
++		ret = 0;
++	}
++
++	return ret;
++}
++
++/*
 + * Build the operating points of a cluster from the vendor tables: frequencies
 + * from the DVFS block, the voltage this chip needs for each of them from the
 + * ASV block.  The cluster is identified by its PLL address so a rename or a
@@ -8053,11 +8278,9 @@ index 000000000..e433cbc24
 +
 +	/*
 +	 * The domain holds level_list[] (MHz) followed, for every table, by
-+	 * {version, boot, resume, level_en[], voltages_step[]}.  Use the first
-+	 * table: it is the ASV-group table, and its column for this chip
-+	 * reproduces the voltage the boot chain programmed.
-+	 */
-+	/*
++	 * {version, boot, resume, level_en[], voltages_step[]}, padded to
++	 * 32 bits.
++	 *
 +	 * The two blocks have to describe the same levels, in the same order.
 +	 * They do not always agree to the kHz (the ASV list carries the nominal
 +	 * rate, e.g. 1560 MHz where the DVFS block has 1508 MHz), so compare
@@ -8072,7 +8295,14 @@ index 000000000..e433cbc24
 +			return -EINVAL;
 +	}
 +
-+	asv_steps = asv_blk + asv_dom + 12 + 4 * nlev_asv + 12 + 4 * nlev_asv;
++	ret = cpucl_asv_table(asv_blk + asv_dom + 12 + 4 * nlev_asv,
++			      12 + 4 * nlev_asv + ALIGN(nlev_asv * ngroup, 4),
++			      ntable, &asv_steps);
++	if (ret) {
++		dev_info(c->dev, "ect: no ASV table for this chip\n");
++		return ret;
++	}
++	asv_steps += 12 + 4 * nlev_asv;
 +
 +	khz = kcalloc(nlev_dvfs, sizeof(*khz), GFP_KERNEL);
 +	uv = kcalloc(nlev_dvfs, sizeof(*uv), GFP_KERNEL);
