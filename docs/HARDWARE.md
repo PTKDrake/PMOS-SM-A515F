@@ -82,7 +82,7 @@ unless noted. Present on this unit = seen in [snap] `i2c.txt` or `dmesg.txt`.
 | PMIC, regulators | S2MPU09, speedy 0x00; S2MPB03 (camera) i2c-3 0x56 | gpa2-0 | - | - | present |
 | Display | EA8076 on DSIM0, 4 lanes, command mode, 1080x2400 | rst gpg1-3, TE gpc2-3 | gpg1-2 (1.8 V), gpg2-4 (3.0 V) | - | present; HS clock 1200 MHz ([snap] DT `ea8076`) |
 | Backlight | panel command over DSI (AMOLED) | - | - | - | |
-| GPU | Mali-G72 MP3 0x11500000 | 65-67 | BUCK5 | - | |
+| GPU | Mali-G72 MP3 0x11500000 | 65-67 | BUCK5 | - | voltages per chip: ECT `dvfs_g3d` at 0xa0000000, group in the fuse word 0x10009004, table version in 0x1000900c (Samsung's `asv_exynos9610.h`); this unit is group 3, equal to [snap] dmesg |
 | Touch | Melfas MSS100, i2c-4 0x48 | gpa0-0 | gpg3-1 (3.0 V) | (flashed in the chip) | present |
 | Keys, hall | GPIO | Vol+ gpa1-5, Vol- gpa1-6, Power gpa1-7, hall gpa0-3, second hall (certify) gpa0-2 | - | - | |
 | Vibrator | DC motor | gpg2-5 | - | - | on/off only |
