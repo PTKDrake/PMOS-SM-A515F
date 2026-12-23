@@ -49,4 +49,11 @@ Order on stock Android, 1.7 s in all [snap]; registers from [K]
 ## NV
 
 Stock Android copies `nv_data.bin` (1 MiB) from EFS in step 3. Our rules never
-read EFS. The driver leaves that memory zeroed; what the firmware then does is to be seen.
+read EFS. The driver leaves that memory zeroed.
+
+On the phone (2026-12-23, ~test5, `logs/test-runs/2026-12-23-modem-gps/`) the firmware
+starts all the same: 0xa00d after 0.5 s, 0xaf00 at once, command 1 after 0.8 s,
+then command 8 every 0.1 s until both channels are open and we send command 2.
+After that it sends messages on ipc0 and ipc1 and, 4 s later, about 60 KB
+on the file channel (rfs0), probably files it wants stored; nothing answers it
+yet. It keeps running, and the RF chip then answers the GNSS receiver (gnss.md).

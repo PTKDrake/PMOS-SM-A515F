@@ -105,8 +105,8 @@ sailfishos-a51 reports on this phone.
 | Video codec | s5p-mfc, other versions | vendor driver | L | - | ? |
 | NFC | nxp-nci, with a supply and a clock added in our tree | [snap] device tree, map220v | S | user space: neard | ✔ |
 | Fingerprint | none | TrustZone-owned | XL | - | ✘ |
-| Modem | none; exynos9610_modem (remoteproc) in our tree | map220v drivers/misc/modem_v1, mcu_ipc ([re/modem.md](re/modem.md)) | XL | firmware from the owner's stock package; the NV data is in EFS, which our rules never read: the owner agreed to try without it (2026-12-23), and is asked again if it is needed | first start on ~test5 |
-| GNSS | none; exynos9610-gnss in our tree | map220v drivers/gnss_if; the firmware only with Samsung's gpsd and a few Android libraries from the owner's stock files | L | the modem: the GNSS radio is in its RF chip ([re/gnss.md](re/gnss.md)) | ✘ until the modem runs |
+| Modem | none; exynos9610_modem (remoteproc) in our tree | map220v drivers/misc/modem_v1, mcu_ipc ([re/modem.md](re/modem.md)) | XL | firmware from the owner's stock package; the NV data is in EFS, which our rules never read: the owner agreed to try without it (2026-12-23), and is asked again if it is needed | ✔ starts without EFS; user space next |
+| GNSS | none; exynos9610-gnss in our tree | map220v drivers/gnss_if; the firmware only with Samsung's gpsd and a few Android libraries from the owner's stock files | L | the modem: the GNSS radio is in its RF chip ([re/gnss.md](re/gnss.md)) | searches once the modem runs; a position is still to be seen |
 
 **What to expect against Sailfish.** Wi-Fi, Bluetooth, display, touch,
 charging and USB have mainline code for this phone; USB is better than
@@ -128,9 +128,9 @@ Phases 1 to 7 are done: Duranium runs from userdata and took an A/B update
 1. Publish: the owner decides about the signing key as a repository secret and
    the first push of `pmos/**` (it makes CI build and publish dev images).
    Until then updates come from local files.
-2. Start ~test5 (sensor hub at the right time, modem driver) and test sensors and
-   NFC on it. Then start the modem without EFS data (re/modem.md); if it runs, try
-   GPS again (re/gnss.md).
+2. GPS under open sky with the modem running (re/gnss.md). If it finds a
+   position: start the modem and gpsd by themselves and feed geoclue. If not:
+   look at what the receiver misses (time, clock, antenna path).
 3. Finish what is half done on Duranium: a wall charger, the current a USB-C
    port offers (the CC detection of the SM5713), a microSD card, suspend,
    roaming, headphone plug detection, grip sensors.

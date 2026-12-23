@@ -46,16 +46,19 @@ device on 2026-12-23. "K102" is the receiver's own name for itself.
 - To the running receiver: OSP 0x84 asks for the version, answer 0x06
   ("K102_PVT_4.2.1.b_R15_"); 0x65/04 with the interval starts it.
 
-## Why there is no position yet
+## The radio needs the modem
 
-0x65/04 stops the receiver at once, every time. Its fault record (shared memory
+Without the modem, 0x65/04 stops the receiver at once, every time. Its fault record (shared memory
 0x200000) says "SPDY RD FAIL3": the RF chip does not answer. Tried on 2026-12-23
 without effect: Wi-Fi idle and busy, and the PMIC outputs that the application
 processor does not manage (LDO15-17, 20, 22-32, BUCK10) held on. What is left is
 that nobody has taken the RF chip out of reset or set it up: that is the modem's
-work, and nothing starts the modem here.
+work.
+
+With the modem started (modem.md, no EFS data; 2026-12-23, ~test5) 0x65/04 is
+accepted and the receiver runs: status messages every second for 170 s, twice,
+no fault. Indoors it saw no satellite.
 
 ## Open questions
 
-- How much of the modem has to run: its boot alone, or a full start with the
-  calibration data from EFS (which our rules never read)?
+- Does it find satellites under open sky, with a modem that has no calibration data?

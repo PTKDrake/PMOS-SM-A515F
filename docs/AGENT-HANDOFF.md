@@ -4,11 +4,11 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-23 16:00 +07 (Claude)
+## State 2026-12-23 16:30 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
-  device: never rewrite the root, deliver A/B updates. It runs ~test3; ~test5
+  device: never rewrite the root, deliver A/B updates. It runs ~test5; ~test3
   is in the other slot (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
 - **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
   --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
@@ -21,32 +21,29 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   `fe80::57:aff:fe00:1%<ifIndex>` from Windows (the index changes). After a crash
   the next start is the bring-up Linux (port 23, pstore readable there), the
   one after it postmarketOS again. /etc is a noexec overlay, /usr read only.
-- **Test files still on the phone**: `/var/lib/a51-test` (`cast` is in use,
-  `old-live` holds what ~test2 replaced and can go), `a51-cast.service` (screen
+- **Test files still on the phone**: `/var/lib/a51-test` (`cast` is in use), `a51-cast.service` (screen
   and control from the PC, sources in `build/work/a51cast`, not in git),
-  `a51-sensors.service` with `chub/` (binds the sensor hub after the start on ~test3;
-  goes with the image that has samsung-a51-sensors.service), `nfc/` (can go), `gnss/`
-  (gpsd and its test scripts, started by hand), `a51-usb-current.service` (sets the charger's input limit to what the USB-C
+  `gnss/` (gpsd and its test scripts, started by hand), `modem/` (`start.sh`, `hold.py`), `a51-usb-current.service` (sets the charger's input limit to what the USB-C
   port offers, up to 2400 mA, and the charge current to the level the owner
   picks in the app Dòng sạc, now 2000 mA; goes once the driver reads the CC status itself) and
   `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
   remove it when its journal stays empty for some days).
 - **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 60e69dad0, pushed to
-  `ptkdrake` and exported into the aport (r6). ~test3 lacks the fix of the GNSS
-  frame header and the modem driver. Never write the GPU's devfreq settings
+  `ptkdrake` and exported into the aport (r6). Never write the GPU's devfreq settings
   on an image before ~test2: it panics.
 - **Image ~test5** (sensor hub loaded once the root is mounted, modem driver,
-  kernel r6) replaced ~test4, which never ran, and is verified. It starts at the
-  next restart (two tries, then ~test3 again), which waits for the owner.
+  kernel r6) started at the first try: Wi-Fi, Bluetooth, sound card, NFC chip and all
+  four sensors are there.
 - **Not pushed**: the commits of today in this repo. A push of `pmos/**`,
   `config.toml` or `ci/**` makes CI build and publish. Waits for the owner: the
   secret SYSUPDATE_SIGNING_KEY, that push, a try with a wall charger and one
   with a microSD card.
-- **GPS stops at the modem**: gpsd, the receiver and the messages work, but the
-  radio is in the modem's RF chip and nothing starts the modem (`docs/re/gnss.md`).
+- **GPS searches now that the modem runs** (`docs/re/gnss.md`), no satellite indoors. A
+  search of an hour runs on the phone since 16:23 (units `a51-gpsd-sky`, `a51-sky`; result in
+  `/var/lib/a51-test/gnss/sky.log`, no position in it); the owner takes the phone outside.
 - **Modem** (`docs/re/modem.md`): the owner agreed to a driver and a start without EFS;
-  ask again if EFS turns out to be needed. On ~test5: `/var/lib/a51-test/modem/hold.py`
-  opens the channels, `echo start > /sys/class/remoteproc/remoteproc0/state` starts it.
+  ask again if EFS turns out to be needed. It starts without EFS. By hand after each
+  restart: `sh /var/lib/a51-test/modem/start.sh`, then `hold.py` beside it to open the channels.
   The image is in `/var/lib/firmware/samsung/a51/modem.bin` on the phone. Do not turn the
   radio on (no calibration). A crash ends in the bring-up Linux.
 - **Never read registers through /dev/mem that Samsung's source does not name**:
@@ -54,7 +51,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - After a WSL restart: `sh build/work/atools/binfmt.sh`, or mkosi fails with
   "Exec format error". Builds run with a memory limit (systemd-run --scope
   -p MemoryMax=8G) and JOBS=8.
-- Next steps: PLAN.md, "Next three steps": publish, ~test5 and the modem, then the
+- Next steps: PLAN.md, "Next three steps": publish, GPS under open sky, then the
   half-done blocks.
 - Known, not fixed: callaudiod crashes at every start; no plug detection for
   headphones; the
