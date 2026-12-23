@@ -3,4 +3,5 @@
 enable samsung-a51-firmware-import.service
 enable samsung-a51-wlbt.service
 enable samsung-a51-sound.service
+enable samsung-a51-sensors.service
 enable samsung-a51-sdcard.service

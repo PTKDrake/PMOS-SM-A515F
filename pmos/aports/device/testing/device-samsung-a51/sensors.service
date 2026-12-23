@@ -1,0 +1,14 @@
+[Unit]
+Description=Load the sensor hub driver
+# iio-sensor-proxy starts by itself when the sensors appear
+After=samsung-a51-firmware-import.service
+RequiresMountsFor=/var/lib
+ConditionPathExists=/var/lib/firmware/sensorhub/shub_bl.fw
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/samsung-a51/load-drivers sensors exynos9610-chub
+
+[Install]
+WantedBy=multi-user.target

@@ -9,7 +9,7 @@ maintainer=""
 pkgname=device-samsung-a51
 pkgdesc="Samsung Galaxy A51"
 pkgver=1
-pkgrel=4
+pkgrel=5
 url="https://github.com/PTKDrake/PMOS-SM-A515F"
 license="MIT"
 arch="aarch64"
@@ -37,6 +37,7 @@ source="
 	load-drivers.sh
 	sound.service
 	sdcard.service
+	sensors.service
 	ucm-card.conf
 	ucm-hifi.conf
 	wireplumber.conf
@@ -70,13 +71,15 @@ package() {
 	ln -s ../samsung-a51-wlbt.service \
 		"$pkgdir"/usr/lib/systemd/system/multi-user.target.wants/
 
-	# sound and microSD, left out after a start they broke
+	# sound, sensors and microSD, left out after a start they broke
 	install -Dm755 "$srcdir"/load-drivers.sh \
 		"$pkgdir"/usr/libexec/samsung-a51/load-drivers
 	install -Dm644 "$srcdir"/sound.service \
 		"$pkgdir"/usr/lib/systemd/system/samsung-a51-sound.service
 	install -Dm644 "$srcdir"/sdcard.service \
 		"$pkgdir"/usr/lib/systemd/system/samsung-a51-sdcard.service
+	install -Dm644 "$srcdir"/sensors.service \
+		"$pkgdir"/usr/lib/systemd/system/samsung-a51-sensors.service
 	install -Dm644 "$srcdir"/ucm-card.conf \
 		"$pkgdir"/usr/share/alsa/ucm2/Samsung/a51/a51.conf
 	install -Dm644 "$srcdir"/ucm-hifi.conf \
@@ -113,12 +116,13 @@ f8abfd66c30ecf37abbc9a7872de8d7152ff0289e81b144787aea04443b36a2559176f7aa7e7c2f5
 0de490f1e2f9a74034a74223715afc09a67c23bb11a5eb1632b1ea27323b684b95f609c378f891491e8a478f713a283ffeab235b18a65f4e9d374183afa5f279  firmware-import.service
 84dea5ddb56b6a94ffb0fcbe6896518cd5fd94a72d739657ad87245b26e79f6a71e41f1e9a9df48b93f5ae9d70894ff11e29df844413a9bc10301dc4dff58295  nested-gpt.rules
 0a1257830e299798eed25df8c1471f62bb48c0ece49daa652c0f98f98603b92cc842526aca6c8d98fe26595a5ee608b3c901b8434360505d355080bad6f4b40e  system-watchdog.conf
-fbfb73656fccfa57f6da977c49746f2d45fbf69921e24a325ad4922b260d4a3aac1ced282919eafcb79572542b8563309acaec8d9ae6e6ceee6563d267bee0fb  modprobe.conf
+17a1d78eb13a34f4d4ab793d3aecee4e7c42db3ade6acfea489d6cf7ef072a00636fcf8beb8b4293649dbde83737d3159aec5ed3cb896851b04b005193826030  modprobe.conf
 b54b72cc75e767969d8fe4ce3b9ce36d3964b4123fca3bf8ab6194b34a2efec5b50ce67df0520a29bedcedfb5d1cb42c6a916bc3ff90379e15d7bcb14b17e5f8  wlbt.service
-48280dfa541362dbbb2088c20b18613241cc3319369d14492eb608132e195e70848973b283aeb749d6e42552767338763eafb820447a492fdc727ff95897076f  samsung-a51.preset
+5f428888b695dc4b3d77e98212f582089fe9d46e0e07489796c238a5ffdb48790f2feb0640b0ddfc9a5ea1b28d4888f2cf8b5c0447f96909c151eb7ed11c32ca  samsung-a51.preset
 ce0c69e6ec3a2c1840d6be2509d92824d3e3f227203340d51e0cf20b9eb3811a844a0017bcb6f1561410f0cbc3a65ec3c641fe91ce33446a0019657114f9f30c  load-drivers.sh
 053f439b087cbc958d56374c5c5ca009bf84f3fee7858b483286087eafec83f4b4cc3550da067a85846927e0caca688803999195456cbf2c8cdf1b88bd5a9654  sound.service
 85dc0e6a850bf653abd7d2ac3440557146a0802138fd9a676440ffce8950d8dc072b7b6d4e5fe99b2da56c11a39d4bd21d945a03e1a8d2136434ba1f78adae05  sdcard.service
+3f6c542d900045b9843ad761c9f2006f8b1e234f7630b5c1545eff5c15889f7c84b4449b2bd74358faa06c4eb219bd53448f428413248f00477494016d8396fe  sensors.service
 6681b2d1a0e99e7bb43f2e9bd8f6e7da0a1b9704a91a5fa55ba092136f021c96fe6ad429b3423c89c537b3d03d39d8c0a1b36f76913132fa57c4e227ae5df786  ucm-card.conf
 5f6ab67921e980d2a28af7183a9e82db7569ccc9bdac735b7e1d64f09da9ce77b57a3db89e24081338f961c2a43298be0b8d826a8bef22a8656ee25c9c1f64fe  ucm-hifi.conf
 150ebb59fe4ba0dd8676bc16d45f0a60ea25334d3fd78d9a4d739307f08290966c506d942e6de20316a2e44552962d1930cc06a9a8cb4528bef2b032eb8e70bc  wireplumber.conf
