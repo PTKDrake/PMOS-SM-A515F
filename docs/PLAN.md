@@ -121,19 +121,13 @@ UAIF1 (ours is on UAIF2).
 
 ## Next three steps
 
-1. Done 2026-12-22: the way back is proven. Download mode by keys, return to
-   Android, PIT read, and Odin on Windows wrote BOOT back with the same
-   content (AGENT-HANDOFF.md). heimdall does not work with this bootloader.
-2. Done 2026-12-22: the bring-up loader (`bootchain/bringup.sh`) is packed
-   with the stock boot.img (`bootchain/bringup-pack.sh`); the parts read back
-   unchanged. Repack after every kernel or loader change.
-3. In progress: flashed on 2026-12-22, USB console and `memtest 5376` pass.
-   A restart from Linux reaches
-   Download mode, and the storage reads (phase 4; writing stays locked).
-   Display, brightness, touch, GPU, Wi-Fi scan, Bluetooth, charger and PMIC
-   work as modules, so do all eight cores, CPU frequency and a Wi-Fi join
-   (STATUS.md). Left: hearing the speaker, suspend, a provoked watchdog
-   reset. Phase 6: U-Boot, systemd-boot and a UKI start Linux from a
-   disk image in RAM (2026-12-23). Next: export the kernel aport (its source
-   must be the stable tree), build the first Duranium image, then unlock UFS
-   writes and put it into userdata (ask the owner first: it erases Android).
+Phases 1 to 7 are done: Duranium runs from userdata and took an A/B update
+(2026-12-23, STATUS.md).
+
+1. Publish: the owner decides about the signing key as a repository secret and
+   the first push of `pmos/**` (it makes CI build and publish dev images).
+   Until then updates come from local files.
+2. Finish what is half done on Duranium: a wall charger, the current a USB-C
+   port offers (the CC detection of the SM5713), a microSD card, Bluetooth,
+   suspend, roaming, headphone plug detection.
+3. New hardware, smallest first: NFC, grip sensors, then the sensor hub.

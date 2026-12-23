@@ -4,7 +4,45 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-23 08:08 +07 (Claude)
+## State 2026-12-23 13:45 +07 (Claude)
+
+- **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
+  (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
+  device: never rewrite the root, deliver A/B updates. It runs ~test2, ~test1
+  is in the other slot (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
+- **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
+  --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
+  copy /usr/lib/sysupdate.d/{10,11,20}*.transfer to a directory in /run with
+  Type=regular-file, Path=that directory, and Path=/dev/loop0 for the two
+  partition targets; `/usr/lib/systemd/systemd-sysupdate --definitions=DIR
+  --verify=no update`. Tell the owner before the restart: it needs the power key
+  at the bootloader warning and the disk passphrase.
+- **Reach it**: root shell over USB, telnet port 2323 at
+  `fe80::57:aff:fe00:1%<ifIndex>` from Windows (the index changes). After a crash
+  the next start is the bring-up Linux (port 23, pstore readable there), the
+  one after it postmarketOS again. /etc is a noexec overlay, /usr read only.
+- **Test files still on the phone**: `/var/lib/a51-test` (`cast` is in use,
+  `old-live` holds what ~test2 replaced and can go), `a51-cast.service` (screen
+  and control from the PC, sources in `build/work/a51cast`, not in git) and
+  `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
+  remove it when its journal stays empty for some days).
+- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 760c7adfc, pushed to
+  `ptkdrake` and exported into the aport. Never write the GPU's devfreq settings on
+  an image before ~test2: it panics.
+- **Not pushed**: the commits of today in this repo. A push of `pmos/**`,
+  `config.toml` or `ci/**` makes CI build and publish. Waits for the owner: the
+  secret SYSUPDATE_SIGNING_KEY, that push, a try with a wall charger and one
+  with a microSD card.
+- Next steps: PLAN.md, "Next three steps": publish, finish the half-done
+  blocks, then NFC, grip sensors and the sensor hub.
+- Known, not fixed: callaudiod crashes at every start; no plug detection for
+  headphones; charging is limited to 500 mA on every USB port.
+
+## Before: state 2026-12-23 08:08 +07 (Claude)
+
+What still helps with the bring-up Linux; the storage and the BOOT entries
+below are older than the section above.
+
 
 - **Linux 7.3.10 boots on the phone** (first try, 2026-12-22 13:54): tar 3
   through Odin into BOOT. Console over USB NCM, RAM test passed (STATUS.md).
@@ -59,8 +97,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   ADDR:SIZE` forgets the boot disk; `crc32 -v` refuses a CRC that starts with
   0 (`efi/fixcrc.py`). The script runs in QEMU too
   (`logs/test-runs/2026-12-23-boot-chain/qemu`).
-- **BOOT holds tar 19** = `build/work/bringup-efi-boot.img` (flashed
-  2026-12-23 08:03): U-Boot and the kernel #19.
+- **BOOT holds tar 20** (flashed 2026-12-23): U-Boot that starts the disk in
+  userdata, and the bring-up kernel.
 - **Headphones** play (hw:0,1; the speaker is hw:0,0). Set "Stereo1 DAC MIXL
   DAC L1 Switch", "Stereo1 DAC MIXR DAC R1 Switch" and "HPO Playback Switch"
   on, and "Headphone Playback Volume" (0-15) low: it starts at 15.

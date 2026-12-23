@@ -32,6 +32,7 @@ scripts/
   init-device             template -> port (once)
   new-signing-key         the update signing key pair (once)
   build-image             a local image build, the same steps as CI
+  build-root              a package and image build root without podman or docker
   kernel-export           the kernel branch -> the kernel aport
   aport-checksum          sha512sums= without abuild
   pmos-verify             record a device-verified export (release channels)
@@ -47,6 +48,7 @@ pmos/
   aports/main/duranium-usb-debug/             USB debug layer (dev images)
   duranium/patches/ BASE  generic duranium-build hooks
   duranium/contrib/       the port's image build layer (-> contrib/<id>/)
+  kernel/                 the kernel options of this phone and how the config is made
   sysupdate-public-key.asc  VERIFIED
 bootchain/                BOOT payload: build.sh, the vendored u-boot/ and uniLoader/;
                           bringup.sh: the RAM-only bring-up loader from a kernel tree
