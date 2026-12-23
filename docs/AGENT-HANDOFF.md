@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-23 13:45 +07 (Claude)
+## State 2026-12-23 15:05 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
@@ -24,20 +24,33 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - **Test files still on the phone**: `/var/lib/a51-test` (`cast` is in use,
   `old-live` holds what ~test2 replaced and can go), `a51-cast.service` (screen
   and control from the PC, sources in `build/work/a51cast`, not in git),
-  `a51-usb-current.service` (sets the charger's input limit to what the USB-C
+  `a51-sensors.service` with `chub/` (sensors on ~test2; does nothing once the
+  device tree has the hub, then goes), `nfc/` and `gnss/` (test modules, loaded by
+  hand), `a51-usb-current.service` (sets the charger's input limit to what the USB-C
   port offers, up to 2400 mA, and the charge current to the level the owner
   picks in the app Dòng sạc, now 2000 mA; goes once the driver reads the CC status itself) and
   `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
   remove it when its journal stays empty for some days).
-- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 760c7adfc, pushed to
-  `ptkdrake` and exported into the aport. Never write the GPU's devfreq settings on
+- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 347a3dcdf, pushed to
+  `ptkdrake` and exported into the aport (r4: sensor hub, NFC, GNSS). Not started
+  on the phone yet; image ~test3 with it is in the slot ~test1 had, verified, and starts at the
+  next restart (waits for the owner). Never write the GPU's devfreq settings on
   an image before ~test2: it panics.
 - **Not pushed**: the commits of today in this repo. A push of `pmos/**`,
   `config.toml` or `ci/**` makes CI build and publish. Waits for the owner: the
   secret SYSUPDATE_SIGNING_KEY, that push, a try with a wall charger and one
   with a microSD card.
-- Next steps: PLAN.md, "Next three steps": publish, finish the half-done
-  blocks, then NFC, grip sensors and the sensor hub.
+- **GPS**: the driver works up to the boot ROM. Next is Samsung's gpsd in a
+  directory of its own without network: it needs linker64 and nine Android
+  libraries from the stock system image, prepared on this PC in
+  `firmware/re-work/gnss-root` by `build/work/atools/gnssroot.sh`.
+- **Never read registers through /dev/mem that Samsung's source does not name**:
+  two crashes today.
+- After a WSL restart: `sh build/work/atools/binfmt.sh`, or mkosi fails with
+  "Exec format error". Builds run with a memory limit (systemd-run --scope
+  -p MemoryMax=8G) and JOBS=8.
+- Next steps: PLAN.md, "Next three steps": publish, ~test3 and GPS, then the
+  half-done blocks.
 - Known, not fixed: callaudiod crashes at every start; no plug detection for
   headphones; the
   charge current is 500 mA from the boot chain until that service raises it.

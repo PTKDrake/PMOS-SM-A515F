@@ -40,9 +40,10 @@ is a reference for behaviour, not a base.
 | github.com/baoanh1123/uniloader-a51 | loader | this device | 69eec0ec086e3e8387b602e73f35dd6bec3d1e07 | GPL-2.0 | raw files: the a51 board into `bootchain/uniLoader` | S-Boot to Linux |
 | github.com/YvesKindelD3v/galaxy-a51-mainline | 7 patches + 1 dev patch, all on linux-a51 1596c048 (older than our HEAD) | 4 GB, S6E3FA9 unit | 30ebc4d347e49bce5e6fcf223554967afc526eea | none stated | facts only | hypervisor regions, charge window, Wi-Fi limits, Download mode on reset, CPU capacities |
 | github.com/XDify01/archlinuxarm-a515f-exynos9611 | 1 patch on linux-a51 1596c048 (older than our HEAD) | this device | 1af5a8f040ec5f49c6e4499fe5f58ed4aa240cd6 | none stated | facts only | NFC, vibrator, torch, OTG, panel cold start |
-| github.com/arhammahajan/gta4xl-linux | mainline 7.3 | sibling, same SoC (SM-P615) | 4d4f1fdba48b | none stated | facts only | CHUB sensors, raw camera capture, cpuidle |
+| github.com/arhammahajan/gta4xl-linux | mainline 7.3 | sibling, same SoC (SM-P615) | 4d4f1fdba48b | no file; its CHUB patch says GPL-2.0-or-later | that patch, with credit; the rest facts only | CHUB sensors, raw camera capture, cpuidle |
 | github.com/Fabio-San/gta4xlwifi-mainline-pmos | mainline 7.3 | sibling, same SoC (SM-P610) | 340ed6ddda4ae9b85b366b1f0cecd5b20ee45e7e | MIT | raw files | the same patches, licensed |
 | github.com/exynos-linux/samsung-gtactive3 | first port of this template | sibling SoC (9810) | 71cfecded34baf6a66b250fba55090254ba5565f | GPL-2.0 | raw files | RT5510, A96T3X6, GC5035, DW9808 drivers; boot chain, installer |
+| github.com/map220v/kernel_samsung_a51-linux | downstream 4.14 | this device | 9941c7a0f25cb343b99f8d453c0c11428fd67b38 | GPL-2.0 | raw files | sensor hub clocks, NFC clock, the GNSS interface |
 | github.com/LineageOS/android_kernel_samsung_universal9611 | downstream 4.14 | this device | 18e224450caf08035c95e232a051c10a34f519a7 | GPL-2.0 | raw files | reference for every block |
 | github.com/deadman96385/linux_exynos_uboot | U-Boot | sibling SoC board (9610, troika) | fe2d4105dfa52518a641f93cc5ca9ef603918653 | ? | facts only until the license is checked | 9610 clocks, pinctrl, USB, unfinished UFS |
 | github.com/AnkitChoudhary-1/Hakios-Galaxy-A515F | EDK2 UEFI | this device | d75f0b77e7ea | ? | facts only | UEFI on the A51; sister repo speedyg2200/hakios-device-a51 reports UFS and USB fastboot |
@@ -98,14 +99,14 @@ sailfishos-a51 reports on this phone.
 | Battery, charger | none for SM5713 | [A] | M: safety review | - | ✔ |
 | Flashlight | none; torch in our sm5713_charger | vendor driver | S-M | charger | ✔ |
 | Thermal | none for 9610 | [A] | S | - | ✔ |
-| Sensors | none | gta4xl CHUB driver + A51 hub firmware | M | - | ✔ |
+| Sensors | none; exynos9610-chub in our tree | gta4xl CHUB driver + A51 hub firmware, which the installer takes out of the stock kernel image | M | - | ✔ |
 | Grip sensors | none | samsung-gtactive3 | S | - | ? |
 | Cameras | none; no IMX582, IMX616, HI1336 drivers | gta4xl raw capture; GC5035, DW9808 from samsung-gtactive3 | L | - | ✔ |
 | Video codec | s5p-mfc, other versions | vendor driver | L | - | ? |
-| NFC | nxp-nci may fit | archlinuxarm-a515f | S | - | ✔ |
+| NFC | nxp-nci, with a supply and a clock added in our tree | [snap] device tree, map220v | S | user space: neard | ✔ |
 | Fingerprint | none | TrustZone-owned | XL | - | ✘ |
 | Modem | none | nothing for 9610 | XL | EFS data, which our rules never read | ✘ |
-| GNSS | none | none | XL | - | ? (no fix) |
+| GNSS | none; exynos9610-gnss in our tree | map220v drivers/gnss_if; the firmware only with Samsung's gpsd and a few Android libraries from the owner's stock files | L | - | ? (no position yet) |
 
 **What to expect against Sailfish.** Wi-Fi, Bluetooth, display, touch,
 charging and USB have mainline code for this phone; USB is better than
@@ -127,7 +128,9 @@ Phases 1 to 7 are done: Duranium runs from userdata and took an A/B update
 1. Publish: the owner decides about the signing key as a repository secret and
    the first push of `pmos/**` (it makes CI build and publish dev images).
    Until then updates come from local files.
-2. Finish what is half done on Duranium: a wall charger, the current a USB-C
-   port offers (the CC detection of the SM5713), a microSD card, Bluetooth,
-   suspend, roaming, headphone plug detection.
-3. New hardware, smallest first: NFC, grip sensors, then the sensor hub.
+2. Start the image with the sensor, NFC and GPS drivers built in (~test3), test
+   them from its own device tree, then GPS: run Samsung's gpsd confined on the
+   phone, get a position, hand it to geoclue.
+3. Finish what is half done on Duranium: a wall charger, the current a USB-C
+   port offers (the CC detection of the SM5713), a microSD card, suspend,
+   roaming, headphone plug detection, grip sensors.

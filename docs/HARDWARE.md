@@ -91,14 +91,14 @@ unless noted. Present on this unit = seen in [snap] `i2c.txt` or `dmesg.txt`.
 | Battery, charger | SM5713 i2c-1: charger 0x49, gauge 0x71, MUIC 0x25; pack thermistor on ADC 0x11c30000 channel 1 (IRQ 271) | gpa2-2 | - | - | present, rev 6; 4000 mAh. Stock window: no charging from 50 or at 0 degC, reduced from 41 and below 15 degC, 4.35 V ([snap] `device-tree.dts`, `battery,*`) |
 | Flashlight | SM5713 flash LED | torch gpa1-3, flash gpg0-6 | - | - | |
 | Thermal | TMU 0x10070000 | 231 | - | - | |
-| Sensors | LSM6DSL, AK09918C, TCS3701 behind the CHUB hub | mailbox 0x11980000 | gpm24-0 | `shub_exynos9611_a51.fw` (in the kernel image, not in vendor) | no proximity chip: Android emulates it from touch ([snap] sensors.txt) |
+| Sensors | LSM6DSL (SPI), AK09918C 0x0c and TCS3701 0x39 (I2C on gpm4-0, gpm5-0, USI01), all behind the CHUB hub | mailbox 0x11980000, 39 | gpm24-0 | `shub_bl.fw`, `shub_exynos9611_a51.fw` (in the kernel image, not in vendor) | no proximity chip: Android emulates it from touch ([snap] sensors.txt). The I2C clock has to be 30 MHz, S-Boot leaves 100 MHz: too fast for the AK09918 (measured 2026-12-23) |
 | Grip sensors | A96T3X6, i2c-16 0x20, 0x21 | gpa2-5, gpa2-7 | gpg2-1 | `abov/a96t356_a51*.fw` (in the kernel image, not in vendor) | present |
 | Cameras | IMX582 i2c-10 0x1a, its AF DW9808 i2c-14 0x0c; IMX616 (front) i2c-9 0x1a; HI1336 i2c-12 0x21; GC5035 i2c-11 0x37 and i2c-12 0x3f; EEPROMs i2c-13 0x52, 0x54, i2c-14 0x51, 0x58 | rst gpg1-1, 1-7, 1-4, 0-7, 4-1 | S2MPB03 | `fimc_is_*.bin`, `setfile_*.bin` | all five present |
 | Video codec | MFC 0x12c30000 | 175 | - | `mfc_fw.bin` | |
-| NFC | PN547, i2c-8 0x2b | gpa1-0, VEN gpg0-0 | LDO39 | `nfc/libpn553_fw.so` | present |
+| NFC | PN547, i2c-8 0x2b (USI02: gpm8-0, gpm9-0) | gpa1-0 (level), VEN gpg0-0, firmware mode gpg1-0, clock request gpa2-6 | LDO39 | `nfc/libpn553_fw.so` | NCI 1.0; 26 MHz reference from XCLKOUT1 on gpq0-0, switched by PMU 0x0a0c ([snap] device-tree.dts, tested 2026-12-23) |
 | Fingerprint | Egis ET715, SPI | gpg3-0 | LDO38 | TrustZone | |
 | Modem | Shannon, shared memory, mailbox 0x11920000 | 40 | - | RADIO partition | dual SIM |
-| GNSS | shared memory, mailbox 0x11a00000 | 43 | - | ? (`vendor/bin/hw/gpsd` is the daemon) | |
+| GNSS | shared memory 0xfb000000, mailbox 0x11a00000, windows 0x13ed0000 and 0x13ee0000 | 43; 27, 79, 81 | - | inside `vendor/bin/hw/gpsd` | the daemon loads 914904 bytes through /dev/gnss_ipc ([snap] dmesg.txt) |
 
 Out of scope for now: FM radio (`fm@14ac0000`) and MST (`sec-mst`), both in
 the live DT.
