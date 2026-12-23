@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-23 08:03 +07 (Claude)
+## State 2026-12-23 08:08 +07 (Claude)
 
 - **Linux 7.3.10 boots on the phone** (first try, 2026-12-22 13:54): tar 3
   through Odin into BOOT. Console over USB NCM, RAM test passed (STATUS.md).
@@ -47,21 +47,20 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   away from 0xa0000000 (voltage table) and the hypervisor's ranges:
   `exynos9611_a51_dram_banks()`. The build in BOOT starts U-Boot at every
   boot, so reaching Linux takes two presses of the power key.
-- **In work**: systemd-boot and a UKI over EFI without writing to the phone.
-  The module a51_ramdisk.ko copies a disk image into free RAM and restarts;
-  U-Boot boots from it (`ramdisk` in a51.env). Module and image are in
-  `build/work/atools` (`rdsk/`, `efi/`; `efi/mkdisk.sh` makes the image);
-  `insmod` with `dry=1` first (ends in EAGAIN on purpose), `env=FILE`
-  replaces U-Boot variables for that boot.
-  - Tar 18 on the phone, 2026-12-23: U-Boot did not find the disk. The record
-    lay at 0xc8ffe000, where S-Boot writes its Wi-Fi memory layout at every
-    start; it is at 0xc8ffd000 now. The image itself survived the restart.
-  - In QEMU the same U-Boot script then reached the systemd-boot menu and the
-    kernel's EFI stub (`logs/test-runs/2026-12-23-boot-chain/qemu`). This
-    found a second fault: `bootefi ADDR:SIZE` forgets the boot disk.
-  - Next: tar 19 (`19-efi-thu.tar` = `build/work/bringup-efi-boot.img`) with
-    both fixes, **not flashed yet**.
-- **BOOT holds tar 18** (flashed 2026-12-23): U-Boot and the kernel #18.
+- **systemd-boot and a UKI start on the phone** (2026-12-23 08:05, tar 19):
+  U-Boot boots a disk image from RAM over EFI, Linux reports "EFI v2.11 by Das
+  U-Boot" and finds the UFS as before; nothing was written to the phone.
+  Repeat: `put` disk.img and a51_ramdisk.ko (both in `build/work/atools`,
+  `efi/` and `rdsk/`; `efi/mkdisk.sh` makes the image), `insmod` with
+  `dry=1` first (ends in EAGAIN on purpose), then without: it copies the
+  image to free RAM and restarts, one press of the power key. `env=FILE`
+  replaces U-Boot variables for that boot, no flashing (not tried on the
+  phone). Traps: S-Boot writes to 0xc8ffe000 at every start; `bootefi
+  ADDR:SIZE` forgets the boot disk; `crc32 -v` refuses a CRC that starts with
+  0 (`efi/fixcrc.py`). The script runs in QEMU too
+  (`logs/test-runs/2026-12-23-boot-chain/qemu`).
+- **BOOT holds tar 19** = `build/work/bringup-efi-boot.img` (flashed
+  2026-12-23 08:03): U-Boot and the kernel #19.
 - **Headphones** play (hw:0,1; the speaker is hw:0,0). Set "Stereo1 DAC MIXL
   DAC L1 Switch", "Stereo1 DAC MIXR DAC R1 Switch" and "HPO Playback Switch"
   on, and "Headphone Playback Volume" (0-15) low: it starts at 15.

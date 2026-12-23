@@ -56,7 +56,7 @@ PLAN.md, not here.
 
 | Piece | State |
 |---|---|
-| Boot chain (S-Boot → loader → U-Boot → systemd-boot → UKI) | ◐ uniLoader starts U-Boot, U-Boot shows its log on the panel and reads the storage (BOOT, 62 MB, CRC32 as flashed), its watchdog reset comes back to the bring-up Linux; systemd-boot and a UKI not tried yet (2026-12-22, `logs/test-runs/2026-12-22-8cpu-audio/tar17-u-boot-first.txt`) |
+| Boot chain (S-Boot → loader → U-Boot → systemd-boot → UKI) | ◐ all of it starts Linux from BOOT, with the ESP and the UKI on a disk image in RAM; U-Boot reads the storage (BOOT, 62 MB, CRC32 as flashed); a watchdog reset comes back to the bring-up Linux. Not tried: an ESP on the storage, boot counting, keys in the menu, U-Boot's USB (2026-12-23, `logs/test-runs/2026-12-23-boot-chain/tar19-efi-dmesg.txt`, `tar19-efi-u-boot.txt`) |
 | Immutable /usr (EROFS + dm-verity), A/B slots, LUKS root | — |
 | USB debug layer in dev images | — |
 | Updates from the channels (systemd-sysupdate, boot counting) | — |
