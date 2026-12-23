@@ -38,9 +38,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   `config.toml` or `ci/**` makes CI build and publish. Waits for the owner: the
   secret SYSUPDATE_SIGNING_KEY, that push, a try with a wall charger and one
   with a microSD card.
-- **GPS searches now that the modem runs** (`docs/re/gnss.md`), no satellite indoors. A
-  search of an hour runs on the phone since 16:23 (units `a51-gpsd-sky`, `a51-sky`; result in
-  `/var/lib/a51-test/gnss/sky.log`, no position in it); the owner takes the phone outside.
+- **GPS searches now that the modem runs** (`docs/re/gnss.md`), no satellite indoors. The owner
+  does not want the test under open sky (2026-12-23): do not ask again, it waits until they bring it up.
 - **Modem** (`docs/re/modem.md`): the owner agreed to a driver and a start without EFS;
   ask again if EFS turns out to be needed. It starts without EFS. By hand after each
   restart: `sh /var/lib/a51-test/modem/start.sh`, then `hold.py` beside it to open the channels.
@@ -51,8 +50,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - After a WSL restart: `sh build/work/atools/binfmt.sh`, or mkosi fails with
   "Exec format error". Builds run with a memory limit (systemd-run --scope
   -p MemoryMax=8G) and JOBS=8.
-- Next steps: PLAN.md, "Next three steps": publish, GPS under open sky, then the
-  half-done blocks.
+- Next steps: PLAN.md, "Next three steps": publish, the half-done blocks,
+  GPS when the owner wants it.
 - Known, not fixed: callaudiod crashes at every start; no plug detection for
   headphones; the
   charge current is 500 mA from the boot chain until that service raises it.

@@ -128,9 +128,9 @@ Phases 1 to 7 are done: Duranium runs from userdata and took an A/B update
 1. Publish: the owner decides about the signing key as a repository secret and
    the first push of `pmos/**` (it makes CI build and publish dev images).
    Until then updates come from local files.
-2. GPS under open sky with the modem running (re/gnss.md). If it finds a
-   position: start the modem and gpsd by themselves and feed geoclue. If not:
-   look at what the receiver misses (time, clock, antenna path).
-3. Finish what is half done on Duranium: a wall charger, the current a USB-C
+2. Finish what is half done on Duranium: a wall charger, the current a USB-C
    port offers (the CC detection of the SM5713), a microSD card, suspend,
    roaming, headphone plug detection, grip sensors.
+3. When the owner wants it (they declined the outdoor test on 2026-12-23): GPS under open sky with the modem running (re/gnss.md). If it finds a
+   position: start the modem and gpsd by themselves and feed geoclue. If not:
+   look at what the receiver misses (time, clock, antenna path).
