@@ -40,10 +40,13 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   `config.toml` or `ci/**` makes CI build and publish. Waits for the owner: the
   secret SYSUPDATE_SIGNING_KEY, that push, a try with a wall charger and one
   with a microSD card.
-- **GPS**: the driver works up to the boot ROM. Next is Samsung's gpsd in a
-  directory of its own without network: it needs linker64 and nine Android
-  libraries from the stock system image, prepared on this PC in
-  `firmware/re-work/gnss-root` by `build/work/atools/gnssroot.sh`.
+- **GPS**: Samsung's gpsd runs on the phone and starts the receiver's firmware
+  (`logs/test-runs/2026-12-23-sensors-nfc-gps/README.md` has how; its files are made on this PC in
+  `firmware/re-work/gnss-root`, on the phone in `/var/lib/a51-test/gnss`, both
+  units stopped). Missing is what Android's GNSS service does: connect to the
+  abstract socket GNSSND and ask for a position. Two ways: learn the messages
+  from the service's library (a decompile run, needs the owner's yes) or run
+  that library itself behind a small program of ours.
 - **Never read registers through /dev/mem that Samsung's source does not name**:
   two crashes today.
 - After a WSL restart: `sh build/work/atools/binfmt.sh`, or mkosi fails with

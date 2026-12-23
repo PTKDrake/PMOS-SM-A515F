@@ -129,8 +129,8 @@ Phases 1 to 7 are done: Duranium runs from userdata and took an A/B update
    the first push of `pmos/**` (it makes CI build and publish dev images).
    Until then updates come from local files.
 2. Start the image with the sensor, NFC and GPS drivers built in (~test3), test
-   them from its own device tree, then GPS: run Samsung's gpsd confined on the
-   phone, get a position, hand it to geoclue.
+   them from its own device tree, then GPS: gpsd runs and loads the firmware; next
+   a client for its socket, a position, geoclue.
 3. Finish what is half done on Duranium: a wall charger, the current a USB-C
    port offers (the CC detection of the SM5713), a microSD card, suspend,
    roaming, headphone plug detection, grip sensors.

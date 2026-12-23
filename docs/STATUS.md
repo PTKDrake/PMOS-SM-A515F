@@ -46,7 +46,7 @@ Legend: ✔ verified · ◐ partly / with caveats (stated) · ✘ broken ·
 | **NFC** PN547 | nxp-nci, as a test module: a card read over netlink (2026-12-23, `logs/test-runs/2026-12-23-sensors-nfc-gps/`) | — | ◐ | from the image itself; a user space (neard) and an app |
 | **Fingerprint** Egis, TrustZone-owned | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **Modem** Shannon | none run on this device | — | — | [PLAN.md](PLAN.md) |
-| **GNSS** | exynos9610-gnss, as a test module: the receiver starts and its boot ROM answers as under the stock kernel (2026-12-23, `logs/test-runs/2026-12-23-sensors-nfc-gps/`) | — | ◐ | Samsung's gpsd, which holds the firmware; a position; a way into geoclue |
+| **GNSS** | exynos9610-gnss, as a test module: the receiver starts, and Samsung's gpsd in a confined directory loads its firmware and starts it (2026-12-23, `logs/test-runs/2026-12-23-sensors-nfc-gps/`) | — | ◐ | a client for gpsd's socket that asks for a position; a fix; a way into geoclue |
 
 First boot of ours: 2026-12-22, the RAM-only bring-up Linux from BOOT, up for
 6 minutes without a reset. Results other trees report for this phone are in
