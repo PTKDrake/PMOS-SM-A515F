@@ -8,7 +8,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
-  device: never rewrite the root, deliver A/B updates. It runs ~test5; ~test3
+  device: never rewrite the root, deliver A/B updates. It runs ~test5; ~test6
   is in the other slot (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
 - **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
   --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
@@ -28,9 +28,12 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   picks in the app Dòng sạc, now 2000 mA; goes once the driver reads the CC status itself) and
   `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
   remove it when its journal stays empty for some days).
-- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 60e69dad0, pushed to
-  `ptkdrake` and exported into the aport (r6). Never write the GPU's devfreq settings
+- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 89431460b, pushed to
+  `ptkdrake` and exported into the aport (r7). Never write the GPU's devfreq settings
   on an image before ~test2: it panics.
+- **Image ~test6** (headphone detection: codec driver, device tree, sound profile) is
+  in the other slot and verified; it starts at the next restart (two tries, then ~test5
+  again), which waits for the owner. Then: headphones in and out, does the sound follow.
 - **Image ~test5** (sensor hub loaded once the root is mounted, modem driver,
   kernel r6) started at the first try: Wi-Fi, Bluetooth, sound card, NFC chip and all
   four sensors are there.
@@ -53,7 +56,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - Next steps: PLAN.md, "Next three steps": publish, the half-done blocks,
   GPS when the owner wants it.
 - Known, not fixed: callaudiod crashes at every start; no plug detection for
-  headphones; the
+  headphones on ~test5; the
   charge current is 500 mA from the boot chain until that service raises it.
 
 ## Before: state 2026-12-23 08:08 +07 (Claude)

@@ -87,7 +87,7 @@ unless noted. Present on this unit = seen in [snap] `i2c.txt` or `dmesg.txt`.
 | Keys, hall | GPIO | Vol+ gpa1-5, Vol- gpa1-6, Power gpa1-7, hall gpa0-3, second hall (certify) gpa0-2 | - | - | |
 | Vibrator | DC motor | gpg2-5 | - | - | on/off only |
 | Wi-Fi; Bluetooth | Samsung SCSC "mx140", mailbox 0x119c0000 | 42, 28, 72, 73 | - | `vendor/etc/wifi/mx140*` | not Broadcom |
-| Audio: headphones, speaker; Audio: microphones | ABOX 0x14a50000; RT5665 i2c-6 0x1b (UAIF0), its 26 MHz MCLK is XCLKOUT0 on gpq0-1, switched at PMU 0x11860a00 (Samsung GPL `clkout_exynos9610.c`); RT5510 i2c-7 0x34 (UAIF2) | codec gpa1-2 | LDO40, LDO42 | `calliope_{sram,dram}.bin`, `rtdsp*.bin`, `AP*_AUDIO_SLSI.bin` | present |
+| Audio: headphones, speaker; Audio: microphones | ABOX 0x14a50000; RT5665 i2c-6 0x1b (UAIF0), its 26 MHz MCLK is XCLKOUT0 on gpq0-1, switched at PMU 0x11860a00 (Samsung GPL `clkout_exynos9610.c`); RT5510 i2c-7 0x34 (UAIF2). The socket is on the codec's JD1 (register 0xf0 bit 4, 0 = plug in) and JD2 (bit 12, 0 with and without a plug; measured 2026-12-23) | codec gpa1-2 | LDO40, LDO42 | `calliope_{sram,dram}.bin`, `rtdsp*.bin`, `AP*_AUDIO_SLSI.bin` | present |
 | Battery, charger | SM5713 i2c-1: charger 0x49, gauge 0x71, MUIC 0x25; pack thermistor on ADC 0x11c30000 channel 1 (IRQ 271) | gpa2-2 | - | - | present, rev 6; 4000 mAh. Stock window: no charging from 50 or at 0 degC, reduced from 41 and below 15 degC, 4.35 V ([snap] `device-tree.dts`, `battery,*`) |
 | Flashlight | SM5713 flash LED | torch gpa1-3, flash gpg0-6 | - | - | |
 | Thermal | TMU 0x10070000 | 231 | - | - | |
