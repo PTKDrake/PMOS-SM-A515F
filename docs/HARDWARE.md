@@ -78,7 +78,7 @@ unless noted. Present on this unit = seen in [snap] `i2c.txt` or `dmesg.txt`.
 | UART, I2C, SPI (USI) | UART0 0x13820000 | - | - | - | USB-C debug-cable pinout ? |
 | Storage (UFS) | 0x13520000, 1 lane | SPI 157 | gpg4-0 | - | Samsung KLUDG4U1EA-B0C1, 128 GB, 4096-byte sectors, HS gear 3 series B ([snap] dmesg; our dmesg 2026-12-22) |
 | microSD | dwmmc2 0x13550000 | CD gpa2-4 | LDO35, LDO2 | - | |
-| USB-C: gadget; USB-C: host, power delivery | DWC3 0x13200000; SM5713 PD i2c-0 0x33 | gpa2-3 | LDO12-14 | - | USB 2.0 only |
+| USB-C: gadget; USB-C: host, power delivery | DWC3 0x13200000; SM5713 PD i2c-0 0x33 | gpa2-3 | LDO12-14 | - | USB 2.0 only. The current the port offers: PD register 0x28, bits 0-2 = 1 attached to a source, bits 3-4 = 0 default, 1 1.5 A, 2 3 A (Samsung's GPL sm5713_typec.c; 0x11 read on a PC port, 2026-12-23) |
 | PMIC, regulators | S2MPU09, speedy 0x00; S2MPB03 (camera) i2c-3 0x56 | gpa2-0 | - | - | present |
 | Display | EA8076 on DSIM0, 4 lanes, command mode, 1080x2400 | rst gpg1-3, TE gpc2-3 | gpg1-2 (1.8 V), gpg2-4 (3.0 V) | - | present; HS clock 1200 MHz ([snap] DT `ea8076`) |
 | Backlight | panel command over DSI (AMOLED) | - | - | - | |

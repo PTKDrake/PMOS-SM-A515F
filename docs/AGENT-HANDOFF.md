@@ -23,7 +23,9 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   one after it postmarketOS again. /etc is a noexec overlay, /usr read only.
 - **Test files still on the phone**: `/var/lib/a51-test` (`cast` is in use,
   `old-live` holds what ~test2 replaced and can go), `a51-cast.service` (screen
-  and control from the PC, sources in `build/work/a51cast`, not in git) and
+  and control from the PC, sources in `build/work/a51cast`, not in git),
+  `a51-usb-current.service` (sets the charger's input limit to what the USB-C
+  port offers; goes once the driver reads the CC status itself) and
   `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
   remove it when its journal stays empty for some days).
 - **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 760c7adfc, pushed to
@@ -36,7 +38,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - Next steps: PLAN.md, "Next three steps": publish, finish the half-done
   blocks, then NFC, grip sensors and the sensor hub.
 - Known, not fixed: callaudiod crashes at every start; no plug detection for
-  headphones; charging is limited to 500 mA on every USB port.
+  headphones; the
+  charge current stays at the 500 mA the boot chain set.
 
 ## Before: state 2026-12-23 08:08 +07 (Claude)
 
