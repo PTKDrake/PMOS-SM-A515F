@@ -23895,7 +23895,7 @@ index 000000000..afccc85fe
 +MODULE_DESCRIPTION("Exynos 9610 G3D power-domain experiment");
 diff --git a/drivers/soc/samsung/exynos9610-gnss.c b/drivers/soc/samsung/exynos9610-gnss.c
 new file mode 100644
-index 000000000..6682561ba
+index 000000000..fc192876a
 --- /dev/null
 +++ b/drivers/soc/samsung/exynos9610-gnss.c
 @@ -0,0 +1,849 @@
@@ -24013,11 +24013,11 @@ index 000000000..6682561ba
 +	__le16 seq;
 +	__le16 cfg;
 +	__le16 len;		/* header and data, without padding */
-+	__le16 reserved1;
 +	u8 ch;
 +	u8 ch_seq;
-+	__le16 reserved2;
++	__le16 reserved;
 +} __packed;
++static_assert(sizeof(struct gnss_frame_header) == 12);
 +
 +/* The vendor's user space interface */
 +#define GNSS_IOCTL_RESET		_IO('K', 0x00)
