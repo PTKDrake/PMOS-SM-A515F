@@ -8,7 +8,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
-  device: never rewrite the root, deliver A/B updates. It runs ~test3, ~test2
+  device: never rewrite the root, deliver A/B updates. It runs ~test3; ~test4
   is in the other slot (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
 - **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
   --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
@@ -35,8 +35,9 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   `ptkdrake` and exported into the aport (r5). ~test3 has the commit before it,
   without the fix of the GNSS frame header. Never write the GPU's devfreq settings
   on an image before ~test2: it panics.
-- **In flight**: image ~test4 (sensor hub loaded once the root is mounted, kernel
-  r5), to be built and put in the slot of ~test2.
+- **Image ~test4** (sensor hub loaded once the root is mounted, kernel r5) is
+  installed and verified in the slot ~test2 had. It starts at the next restart
+  (two tries, then ~test3 again), which waits for the owner.
 - **Not pushed**: the commits of today in this repo. A push of `pmos/**`,
   `config.toml` or `ci/**` makes CI build and publish. Waits for the owner: the
   secret SYSUPDATE_SIGNING_KEY, that push, a try with a wall charger and one
