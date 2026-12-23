@@ -106,7 +106,7 @@ sailfishos-a51 reports on this phone.
 | NFC | nxp-nci, with a supply and a clock added in our tree | [snap] device tree, map220v | S | user space: neard | ✔ |
 | Fingerprint | none | TrustZone-owned | XL | - | ✘ |
 | Modem | none | nothing for 9610 | XL | EFS data, which our rules never read | ✘ |
-| GNSS | none; exynos9610-gnss in our tree | map220v drivers/gnss_if; the firmware only with Samsung's gpsd and a few Android libraries from the owner's stock files | L | - | ? (no position yet) |
+| GNSS | none; exynos9610-gnss in our tree | map220v drivers/gnss_if; the firmware only with Samsung's gpsd and a few Android libraries from the owner's stock files | L | the modem: the GNSS radio is in its RF chip ([re/gnss.md](re/gnss.md)) | ✘ until the modem runs |
 
 **What to expect against Sailfish.** Wi-Fi, Bluetooth, display, touch,
 charging and USB have mainline code for this phone; USB is better than
@@ -128,9 +128,9 @@ Phases 1 to 7 are done: Duranium runs from userdata and took an A/B update
 1. Publish: the owner decides about the signing key as a repository secret and
    the first push of `pmos/**` (it makes CI build and publish dev images).
    Until then updates come from local files.
-2. Start the image with the sensor, NFC and GPS drivers built in (~test3), test
-   them from its own device tree, then GPS: gpsd runs and loads the firmware; next
-   a client for its socket, a position, geoclue.
+2. Build and start the image that loads the sensor hub at the right time (~test4)
+   and test sensors and NFC on it. GPS waits for the modem (re/gnss.md): the owner
+   decides whether a modem driver is worth starting, and about the EFS data.
 3. Finish what is half done on Duranium: a wall charger, the current a USB-C
    port offers (the CC detection of the SM5713), a microSD card, suspend,
    roaming, headphone plug detection, grip sensors.

@@ -39,14 +39,14 @@ Legend: ✔ verified · ◐ partly / with caveats (stated) · ✘ broken ·
 | **Battery, charger** SM5713 | gauge, cable type (SDP) and charger: 95 %, 4.13 V, 31 °C, charging at the 500 mA USB limit, float 4.35 V as in the stock DT (2026-12-22, `logs/test-runs/2026-12-22-wifi/`). At 500 mA the battery falls with the screen on; with the 3 A that the PC's USB-C port offers and the charge current raised by a test service it gains about 1000 mA at 95 % (2026-12-23, `logs/test-runs/2026-12-23-duranium/`) | ◐ | ◐ | a full charge, a wall charger, the port's current in the driver (a test service does it), 2000 mA into a low battery, the temperature limits |
 | **Flashlight** SM5713 | torch LED in sm5713_charger, levels 1 and 5 of 5 on USB power, seen by the owner (2026-12-22, `logs/test-runs/2026-12-22-8cpu-audio/`, tar 11) | ◐ | ? | on battery; the camera flash |
 | **Thermal** | TMU and battery sensors; the CPU cooling devices hold eight loaded cores at about 90 °C (2026-12-22, `logs/test-runs/2026-12-22-8cpu-audio/`) | ◐ | ? | the GPU as a cooling device, the case temperature |
-| **Sensors** accel, gyro, magnetometer, light behind CHUB | exynos9610-chub with the stock hub firmware, as a test module: all four report, the screen follows the orientation (2026-12-23, `logs/test-runs/2026-12-23-sensors-nfc-gps/`) | — | ◐ | from the image itself, automatic brightness, compass calibration, sleep |
+| **Sensors** accel, gyro, magnetometer, light behind CHUB | exynos9610-chub with the stock hub firmware: all four report, the screen follows the orientation (2026-12-23, `logs/test-runs/2026-12-23-sensors-nfc-gps/`). ~test3: the image's driver starts before the root with the firmware is mounted and gives up; bound again by hand it works | — | ◐ | the load order (samsung-a51-sensors.service, in the next image), automatic brightness, compass calibration, sleep |
 | **Grip sensors** A96T3X6 | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **Cameras** IMX582, HI1336, 2x GC5035, IMX616 | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **Video codec** MFC | none run on this device | — | — | [PLAN.md](PLAN.md) |
-| **NFC** PN547 | nxp-nci, as a test module: a card read over netlink (2026-12-23, `logs/test-runs/2026-12-23-sensors-nfc-gps/`) | — | ◐ | from the image itself; a user space (neard) and an app |
+| **NFC** PN547 | nxp-nci, as a test module: a card read over netlink; ~test3 brings up nfc0 from its own device tree, no card tried there (2026-12-23, `logs/test-runs/2026-12-23-sensors-nfc-gps/`) | — | ◐ | a card on the image's own driver; a user space (neard) and an app |
 | **Fingerprint** Egis, TrustZone-owned | none run on this device | — | — | [PLAN.md](PLAN.md) |
 | **Modem** Shannon | none run on this device | — | — | [PLAN.md](PLAN.md) |
-| **GNSS** | exynos9610-gnss, as a test module: the receiver starts, and Samsung's gpsd in a confined directory loads its firmware and starts it (2026-12-23, `logs/test-runs/2026-12-23-sensors-nfc-gps/`) | — | ◐ | a client for gpsd's socket that asks for a position; a fix; a way into geoclue |
+| **GNSS** | no position. exynos9610-gnss starts the receiver, Samsung's gpsd loads its firmware, and the receiver answers with its version; it stops as soon as it is told to search, because its radio is in the modem's RF chip and does not answer (2026-12-23, [re/gnss.md](re/gnss.md)) | — | ✘ | the modem |
 
 First boot of ours: 2026-12-22, the RAM-only bring-up Linux from BOOT, up for
 6 minutes without a reset. Results other trees report for this phone are in
