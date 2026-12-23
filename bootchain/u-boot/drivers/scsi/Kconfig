@@ -16,3 +16,12 @@ config SCSI_READ_ONLY
 	  Every write or erase of a SCSI block device fails before a command
 	  is sent. For the bring-up of a board whose storage holds data that
 	  must not change.
+
+config SCSI_WRITE_PARTITION
+	string "The one partition that may be written all the same"
+	depends on SCSI
+	default ""
+	help
+	  With SCSI_READ_ONLY, writes that lie completely in the partition of
+	  this name on LUN 0 are let through, for boot counting on an EFI
+	  system partition nested in it. Empty: none.

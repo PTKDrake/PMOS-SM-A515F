@@ -253,6 +253,26 @@ static ulong scsi_read(struct udevice *dev, lbaint_t blknr, lbaint_t blkcnt,
  * scsi_write
  */
 
+/*
+ * CONFIG_SCSI_READ_ONLY: is the whole range in the one partition that may be
+ * written? Looked up in the disk's own table each time; writes are rare.
+ */
+static bool scsi_write_allowed(struct blk_desc *desc, lbaint_t blknr,
+			       lbaint_t blkcnt)
+{
+	struct disk_partition info;
+
+	if (!IS_ENABLED(CONFIG_SCSI_READ_ONLY))
+		return true;
+
+	if (!CONFIG_SCSI_WRITE_PARTITION[0] || desc->lun ||
+	    part_get_info_by_name(desc, CONFIG_SCSI_WRITE_PARTITION, &info) < 0)
+		return false;
+
+	return blkcnt && blkcnt <= info.size && blknr >= info.start &&
+	       blknr - info.start <= info.size - blkcnt;
+}
+
 static ulong scsi_write(struct udevice *dev, lbaint_t blknr, lbaint_t blkcnt,
 			const void *buffer)
 {
@@ -263,8 +283,8 @@ static ulong scsi_write(struct udevice *dev, lbaint_t blknr, lbaint_t blkcnt,
 	uintptr_t buf_addr;
 	struct scsi_cmd *pccb = (struct scsi_cmd *)&tempccb;
 
-	if (IS_ENABLED(CONFIG_SCSI_READ_ONLY)) {
-		printf("scsi: read-only build, write refused\n");
+	if (!scsi_write_allowed(block_dev, blknr, blkcnt)) {
+		printf("scsi: write to block " LBAFU " refused\n", blknr);
 		return 0;
 	}
 

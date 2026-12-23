@@ -390,7 +390,7 @@ static void serve(int c)
 			static char pb[16384];
 			char *sp = strchr(line + 4, ' ');
 			long len, got = 0;
-			int fd;
+			int fd, bad = 0;
 
 			if (!sp) { wr(c, "usage: put PATH LEN\n"); goto prompt; }
 			*sp++ = 0;
@@ -400,13 +400,18 @@ static void serve(int c)
 				int want = len - got > (long)sizeof(pb) ? (int)sizeof(pb) : (int)(len - got);
 				int k = read(c, pb, want);
 				if (k <= 0) break;
-				if (fd >= 0) write(fd, pb, k);
+				/* read on after a failed write: the bytes are not commands */
+				if (fd >= 0 && !bad && write(fd, pb, k) != k) bad = 1;
 				got += k;
 				if (wdt >= 0)	/* uploads of RECOVERY images take ~1 min */
 					ioctl(wdt, WDIOC_KEEPALIVE, 0);
 			}
-			if (fd >= 0) close(fd);
-			snprintf(fbuf, sizeof(fbuf), fd < 0 ? "error\n" : "ok %ld\n", got);
+			if (fd >= 0) {
+				/* a disk says no only when the data gets there; tmpfs has no fsync to fail */
+				if (fsync(fd) < 0 && errno != EINVAL) bad = 1;
+				close(fd);
+			}
+			snprintf(fbuf, sizeof(fbuf), fd < 0 || bad ? "error\n" : "ok %ld\n", got);
 			wr(c, fbuf);
 		} else if (!strncmp(line, "evread ", 7)) {
 			/*
