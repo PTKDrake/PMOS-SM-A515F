@@ -106,10 +106,9 @@ device_download_steps() {
 device_firmware_vendor_dirs() { echo "wifi nfc"; }
 
 device_extra_firmware() {
-	# e.g. the touch screen firmware the stock kernel had built in:
-	#   python3 -I "$SETUP_REPO/tools/builtin_fw_extract.py" "$1" "$2" \
-	#       tsp_himax/hx83102e_gtactive3.bin >> "$LOG_FILE" 2>&1
-	return 1
+	# the sensor hub's boot loader and firmware
+	python3 -I "$INST/py/builtinfw.py" "$1" "$2" \
+		sensorhub/shub_bl.fw sensorhub/shub_exynos9611_a51.fw >> "$LOG_FILE" 2>&1
 }
 
 device_firmware_stage() {
