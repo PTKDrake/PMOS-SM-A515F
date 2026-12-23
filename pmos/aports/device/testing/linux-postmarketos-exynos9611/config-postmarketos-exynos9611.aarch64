@@ -5821,7 +5821,10 @@ CONFIG_EXYNOS_IOMMU=y
 #
 # Remoteproc drivers
 #
-# CONFIG_REMOTEPROC is not set
+CONFIG_REMOTEPROC=y
+# CONFIG_REMOTEPROC_CDEV is not set
+# CONFIG_AMD_MBV_BRAM_REMOTEPROC is not set
+CONFIG_EXYNOS9610_MODEM=m
 # end of Remoteproc drivers
 
 #
