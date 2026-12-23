@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-22 17:36 +07 (Claude)
+## State 2026-12-23 08:03 +07 (Claude)
 
 - **Linux 7.3.10 boots on the phone** (first try, 2026-12-22 13:54): tar 3
   through Odin into BOOT. Console over USB NCM, RAM test passed (STATUS.md).
@@ -47,18 +47,21 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   away from 0xa0000000 (voltage table) and the hypervisor's ranges:
   `exynos9611_a51_dram_banks()`. The build in BOOT starts U-Boot at every
   boot, so reaching Linux takes two presses of the power key.
-- **In work, stopped for the night 2026-12-22**: systemd-boot and a UKI over
-  EFI without writing to the phone. Built, **not tested**: tar 18
-  (`18-efi-thu.tar` = `build/work/bringup-efi-boot.img`), whose U-Boot looks for a disk image in RAM (`ramdisk` in
-  a51.env). Next: the owner flashes tar 18; from Linux put the module
-  a51_ramdisk.ko and disk.img (both in `build/work/atools`, `rdsk/` and
-  `efi/`; `efi/mkdisk.sh` makes the image) on the phone, `insmod` with
-  `dry=1` first (ends in EAGAIN on purpose), then without: it copies the
-  image to free RAM and restarts. Ask the owner before that restart: their
-  permission was for 2026-12-22, and somebody has to press the power key.
-- **BOOT holds tar 17** = `build/work/bringup-chain-boot.img` (flashed
-  2026-12-22 about 17:22): U-Boot and the kernel be7e48b08. It has the headphone
-  and microphone work.
+- **In work**: systemd-boot and a UKI over EFI without writing to the phone.
+  The module a51_ramdisk.ko copies a disk image into free RAM and restarts;
+  U-Boot boots from it (`ramdisk` in a51.env). Module and image are in
+  `build/work/atools` (`rdsk/`, `efi/`; `efi/mkdisk.sh` makes the image);
+  `insmod` with `dry=1` first (ends in EAGAIN on purpose), `env=FILE`
+  replaces U-Boot variables for that boot.
+  - Tar 18 on the phone, 2026-12-23: U-Boot did not find the disk. The record
+    lay at 0xc8ffe000, where S-Boot writes its Wi-Fi memory layout at every
+    start; it is at 0xc8ffd000 now. The image itself survived the restart.
+  - In QEMU the same U-Boot script then reached the systemd-boot menu and the
+    kernel's EFI stub (`logs/test-runs/2026-12-23-boot-chain/qemu`). This
+    found a second fault: `bootefi ADDR:SIZE` forgets the boot disk.
+  - Next: tar 19 (`19-efi-thu.tar` = `build/work/bringup-efi-boot.img`) with
+    both fixes, **not flashed yet**.
+- **BOOT holds tar 18** (flashed 2026-12-23): U-Boot and the kernel #18.
 - **Headphones** play (hw:0,1; the speaker is hw:0,0). Set "Stereo1 DAC MIXL
   DAC L1 Switch", "Stereo1 DAC MIXR DAC R1 Switch" and "HPO Playback Switch"
   on, and "Headphone Playback Volume" (0-15) low: it starts at 15.
