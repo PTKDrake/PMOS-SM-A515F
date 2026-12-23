@@ -25,7 +25,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   `old-live` holds what ~test2 replaced and can go), `a51-cast.service` (screen
   and control from the PC, sources in `build/work/a51cast`, not in git),
   `a51-usb-current.service` (sets the charger's input limit to what the USB-C
-  port offers; goes once the driver reads the CC status itself) and
+  port offers, up to 2400 mA, and the charge current to the level the owner
+  picks in the app Dòng sạc, now 2000 mA; goes once the driver reads the CC status itself) and
   `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
   remove it when its journal stays empty for some days).
 - **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 760c7adfc, pushed to
@@ -39,7 +40,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   blocks, then NFC, grip sensors and the sensor hub.
 - Known, not fixed: callaudiod crashes at every start; no plug detection for
   headphones; the
-  charge current stays at the 500 mA the boot chain set.
+  charge current is 500 mA from the boot chain until that service raises it.
 
 ## Before: state 2026-12-23 08:08 +07 (Claude)
 
