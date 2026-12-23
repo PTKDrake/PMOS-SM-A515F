@@ -48,5 +48,18 @@ if [ -n "${LOCAL_VERSION:-}" ]; then
 elif [ ! -s "$D/mkosi.version" ]; then
 	echo "$(date -u +%y%m%d)00~test1" > "$D/mkosi.version"
 fi
+# no podman: the same steps in a plain root directory (scripts/build-root)
+if ! command -v podman >/dev/null && [ -e "$WORK/build-root/.ok" ]; then
+	export BUILD_ROOT_RUN="$R/scripts/build-root run"
+	mkdir -p "$WORK/mkosi-workspace" "$D/mkosi.cache" "$D/mkosi.pkgcache"
+	cat > "$WORK/mkosi-in-root" <<EOF
+#!/bin/sh
+# mkosi's scripts see nothing of the host but /home
+ln -sfn /home/work/pmaports "$D/pmaports"
+exec $BUILD_ROOT_RUN "$D" mkosi --workspace-dir="$WORK/mkosi-workspace" "\$@"
+EOF
+	chmod +x "$WORK/mkosi-in-root"
+	export MKOSI=$WORK/mkosi-in-root PMAPORTS=$WORK/pmaports
+fi
 echo "== $CFG_DEVICE_ID $ui $channel, version $(cat "$D/mkosi.version")"
 UI=$ui CHANNEL=$channel sh "$D/contrib/$CFG_DEVICE_ID/build-image.sh" "$@"

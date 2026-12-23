@@ -14,6 +14,9 @@
 # proprietary: the .apk stays in the local package directory, outside every
 # git tree, and is never published.
 #
+# On a PC without podman, BUILD_ROOT_RUN ("scripts/build-root run", set by
+# scripts/build-image) runs the same build in a plain root directory.
+#
 # Usage: build-apks.sh [aport ...]   (default: everything in BUILD)
 # Environment (defaults below): PMAPORTS, PKGS, DISTFILES, CCACHE, LOCK,
 # FIRMWARE_DIR, BUILDER, JOBS.
@@ -40,13 +43,16 @@ fi
 
 # rebuild the builder whenever its Containerfile changes
 want=$(sha256sum "$HERE/pkgbuilder.Containerfile" | cut -c1-12)
-have=$(podman image inspect -f '{{index .Labels "port.containerfile"}}' "$BUILDER" 2>/dev/null || true)
+have=$want
+[ -n "${BUILD_ROOT_RUN:-}" ] ||
+	have=$(podman image inspect -f '{{index .Labels "port.containerfile"}}' "$BUILDER" 2>/dev/null || true)
 [ "$want" = "$have" ] ||
 	podman build -t "$BUILDER" --label port.containerfile="$want" \
 		-f "$HERE/pkgbuilder.Containerfile" "$HERE"
 
 mkdir -p "$PKGS" "$DISTFILES" "$CCACHE"
-work=$(mktemp -d)
+# below $WORK: a build root sees nothing else of the host
+work=$(mktemp -d -p "$WORK")
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/repo" "$work/out"
 
@@ -89,6 +95,29 @@ find /repo -name '*.apk' -exec cp {} /out/ \;
 IN
 chmod +x "$work/build.sh"
 
+if [ -n "${BUILD_ROOT_RUN:-}" ]; then
+	# the same paths as the container's volumes, in the mount namespace
+	# that build-root made for this one command
+	cat > "$work/enter.sh" <<IN
+#!/bin/sh
+set -eu
+m() { [ ! -d "\$1" ] || { mkdir -p "\$2"; mount --bind "\$1" "\$2"; }; }
+m "$PMAPORTS" /pmaports
+m "$HERE" /contrib
+m "$FIRMWARE_DIR" /firmware
+m "$DISTFILES" /distfiles
+m "$CCACHE" /ccache
+m "$work" /s
+m "$work/repo" /repo
+m "$work/out" /out
+export JOBS=$JOBS CODENAME=$CFG_DEVICE_CODENAME CCACHE_DIR=/ccache CCACHE_NOHASHDIR=1
+export CCACHE_BASEDIR=/b CCACHE_MAXSIZE=15G
+export CCACHE_SLOPPINESS=time_macros,include_file_mtime,include_file_ctime
+exec sh /s/build.sh "\$@"
+IN
+	# shellcheck disable=SC2086
+	flock "$LOCK" nice -n 19 $BUILD_ROOT_RUN "$work" sh "$work/enter.sh" "$@"
+else
 fwmount=""
 [ -d "$FIRMWARE_DIR" ] && fwmount="-v $FIRMWARE_DIR:/firmware:ro,Z"
 # shellcheck disable=SC2086
@@ -100,6 +129,7 @@ flock "$LOCK" nice -n 19 podman run --rm --entrypoint /bin/sh \
 	-v "$DISTFILES:/distfiles:Z" -v "$work/repo:/repo:Z" -v "$work:/s:Z" \
 	-v "$work/out:/out:Z" \
 	"$BUILDER" /s/build.sh "$@"
+fi
 
 # Replace only the packages that were rebuilt (and their old versions)
 for apk in "$work"/out/*.apk; do

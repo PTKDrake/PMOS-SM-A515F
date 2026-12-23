@@ -1,0 +1,79 @@
+#!/bin/bash
+# An x86_64 postmarketOS root directory for package and image builds on a PC
+# without podman or docker (needs root, for chroot and mount namespaces):
+#
+#   scripts/build-root create        build/work/build-root (once, ~750 MB)
+#   scripts/build-root run DIR CMD   CMD in it, with $WORK at the same path
+#
+# It holds what pkgbuilder.Containerfile and the mkosi container hold.
+# scripts/build-image uses it by itself when it exists.
+set -euo pipefail
+R=$(cd "$(dirname "$0")/.." && pwd)
+WORK=${WORK:-$R/build/work}
+C=$WORK/build-root
+case ${1:-} in
+create)
+	[ ! -e "$C/.ok" ] || { echo "$C exists"; exit 0; }
+	[ -d "$WORK/pmaports" ] || "$R/ci/prepare"
+	A=https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64
+	t=$(mktemp -d)
+	trap 'rm -rf "$t"' EXIT
+	curl -fsSL "$A/APKINDEX.tar.gz" | tar -xzO APKINDEX > "$t/index"
+	mkdir -p "$C/etc/apk/keys"
+	for p in apk-tools-static alpine-keys; do
+		v=$(awk -F: -v p=$p '$1 == "P" { n = $2 } $1 == "V" && n == p { print $2 }' "$t/index")
+		curl -fsSL -o "$t/$p.apk" "$A/$p-$v.apk"
+		tar -xzf "$t/$p.apk" -C "$t" 2>/dev/null
+	done
+	find "$t/usr/share/apk/keys" "$t/etc/apk/keys" "$WORK/pmaports/main/postmarketos-keys" \
+		-name '*.pub' -exec cp {} "$C/etc/apk/keys/" \; 2>/dev/null || true
+	cat > "$C/etc/apk/repositories" <<'EOF'
+https://mirror.postmarketos.org/postmarketos/extra-repos/systemd/main
+https://mirror.postmarketos.org/postmarketos/main
+https://dl-cdn.alpinelinux.org/alpine/edge/main
+https://dl-cdn.alpinelinux.org/alpine/edge/community
+https://dl-cdn.alpinelinux.org/alpine/edge/testing
+EOF
+	# the package list of pkgbuilder.Containerfile, and mkosi's
+	pkgs=$(sed -n '/^RUN apk add --no-cache/,/[^\\]$/p' "$R/pmos/duranium/contrib/pkgbuilder.Containerfile" |
+		sed -e 's/^RUN apk add --no-cache//' -e 's/\\$//')
+	# shellcheck disable=SC2086
+	"$t/sbin/apk.static" --root "$C" --arch x86_64 --initdb -U add alpine-base postmarketos-keys \
+		mkosi git gnupg erofs-utils dosfstools mtools util-linux flock $pkgs
+	"$t/sbin/apk.static" --root "$C/usr/aarch64-alpine-linux-musl" --arch aarch64 --initdb \
+		--no-scripts --no-cache --keys-dir "$C/etc/apk/keys" \
+		--repositories-file "$C/etc/apk/repositories" add musl-dev linux-headers
+	touch "$C/.ok"
+	;;
+run)
+	dir=$2
+	shift 2
+	[ -e "$C/.ok" ] || { echo "no $C: scripts/build-root create" >&2; exit 1; }
+	export C WORK dir
+	# mounts live and die with this mount namespace
+	# shellcheck disable=SC2016
+	exec unshare -m --propagation private sh -euc '
+		mount --bind "$C" "$C"
+		mkdir -p "$C$WORK"
+		mount --rbind "$WORK" "$C$WORK"
+		# the only directory of the host that mkosi shows to its scripts
+		mkdir -p "$C/home/work"
+		mount --rbind "$WORK" "$C/home/work"
+		mount -t proc proc "$C/proc"
+		mount --rbind /sys "$C/sys"
+		mount --rbind /dev "$C/dev"
+		mount -t tmpfs tmpfs "$C/run"
+		mount -t tmpfs -o mode=1777 tmpfs "$C/tmp"
+		cp -L /etc/resolv.conf "$C/etc/resolv.conf" 2>/dev/null || true
+		# not chroot: mkosi could make no user namespace in one
+		cd "$C"
+		pivot_root . .
+		umount -l .
+		cd /
+		exec /usr/bin/env -i HOME=/root TERM=dumb \
+			PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+			sh -c "cd \"\$0\" && exec \"\$@\"" "$dir" "$@"
+	' sh "$@"
+	;;
+*) sed -n '2,11p' "$0"; exit 1 ;;
+esac
