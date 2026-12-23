@@ -810,6 +810,18 @@ index 000000000..e5604bc55
 +            clock-names = "aclk", "qch";
 +        };
 +    };
+diff --git a/Documentation/devicetree/bindings/sound/rt5665.txt b/Documentation/devicetree/bindings/sound/rt5665.txt
+index f6ca96b4c..63009a00b 100644
+--- a/Documentation/devicetree/bindings/sound/rt5665.txt
++++ b/Documentation/devicetree/bindings/sound/rt5665.txt
+@@ -31,6 +31,7 @@ Optional properties:
+ - realtek,jd-src
+   0: No JD is used
+   1: using JD1 as JD source
++  2: using JD1 and JD2, a plug counts as in when both see it
+ 
+ - realtek,ldo1-en-gpios : The GPIO that controls the CODEC's LDO1_EN pin.
+ 
 diff --git a/Documentation/devicetree/bindings/watchdog/samsung-wdt.yaml b/Documentation/devicetree/bindings/watchdog/samsung-wdt.yaml
 index 41aee1655..80dd3981c 100644
 --- a/Documentation/devicetree/bindings/watchdog/samsung-wdt.yaml
@@ -1408,10 +1420,10 @@ index 8c48ce2e0..0371d2dd5 100644
  	exynos990-r8s.dtb               \
 diff --git a/arch/arm64/boot/dts/exynos/exynos9611-a51.dts b/arch/arm64/boot/dts/exynos/exynos9611-a51.dts
 new file mode 100644
-index 000000000..05b7e75ac
+index 000000000..2d08a69a4
 --- /dev/null
 +++ b/arch/arm64/boot/dts/exynos/exynos9611-a51.dts
-@@ -0,0 +1,1264 @@
+@@ -0,0 +1,1266 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Samsung Galaxy A51 device tree source
@@ -2113,7 +2125,7 @@ index 000000000..05b7e75ac
 +		compatible = "realtek,rt5665";
 +		reg = <0x1b>;
 +		#sound-dai-cells = <1>;
-+		/* Its interrupt is gpa1-2; left out until headset detection is tested. */
++		interrupts-extended = <&gpa1 2 IRQ_TYPE_EDGE_BOTH>;
 +		pinctrl-names = "default";
 +		pinctrl-0 = <&codec_irq>;
 +		AVDD-supply = <&l40_reg>;
@@ -2633,6 +2645,8 @@ index 000000000..05b7e75ac
 +					    "IN4P", "Sub Mic",
 +					    "IN4N", "Sub Mic";
 +		simple-audio-card,pin-switches = "Main Mic", "Sub Mic";
++		/* reports the headphone socket */
++		simple-audio-card,aux-devs = <&rt5665>;
 +		#address-cells = <1>;
 +		#size-cells = <0>;
 +
@@ -37981,6 +37995,18 @@ index db8a7ca81..9dceab737 100644
  /* For Exynos990 */
  #define EXYNOS990_PHY_CTRL_USB20				(0x72C)
  
+diff --git a/include/sound/rt5665.h b/include/sound/rt5665.h
+index e865f0419..9f622cc60 100644
+--- a/include/sound/rt5665.h
++++ b/include/sound/rt5665.h
+@@ -23,6 +23,7 @@ enum rt5665_dmic2_data_pin {
+ enum rt5665_jd_src {
+ 	RT5665_JD_NULL,
+ 	RT5665_JD1,
++	RT5665_JD1_JD2,
+ };
+ 
+ struct rt5665_platform_data {
 diff --git a/sound/soc/codecs/Kconfig b/sound/soc/codecs/Kconfig
 index 8e251e1d8..557eeba85 100644
 --- a/sound/soc/codecs/Kconfig
@@ -38288,10 +38314,174 @@ index 054a3c56e..60ee2e8bf 100644
  };
  #pragma pack(pop)
 diff --git a/sound/soc/codecs/rt5665.c b/sound/soc/codecs/rt5665.c
-index 6e4967ed1..ada2451d8 100644
+index 6e4967ed1..4fbbd815f 100644
 --- a/sound/soc/codecs/rt5665.c
 +++ b/sound/soc/codecs/rt5665.c
-@@ -4538,6 +4538,11 @@ MODULE_DEVICE_TABLE(i2c, rt5665_i2c_id);
+@@ -1070,6 +1070,7 @@ static int rt5665_headset_detect(struct snd_soc_component *component, int jack_i
+ 	struct rt5665_priv *rt5665 = snd_soc_component_get_drvdata(component);
+ 	struct snd_soc_dapm_context *dapm = snd_soc_component_to_dapm(component);
+ 	unsigned int sar_hs_type, val;
++	int i;
+ 
+ 	if (jack_insert) {
+ 		snd_soc_dapm_force_enable_pin(dapm, "MICBIAS1");
+@@ -1084,7 +1085,8 @@ static int rt5665_headset_detect(struct snd_soc_component *component, int jack_i
+ 				0x100, 0);
+ 
+ 			regmap_read(rt5665->regmap, RT5665_GPIO_STA, &val);
+-			while (val & 0x4) {
++			/* a plug that shorts the microphone contact never lets go */
++			for (i = 0; i < 50 && (val & 0x4); i++) {
+ 				usleep_range(10000, 15000);
+ 				regmap_read(rt5665->regmap, RT5665_GPIO_STA,
+ 					&val);
+@@ -1131,6 +1133,18 @@ static int rt5665_headset_detect(struct snd_soc_component *component, int jack_i
+ 	return rt5665->jack_type;
+ }
+ 
++static bool rt5665_jack_inserted(struct rt5665_priv *rt5665)
++{
++	unsigned int mask = 0x0010;
++
++	/* a bit is set while its contact is open */
++	if (rt5665->pdata.jd_src == RT5665_JD1_JD2)
++		mask |= 0x1000;
++
++	return !(snd_soc_component_read(rt5665->component,
++					RT5665_AJD1_CTRL) & mask);
++}
++
+ static irqreturn_t rt5665_irq(int irq, void *data)
+ {
+ 	struct rt5665_priv *rt5665 = data;
+@@ -1146,7 +1160,7 @@ static void rt5665_jd_check_handler(struct work_struct *work)
+ 	struct rt5665_priv *rt5665 = container_of(work, struct rt5665_priv,
+ 		jd_check_work.work);
+ 
+-	if (snd_soc_component_read(rt5665->component, RT5665_AJD1_CTRL) & 0x0010) {
++	if (!rt5665_jack_inserted(rt5665)) {
+ 		/* jack out */
+ 		rt5665->jack_type = rt5665_headset_detect(rt5665->component, 0);
+ 
+@@ -1165,6 +1179,21 @@ static int rt5665_set_jack_detect(struct snd_soc_component *component,
+ 	struct rt5665_priv *rt5665 = snd_soc_component_get_drvdata(component);
+ 
+ 	switch (rt5665->pdata.jd_src) {
++	case RT5665_JD1_JD2:
++		regmap_update_bits(rt5665->regmap, RT5665_GPIO_CTRL_1,
++			RT5665_GP1_PIN_MASK, RT5665_GP1_PIN_IRQ);
++		regmap_update_bits(rt5665->regmap, RT5665_RC_CLK_CTRL,
++				0xe000, 0xe000);
++		regmap_update_bits(rt5665->regmap, RT5665_PWR_ANLG_2,
++			RT5665_PWR_JD1 | RT5665_PWR_JD2,
++			RT5665_PWR_JD1 | RT5665_PWR_JD2);
++		regmap_update_bits(rt5665->regmap, RT5665_IRQ_CTRL_1, 0xb, 0xb);
++		regmap_update_bits(rt5665->regmap, RT5665_IRQ_CTRL_2,
++				0xc800, 0xc800);
++		regmap_update_bits(rt5665->regmap, RT5665_IRQ_CTRL_6,
++				0x2000, 0x2000);
++		break;
++
+ 	case RT5665_JD1:
+ 		regmap_update_bits(rt5665->regmap, RT5665_GPIO_CTRL_1,
+ 			RT5665_GP1_PIN_MASK, RT5665_GP1_PIN_IRQ);
+@@ -1185,14 +1214,31 @@ static int rt5665_set_jack_detect(struct snd_soc_component *component,
+ 
+ 	rt5665->hs_jack = hs_jack;
+ 
++	/* a plug that is in already makes no interrupt */
++	if (hs_jack && rt5665->pdata.jd_src != RT5665_JD_NULL)
++		mod_delayed_work(system_power_efficient_wq,
++				 &rt5665->jack_detect_work,
++				 msecs_to_jiffies(250));
++
+ 	return 0;
+ }
+ 
++static int rt5665_get_jack_type(struct snd_soc_component *component)
++{
++	struct rt5665_priv *rt5665 = snd_soc_component_get_drvdata(component);
++
++	if (rt5665->pdata.jd_src == RT5665_JD_NULL ||
++	    !to_i2c_client(component->dev)->irq)
++		return 0;
++
++	return SND_JACK_HEADSET;
++}
++
+ static void rt5665_jack_detect_handler(struct work_struct *work)
+ {
+ 	struct rt5665_priv *rt5665 =
+ 		container_of(work, struct rt5665_priv, jack_detect_work.work);
+-	int val, btn_type;
++	int btn_type;
+ 
+ 	while (!rt5665->component) {
+ 		pr_debug("%s codec = null\n", __func__);
+@@ -1211,14 +1257,13 @@ static void rt5665_jack_detect_handler(struct work_struct *work)
+ 
+ 	guard(mutex)(&rt5665->calibrate_mutex);
+ 
+-	val = snd_soc_component_read(rt5665->component, RT5665_AJD1_CTRL) & 0x0010;
+-	if (!val) {
++	if (rt5665_jack_inserted(rt5665)) {
+ 		/* jack in */
+ 		if (rt5665->jack_type == 0) {
+ 			/* jack was out, report jack type */
+ 			rt5665->jack_type =
+ 				rt5665_headset_detect(rt5665->component, 1);
+-		} else {
++		} else if (rt5665->jack_type & SND_JACK_MICROPHONE) {
+ 			/* jack is already in, report button event */
+ 			rt5665->jack_type = SND_JACK_HEADSET;
+ 			btn_type = rt5665_button_detect(rt5665->component);
+@@ -4370,6 +4415,8 @@ static void rt5665_remove(struct snd_soc_component *component)
+ {
+ 	struct rt5665_priv *rt5665 = snd_soc_component_get_drvdata(component);
+ 
++	cancel_delayed_work_sync(&rt5665->jack_detect_work);
++	cancel_delayed_work_sync(&rt5665->jd_check_work);
+ 	regmap_write(rt5665->regmap, RT5665_RESET, 0);
+ }
+ 
+@@ -4378,6 +4425,8 @@ static int rt5665_suspend(struct snd_soc_component *component)
+ {
+ 	struct rt5665_priv *rt5665 = snd_soc_component_get_drvdata(component);
+ 
++	cancel_delayed_work_sync(&rt5665->jack_detect_work);
++	cancel_delayed_work_sync(&rt5665->jd_check_work);
+ 	regcache_cache_only(rt5665->regmap, true);
+ 	regcache_mark_dirty(rt5665->regmap);
+ 	return 0;
+@@ -4386,9 +4435,18 @@ static int rt5665_suspend(struct snd_soc_component *component)
+ static int rt5665_resume(struct snd_soc_component *component)
+ {
+ 	struct rt5665_priv *rt5665 = snd_soc_component_get_drvdata(component);
++	int ret;
+ 
+ 	regcache_cache_only(rt5665->regmap, false);
+-	return regcache_sync(rt5665->regmap);
++	ret = regcache_sync(rt5665->regmap);
++
++	/* the plug may have changed in the meantime */
++	if (rt5665->hs_jack)
++		mod_delayed_work(system_power_efficient_wq,
++				 &rt5665->jack_detect_work,
++				 msecs_to_jiffies(250));
++
++	return ret;
+ }
+ #else
+ #define rt5665_suspend NULL
+@@ -4512,6 +4570,7 @@ static const struct snd_soc_component_driver soc_component_dev_rt5665 = {
+ 	.set_sysclk		= rt5665_set_component_sysclk,
+ 	.set_pll		= rt5665_set_component_pll,
+ 	.set_jack		= rt5665_set_jack_detect,
++	.get_jack_type		= rt5665_get_jack_type,
+ 	.use_pmdown_time	= 1,
+ 	.endianness		= 1,
+ };
+@@ -4538,6 +4597,11 @@ MODULE_DEVICE_TABLE(i2c, rt5665_i2c_id);
  
  static int rt5665_parse_dt(struct rt5665_priv *rt5665, struct device *dev)
  {
