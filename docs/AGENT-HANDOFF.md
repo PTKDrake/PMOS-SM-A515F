@@ -4,11 +4,11 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-23 17:10 +07 (Claude)
+## State 2026-12-24 09:35 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
-  device: never rewrite the root, deliver A/B updates. It runs ~test5; ~test7
+  device: never rewrite the root, deliver A/B updates. It runs ~test7; ~test8
   is in the other slot (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
 - **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
   --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
@@ -28,21 +28,19 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   picks in the app Dòng sạc, now 2000 mA; goes once the driver reads the CC status itself) and
   `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
   remove it when its journal stays empty for some days).
-- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD fac9fb270, pushed to
-  `ptkdrake` and exported into the aport (r8). Never write the GPU's devfreq settings
+- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 35233cef9, pushed to
+  `ptkdrake` and exported into the aport (r9). Never write the GPU's devfreq settings
   on an image before ~test2: it panics.
-- **Image ~test7** (headphone detection: codec driver, device tree, sound profile; GPU and
-  CPU voltages of this chip from the boot chain's tables, clk-exynos9610-g3d.c) is
-  in the other slot and verified; it starts at the next restart (two tries, then ~test5
-  again), which waits for the owner. Then: headphones in and out, does the sound follow;
-  `dmesg | grep "GPU voltages"` says group 3, and vdd_g3d is 1043750 uV at 1053 MHz.
+- **Image ~test8** (core capacities in the device tree) is in the other slot and verified; it starts at
+  the next restart (two tries, then ~test7 again), which waits for the owner. Then: cpu_capacity is about
+  369 for cpu0-3 and 1024 for cpu4-7, and a single busy thread runs on cpu4-7.
+- **~test7 runs well** (`logs/test-runs/2026-12-24-test7-youtube/`): chip voltages, headphone detection.
+- **YouTube stopped after a minute** because the phone's time zone was UTC; it is set to
+  Asia/Ho_Chi_Minh now. A fresh install starts with UTC again.
 - **GPU hang under glmark2** (`logs/test-runs/2026-12-23-gpu-voltage/`): Debian's Mesa 25.0.7, not
   the kernel; the owner's `~/.local/bin/debian` now sets `PAN_MESA_DEBUG=nocrc`, and `~/.local/bin/glmark2`
   runs it on the system Mesa. The owner wants no lower GPU rate as a workaround.
-- **Image ~test5** (sensor hub loaded once the root is mounted, modem driver,
-  kernel r6) started at the first try: Wi-Fi, Bluetooth, sound card, NFC chip and all
-  four sensors are there.
-- **Not pushed**: the commits of today in this repo. A push of `pmos/**`,
+- **Not pushed**: the commits since 2026-12-23 in this repo. A push of `pmos/**`,
   `config.toml` or `ci/**` makes CI build and publish. Waits for the owner: the
   secret SYSUPDATE_SIGNING_KEY, that push, a try with a wall charger and one
   with a microSD card.
@@ -60,8 +58,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   -p MemoryMax=8G) and JOBS=8.
 - Next steps: PLAN.md, "Next three steps": publish, the half-done blocks,
   GPS when the owner wants it.
-- Known, not fixed: callaudiod crashes at every start; no plug detection for
-  headphones on ~test5; the
+- Known, not fixed: callaudiod crashes at every start; the
   charge current is 500 mA from the boot chain until that service raises it.
 
 ## Before: state 2026-12-23 08:08 +07 (Claude)
