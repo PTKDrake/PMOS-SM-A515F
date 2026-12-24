@@ -11,9 +11,9 @@
 maintainer=""
 pkgname=linux-postmarketos-exynos9611
 pkgver=7.3.10_git20261224
-pkgrel=16
+pkgrel=17
 # the port's kernel branch commit that base + patch reproduces
-_commit="64b44f8bfe98bcf784a4fd0cb501dbc201f9cf2a"
+_commit="22f894c4b48ad57159ce65be349330b7442f12ff"
 # torvalds/linux commit (or tag) that a51.patch applies to
 _base="ea5adf2e9e933a41805de530979d773340ee0cc0"
 pkgdesc="Mainline kernel for Samsung Exynos 9611 devices (WIP)"
@@ -95,6 +95,6 @@ package() {
 
 sha512sums="
 0ed70466818f5eb81c4cbcc94b5cd512723ce19ede71ddb17889315309910b3366a95474604d665e9bf5e9e0c9677a23ebba911dd2b8a70971f950b43789835d  linux-ea5adf2e9e933a41805de530979d773340ee0cc0.tar.gz
-97dcc70d7a19aaa7954dc2bf3655fa1835c26737269413eeae930765b2c7cbb582ad6fd347628c2d5ad217752b2f3036ee16ed3b8395d648bb3b4a67bb4e0b93  a51.patch
+a012c1593af9149de5e353a5e323881e8b3f6e0fdb7d6155ba81c9aa9ec72bfededbc3c14a85fe8704e75e6426e651d60caef558f2af5e29b2af30d845ac29ce  a51.patch
 cd1ac37e9cd1ceba7128b8789f66b642e96dbcdb2e6eccbb1fe7012fde3a5cc0c391fe697384c67a83715444c91234bc781887bff959dcd5e33ce399ca190e8c  config-postmarketos-exynos9611.aarch64
 "

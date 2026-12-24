@@ -7352,10 +7352,10 @@ index 000000000..53a047b4d
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/cpufreq/exynos9610-cpuclk.c b/drivers/cpufreq/exynos9610-cpuclk.c
 new file mode 100644
-index 000000000..17671af8c
+index 000000000..f6996cb96
 --- /dev/null
 +++ b/drivers/cpufreq/exynos9610-cpuclk.c
-@@ -0,0 +1,1927 @@
+@@ -0,0 +1,1936 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Exynos9610 CPU cluster clock (CMU_CPUCL0 / CMU_CPUCL1).
@@ -7482,7 +7482,13 @@ index 000000000..17671af8c
 +/* S2MPU09 buck layout, from mfd/samsung/s2mpu09-regulator.h. */
 +#define CPUCL_BUCK_MIN_UV	300000
 +#define CPUCL_BUCK_STEP_UV	6250
-+#define CPUCL_BUCK_RAMP_US	12000	/* regulator-ramp-delay of the vendor DT */
++/*
++ * The slowest ramp the PMIC can be set to is 6 mV/us (BUCKRAMP1, 0x2e), the
++ * vendor uses 12: regulator-ramp-delay = <12000>, in uV/us. Count on half of the
++ * slowest and add some time for the rail to settle.
++ */
++#define CPUCL_BUCK_RAMP_UV_US	3000
++#define CPUCL_BUCK_SETTLE_US	30
 +#define CPUCL_PMIC_CHAN		2
 +#define CPUCL_PMIC_TYPE		1
 +
@@ -7591,10 +7597,9 @@ index 000000000..17671af8c
 + * ceiling many times a second: schedutil maps utilisation against the maximum
 + * frequency the CPU advertises, so anything above half of it lands on the
 + * ceiling, and the next sample lands back on the minimum.  Following that with
-+ * the rail means a PMIC ramp - twelve milliseconds during which the cluster
-+ * cannot speed up - on every hop, which is exactly the wrong way round: the
-+ * voltage is then high while the cluster is slow, and the frequency change waits
-+ * for it.
++ * the rail means two PMIC transfers and a ramp on every hop, which is exactly the
++ * wrong way round: the voltage is then high while the cluster is slow, and the
++ * frequency change waits for it.
 + *
 + * Holding the rail for longer than a hop makes each hop a plain PLL change, and
 + * the rail still comes down as soon as the cluster has settled at a lower
@@ -7614,7 +7619,7 @@ index 000000000..17671af8c
 + * Largest rail change the debugfs probe writes in one go, in selector steps (one
 + * step is 6.25 mV).  The normal path writes the target in a single register
 + * write and lets the PMIC ramp - which is what the vendor regulator does, and
-+ * what keeps a full-range change at one 12 ms ramp instead of eight.  The probe
++ * what keeps a full-range change at one transfer and ramp instead of eight.  The probe
 + * defaults to small steps because walking a rail by hand is how the floor was
 + * measured and a jump hides where it is.
 + */
@@ -8010,12 +8015,16 @@ index 000000000..17671af8c
 +		 * Only a raise has to be waited for: the clock is moved after
 +		 * the rail is up, and a step asked for before the previous one
 +		 * settled would ramp from an unknown point.  A drop happens once
-+		 * the cores are already slower than before, so the buck can take
-+		 * its 12 ms on its own while the next request is served.
++		 * the cores are already slower than before, so the buck can
++		 * ramp on its own while the next request is served.
 +		 */
-+		if (wait)
-+			usleep_range(CPUCL_BUCK_RAMP_US,
-+				     CPUCL_BUCK_RAMP_US + 2000);
++		if (wait) {
++			unsigned int us = CPUCL_BUCK_SETTLE_US +
++				DIV_ROUND_UP(delta * CPUCL_BUCK_STEP_UV,
++					     CPUCL_BUCK_RAMP_UV_US);
++
++			usleep_range(us, us + 50);
++		}
 +
 +		old = next;
 +		n++;
