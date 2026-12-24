@@ -43,6 +43,7 @@ scripts/
   installer/              the installer (setup, lib/, py/, udev/, device.sh hooks)
 pmos/
   aports/BUILD            what the images need from us
+  aports/community/ffmpeg/                   Alpine's FFmpeg + zero-copy video decoding
   aports/device/testing/device-<id>/          device package
   aports/device/testing/linux-postmarketos-<soc>/   kernel
   aports/main/duranium-usb-debug/             USB debug layer (dev images)
