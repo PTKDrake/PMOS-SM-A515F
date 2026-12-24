@@ -4,11 +4,11 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-24 14:25 +07 (Claude)
+## State 2026-12-24 14:45 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
-  device: never rewrite the root, deliver A/B updates. It runs ~test11; ~test10
+  device: never rewrite the root, deliver A/B updates. It runs ~test11; ~test12
   is in the other slot (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
 - **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
   --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
@@ -39,7 +39,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   after it roamed to 2.4 GHz. The owner says that network is overloaded: not a driver task.
 - **Wi-Fi scans no longer get stuck** when a network is joined during a scan: 1eedb2497, proven on ~test11 (same log).
 - **Videos stop for good after their end or a loop on ~test11**; fixed in 11e635d13 and ffmpeg r102 (commit
-  2037c0d1), proven by hand, needs image ~test12 (being built).
+  2037c0d1), proven by hand, needs image ~test12 (written, verity checked, waits for the owner's restart).
 - **The touchscreen presses by itself** at the left edge, a third from the top, 4 times a second (same log):
   broken hardware, the owner knew and wants it left alone (2026-12-24). Do not work on it; tests in a browser
   need a page that ignores touches.
