@@ -52,10 +52,10 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   `echo 1 > /sys/devices/system/cpu/cpuN/cpuidle/state1/disable`. Suspend with it is not tried yet.
 - **The GPU's late interrupts were our CPU rate change** (same log), fixed in fc23c4f28. The one real GPU timeout
   on ~test12 is probably the same but was never caught: unit `a51-gpu-watch` (transient, gone at a restart) keeps watching.
-- **Next: dropped frames** at 1080p60 (same log, "Dropped frames"). About half came from the CPU speeding up late: every
+- **Next: dropped frames** at 1080p60 (same log, "Dropped frames"). About a third seems to come from the CPU speeding up late: every
   raise waited 12 ms by a mix-up of units, fixed in 22f894c4b, on ~test15, not run yet. After the restart: check
   the start, run drop3.html several times and compare with the table in the log, then `c2soak.py`, then try a lower schedutil
-  rate_limit_us. The other half is unknown. Never swap exynos9610-cpuclk.ko live, it crashed the phone.
+  rate_limit_us. The rest is unknown. Never swap exynos9610-cpuclk.ko live, it crashed the phone.
 - **To watch**: one GPU job timeout and one codec lock message in Firefox on ~test12 (same log, "Heat").
 - **The touchscreen presses by itself** at the left edge, a third from the top, 4 times a second (same log):
   broken hardware, the owner knew and wants it left alone (2026-12-24). Do not work on it; tests in a browser
