@@ -34,7 +34,9 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - **~test8 runs** since 2026-12-24 09:33 (`logs/test-runs/2026-12-24-test8-mfc/`): busy threads go to the A73.
 - **Video codec, in progress**: the stock firmware starts on this chip (test module, same log), nothing is
   decoded yet. The driver (s5p-mfc variant, device tree) is uncommitted in `src/linux-a51-7.3` and only
-  compiled; next is decoding a clip with it loaded live (`build/work/mfc-live`), then an image with
+  compiled. Its first live load (`build/work/mfc-live`) crashed the phone, probably because the test module had
+  left the chip in reset (same log): load it only on a fresh start, never after `mfctest`. Next is that load
+  and a clip, then an image with
   `V4L_MEM2MEM_DRIVERS` and `VIDEO_SAMSUNG_S5P_MFC`. `mfc_fw.bin` lies in the phone's `/var/lib/firmware`.
 - **~test7 runs well** (`logs/test-runs/2026-12-24-test7-youtube/`): chip voltages, headphone detection.
 - **YouTube stopped after a minute** because the phone's time zone was UTC; it is set to
