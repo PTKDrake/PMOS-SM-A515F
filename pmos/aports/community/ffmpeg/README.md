@@ -7,7 +7,7 @@ when they return DRM PRIME frames, which upstream FFmpeg cannot do.
 
 - `v4l2-drmprime.patch`, `v4l2-h264-profile.patch`, `v4l2-drain.patch`:
   from LibreELEC (`packages/multimedia/ffmpeg/patches`), unchanged.
-- `v4l2-browser.patch`: ours, see its header.
+- `v4l2-browser.patch`, `v4l2-flush.patch`: ours, see their headers.
 - `vulkan-headers.patch`: ours, for headers newer than this FFmpeg.
 
 Only three Vulkan encoders (`apv_vulkan`, `ffv1_vulkan` and the ProRes one) are missing against

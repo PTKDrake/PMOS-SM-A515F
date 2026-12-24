@@ -16922,7 +16922,7 @@ index 58dc17680..d96f81b37 100644
 +
  #endif /* S5P_MFC_COMMON_H_ */
 diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
-index afd28beab..2dadd444a 100644
+index afd28beab..4e492aa4c 100644
 --- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
 +++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
 @@ -42,6 +42,13 @@ static const struct s5p_mfc_fmt formats[] = {
@@ -16965,7 +16965,31 @@ index afd28beab..2dadd444a 100644
  		ret = 0;
  		goto out;
  	} else if (f->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) {
-@@ -940,6 +955,7 @@ static int s5p_mfc_queue_setup(struct vb2_queue *vq,
+@@ -888,6 +903,23 @@ static int vidioc_decoder_cmd(struct file *file, void *priv,
+ 			spin_unlock_irqrestore(&dev->irqlock, flags);
+ 		}
+ 		break;
++	case V4L2_DEC_CMD_START:
++		if (cmd->flags != 0)
++			return -EINVAL;
++
++		spin_lock_irqsave(&dev->irqlock, flags);
++		if (ctx->state == MFCINST_FINISHING) {
++			spin_unlock_irqrestore(&dev->irqlock, flags);
++			return -EBUSY;
++		}
++		if (ctx->state == MFCINST_FINISHED)
++			ctx->state = MFCINST_RUNNING;
++		if (s5p_mfc_ctx_ready(ctx))
++			set_work_bit(ctx);
++		spin_unlock_irqrestore(&dev->irqlock, flags);
++		vb2_clear_last_buffer_dequeued(&ctx->vq_dst);
++		s5p_mfc_hw_call(dev->mfc_ops, try_run, dev);
++		break;
+ 	default:
+ 		return -EINVAL;
+ 	}
+@@ -940,6 +972,7 @@ static int s5p_mfc_queue_setup(struct vb2_queue *vq,
  	struct s5p_mfc_ctx *ctx = vb2_get_drv_priv(vq);
  	struct s5p_mfc_dev *dev = ctx->dev;
  	const struct v4l2_format_info *format;
@@ -16973,7 +16997,7 @@ index afd28beab..2dadd444a 100644
  
  	/* Video output for decoding (source)
  	 * this can be set after getting an instance */
-@@ -961,13 +977,14 @@ static int s5p_mfc_queue_setup(struct vb2_queue *vq,
+@@ -961,13 +994,14 @@ static int s5p_mfc_queue_setup(struct vb2_queue *vq,
  			mfc_err("invalid format\n");
  			return -EINVAL;
  		}
@@ -16991,7 +17015,7 @@ index afd28beab..2dadd444a 100644
  		if (*buf_count > MFC_MAX_BUFFERS)
  			*buf_count = MFC_MAX_BUFFERS;
  	} else {
-@@ -979,6 +996,11 @@ static int s5p_mfc_queue_setup(struct vb2_queue *vq,
+@@ -979,6 +1013,11 @@ static int s5p_mfc_queue_setup(struct vb2_queue *vq,
  						*buf_count, *plane_count);
  	if (ctx->state == MFCINST_HEAD_PARSED &&
  	    vq->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) {
@@ -17003,7 +17027,7 @@ index afd28beab..2dadd444a 100644
  		psize[0] = ctx->luma_size;
  		psize[1] = ctx->chroma_size;
  		if (ctx->dst_fmt->fourcc == V4L2_PIX_FMT_YUV420M || ctx->dst_fmt->fourcc ==
-@@ -1019,8 +1041,13 @@ static int s5p_mfc_buf_init(struct vb2_buffer *vb)
+@@ -1019,8 +1058,13 @@ static int s5p_mfc_buf_init(struct vb2_buffer *vb)
  				return -EINVAL;
  			}
  		}
@@ -17019,7 +17043,7 @@ index afd28beab..2dadd444a 100644
  			mfc_err("Plane buffer (CAPTURE) is too small\n");
  			return -EINVAL;
  		}
-@@ -1035,7 +1062,12 @@ static int s5p_mfc_buf_init(struct vb2_buffer *vb)
+@@ -1035,7 +1079,12 @@ static int s5p_mfc_buf_init(struct vb2_buffer *vb)
  		ctx->dst_bufs[i].b = vbuf;
  		ctx->dst_bufs[i].cookie.raw.luma =
  					vb2_dma_contig_plane_dma_addr(vb, 0);
@@ -17033,6 +17057,27 @@ index afd28beab..2dadd444a 100644
  					vb2_dma_contig_plane_dma_addr(vb, 1);
  		if (ctx->dst_fmt->fourcc == V4L2_PIX_FMT_YUV420M || ctx->dst_fmt->fourcc ==
  				V4L2_PIX_FMT_YVU420M) {
+@@ -1106,7 +1155,10 @@ static void s5p_mfc_stop_streaming(struct vb2_queue *q)
+ 		ctx->dst_queue_cnt = 0;
+ 		ctx->dpb_flush_flag = 1;
+ 		ctx->dec_dst_flag = 0;
+-		if (IS_MFCV6_PLUS(dev) && (ctx->state == MFCINST_RUNNING)) {
++		/* also after the last frame, or the next one counts as the end */
++		if (IS_MFCV6_PLUS(dev) && (ctx->state == MFCINST_RUNNING ||
++					   ctx->state == MFCINST_FINISHING ||
++					   ctx->state == MFCINST_FINISHED)) {
+ 			ctx->state = MFCINST_FLUSH;
+ 			set_work_bit_irqsave(ctx);
+ 			s5p_mfc_hw_call(dev->mfc_ops, try_run, dev);
+@@ -1120,6 +1172,8 @@ static void s5p_mfc_stop_streaming(struct vb2_queue *q)
+ 		s5p_mfc_cleanup_queue(&ctx->src_queue, &ctx->vq_src);
+ 		INIT_LIST_HEAD(&ctx->src_queue);
+ 		ctx->src_queue_cnt = 0;
++		/* a packet of several frames may have been left half way */
++		ctx->consumed_stream = 0;
+ 	}
+ 	if (aborted)
+ 		ctx->state = MFCINST_RUNNING;
 diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
 index 98f8292b3..31ad6734a 100644
 --- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c

@@ -6,7 +6,7 @@
 maintainer="Achill Gilgenast <achill@achill.org>"
 pkgname=ffmpeg
 pkgver=9.1
-pkgrel=101
+pkgrel=102
 pkgdesc="Complete and free Internet live audio and video broadcasting solution for Linux/Unix"
 url="https://ffmpeg.org/"
 arch="all"
@@ -84,6 +84,7 @@ source="https://ffmpeg.org/releases/ffmpeg-$pkgver.tar.xz
 	v4l2-h264-profile.patch
 	v4l2-drain.patch
 	v4l2-browser.patch
+	v4l2-flush.patch
 	vulkan-headers.patch
 	"
 # built with the cross compiler, see build-apks.sh
@@ -415,5 +416,6 @@ d03faac1dd2b96f4acc4903c7281d1bb31582ddac79d7d5043947a5b1c0bc269607686376e9f7ad9
 5d2a57d04ec871d043b76442f8c7ca7095d48c2d68ec04551581a81080fa709db51ed0d3432b26b8eb1141cd231722cd659b5903738a404aa013d85bdb4c14c6  v4l2-h264-profile.patch
 3f6f90d057bd5667d4884f0d69fc32440c2f45000777c2fdbe7f27b32801442d55f3d4c8d4bbf61dd16d97255bfeb44dabb55b9ec294871bf9ce71560431edad  v4l2-drain.patch
 b7cd2901ef9c7ca631b0cb04d39ce715732b5b2ef3001b49927b167ac21e0047ab149572c9d60382a4fdb0ac11ba1a9ee5cbe8468792a79998987c7a9cc4e874  v4l2-browser.patch
+0fd4d9c634fe737444d7895a7043f977fd063ca561cd1c0e5a020622d7a7b2c4871bb1b49be3d3437a00ff9b0730073d6a9cf09943587c250dd2bf4cc9481302  v4l2-flush.patch
 3a4854a07aadabf662d676e0712567624534d25856fb7ac2c8af80850e9a05730c79f78f13a99d2399b81b62f7b95458f55ea4d1981719c982cfe1cf842c70d7  vulkan-headers.patch
 "
