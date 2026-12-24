@@ -4,11 +4,11 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-24 12:00 +07 (Claude)
+## State 2026-12-24 13:45 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
-  device: never rewrite the root, deliver A/B updates. It runs ~test10; ~test9
+  device: never rewrite the root, deliver A/B updates. It runs ~test10; ~test11
   is in the other slot (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
 - **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
   --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
@@ -38,9 +38,9 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - **Wi-Fi had no traffic for some minutes after that start**, on a 5 GHz access point (same log); fine
   after it roamed to 2.4 GHz. The owner says that network is overloaded: not a driver task.
 - **Wi-Fi scans are stuck on the phone until its next restart** (list empty, no join): a driver bug on
-  ~test10 and before, fixed in 1eedb2497, exported (aport commit cad43536), not tried. **In flight**: image
-  `26122400~test11` with it; the build was stopped at the kernel at 11:59, start it again, deploy, ask for a
-  restart. Test: pick another network while the list is still scanning.
+  ~test10 and before, fixed in 1eedb2497, exported (aport commit cad43536), not tried. Image
+  `26122400~test11` (kernel r12) has it, written and verity checked, waits for the owner's restart.
+  Test: pick another network while the list is still scanning.
 - **Our FFmpeg copy** (`pmos/aports/community/ffmpeg/README.md`) must follow Alpine's version, or video goes back to
   the CPU. Never load the codec driver after `mfctest` without a restart: it crashed the phone once.
 - **~test7 runs well** (`logs/test-runs/2026-12-24-test7-youtube/`): chip voltages, headphone detection.
