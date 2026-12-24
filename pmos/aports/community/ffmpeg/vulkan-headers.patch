@@ -1,0 +1,12 @@
+libavutil: hwcontext_vulkan: build with Vulkan headers 1.4.372
+
+They no longer name this extension, which only layered drivers have.
+
+--- a/libavutil/hwcontext_vulkan.c
++++ b/libavutil/hwcontext_vulkan.c
+@@ -22,2 +22,5 @@
+ #define VK_ENABLE_BETA_EXTENSIONS
++#ifndef VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME
++#define VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME "VK_KHR_portability_subset"
++#endif
+ 
