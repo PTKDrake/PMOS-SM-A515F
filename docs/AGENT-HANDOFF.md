@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-24 14:10 +07 (Claude)
+## State 2026-12-24 14:25 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
@@ -28,8 +28,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   picks in the app Dòng sạc, now 2000 mA; goes once the driver reads the CC status itself) and
   `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
   remove it when its journal stays empty for some days).
-- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 1eedb2497, exported
-  into the aport (r12) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
+- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 11e635d13, exported
+  into the aport (r13) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
   on an image before ~test2: it panics.
 - **~test8 runs** since 2026-12-24 09:33 (`logs/test-runs/2026-12-24-test8-mfc/`): busy threads go to the A73.
 - **The video codec plays YouTube in Firefox** at 1080p60 on ~test10, as shipped
@@ -38,6 +38,11 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - **Wi-Fi had no traffic for some minutes after that start**, on a 5 GHz access point (same log); fine
   after it roamed to 2.4 GHz. The owner says that network is overloaded: not a driver task.
 - **Wi-Fi scans no longer get stuck** when a network is joined during a scan: 1eedb2497, proven on ~test11 (same log).
+- **Videos stop for good after their end or a loop on ~test11**; fixed in 11e635d13 and ffmpeg r102 (commit
+  2037c0d1), proven by hand, needs image ~test12 (not built: waits for the touch answer below).
+- **The touchscreen presses by itself** at the left edge, a third from the top, 4 times a second (same log).
+  Waits for the owner: wipe, take the case off, unplug the cable; the counter `a51-ghost` writes
+  `/var/lib/a51-test/ghost.log` until 14:47. If it stays: ignore weak touches at x 0 in melfas_mss100.c.
 - **Our FFmpeg copy** (`pmos/aports/community/ffmpeg/README.md`) must follow Alpine's version, or video goes back to
   the CPU. Never load the codec driver after `mfctest` without a restart: it crashed the phone once.
 - **~test7 runs well** (`logs/test-runs/2026-12-24-test7-youtube/`): chip voltages, headphone detection.
