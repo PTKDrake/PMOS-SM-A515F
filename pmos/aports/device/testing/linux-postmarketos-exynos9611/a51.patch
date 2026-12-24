@@ -383,6 +383,18 @@ index 000000000..188ee6f02
 +  - sensor-enable-gpios
 +
 +unevaluatedProperties: false
+diff --git a/Documentation/devicetree/bindings/media/samsung,s5p-mfc.yaml b/Documentation/devicetree/bindings/media/samsung,s5p-mfc.yaml
+index b46cc7807..2689d787a 100644
+--- a/Documentation/devicetree/bindings/media/samsung,s5p-mfc.yaml
++++ b/Documentation/devicetree/bindings/media/samsung,s5p-mfc.yaml
+@@ -19,6 +19,7 @@ properties:
+     oneOf:
+       - enum:
+           - samsung,exynos5433-mfc        # Exynos5433
++          - samsung,exynos9610-mfc        # Exynos9610, Exynos9611
+           - samsung,mfc-v5                # Exynos4
+           - samsung,mfc-v6                # Exynos5
+           - samsung,mfc-v7                # Exynos5420
 diff --git a/Documentation/devicetree/bindings/mmc/samsung,exynos-dw-mshc.yaml b/Documentation/devicetree/bindings/mmc/samsung,exynos-dw-mshc.yaml
 index 223fcc9f6..2d2c63e98 100644
 --- a/Documentation/devicetree/bindings/mmc/samsung,exynos-dw-mshc.yaml
@@ -2694,10 +2706,10 @@ index 000000000..54445c455
 +};
 diff --git a/arch/arm64/boot/dts/exynos/exynos9611.dtsi b/arch/arm64/boot/dts/exynos/exynos9611.dtsi
 new file mode 100644
-index 000000000..762feffcb
+index 000000000..4a3b64a2a
 --- /dev/null
 +++ b/arch/arm64/boot/dts/exynos/exynos9611.dtsi
-@@ -0,0 +1,1610 @@
+@@ -0,0 +1,1636 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Samsung Exynos9611 SoC device tree source
@@ -4255,6 +4267,32 @@ index 000000000..762feffcb
 +		      <0x0 0x11410000 0x1000>;	/* CMU_PWR (LPP/DRCG) */
 +		reg-names = "pmu", "cmu-g3d", "cmu-pwr";
 +		#power-domain-cells = <0>;
++	};
++
++	/*
++	 * Video codec, MFC v12.2: exynos9610-mfc.dtsi and exynos9610-sysmmu.dtsi
++	 * in Samsung's kernel.  The boot chain leaves the domain powered and the
++	 * clocks running, so neither is described yet.
++	 */
++	sysmmu_mfc0: sysmmu@12c70000 {
++		compatible = "samsung,exynos9610-sysmmu", "samsung,exynos-sysmmu";
++		reg = <0x0 0x12c70000 0x9000>;
++		interrupts = <GIC_SPI 181 IRQ_TYPE_LEVEL_HIGH>;
++		#iommu-cells = <0>;
++	};
++
++	sysmmu_mfc1: sysmmu@12c90000 {
++		compatible = "samsung,exynos9610-sysmmu", "samsung,exynos-sysmmu";
++		reg = <0x0 0x12c90000 0x9000>;
++		interrupts = <GIC_SPI 183 IRQ_TYPE_LEVEL_HIGH>;
++		#iommu-cells = <0>;
++	};
++
++	mfc: codec@12c30000 {
++		compatible = "samsung,exynos9610-mfc";
++		reg = <0x0 0x12c30000 0x10000>;
++		interrupts = <GIC_SPI 175 IRQ_TYPE_LEVEL_HIGH>;
++		iommus = <&sysmmu_mfc0>, <&sysmmu_mfc1>;
 +	};
 +
 +	decon: display-controller@148b0000 {
@@ -16719,6 +16757,134 @@ index ff75c1c76..8744eb714 100644
  	return devm_mbox_controller_register(dev, mbox);
  }
  
+diff --git a/drivers/media/platform/samsung/s5p-mfc/regs-mfc-v12.h b/drivers/media/platform/samsung/s5p-mfc/regs-mfc-v12.h
+index 24e669d8e..e00f4a36c 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/regs-mfc-v12.h
++++ b/drivers/media/platform/samsung/s5p-mfc/regs-mfc-v12.h
+@@ -29,6 +29,10 @@
+ #define MFC_CHROMA_PAD_BYTES_V12        256
+ #define S5P_FIMV_D_ALIGN_PLANE_SIZE_V12 256
+ 
++/* Exynos9610 (MFC v12.2): the sizes Samsung's driver gives this firmware */
++#define MFC_CTX_BUF_SIZE_9610		(50 * SZ_1K)
++#define MAX_CPB_SIZE_9610		(3 * SZ_1M)
++
+ /* Encoder buffer size for MFCv12 */
+ #define ENC_V120_BASE_SIZE(x, y) \
+ 	((((x) + 3) * ((y) + 3) * 8) \
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+index 03e7eac8d..6c42f70ec 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c
+@@ -1219,6 +1219,9 @@ static int s5p_mfc_configure_common_memory(struct s5p_mfc_dev *mfc_dev)
+ {
+ 	struct device *dev = &mfc_dev->plat_dev->dev;
+ 	unsigned long mem_size = SZ_4M;
++	void *guard = NULL;
++	dma_addr_t guard_dma;
++	bool low_pool = false;
+ 
+ 	if (IS_ENABLED(CONFIG_DMA_CMA) || exynos_is_iommu_available(dev))
+ 		mem_size = SZ_8M;
+@@ -1230,8 +1233,26 @@ static int s5p_mfc_configure_common_memory(struct s5p_mfc_dev *mfc_dev)
+ 	if (!mfc_dev->mem_bitmap)
+ 		return -ENOMEM;
+ 
++	/*
++	 * The firmware wants every buffer above its own base address and below
++	 * 0xff800000, while the IOMMU layer hands out addresses from the top
++	 * down.  Keep the pool in the lowest GiB and the rest between 1 and
++	 * 2 GiB; the guard makes the allocator start from the top again.
++	 * Based on drivers/media/platform/samsung/s5p-mfc/s5p_mfc.c from
++	 * omnipha/linux-samsung-s10-exynos9820 at 9eced5dd6.
++	 */
++	if (mfc_dev->variant->low_iova && exynos_is_iommu_available(dev) &&
++	    !dma_set_mask_and_coherent(dev, DMA_BIT_MASK(31))) {
++		guard = dma_alloc_coherent(dev, SZ_256K, &guard_dma, GFP_KERNEL);
++		low_pool = !dma_set_coherent_mask(dev, DMA_BIT_MASK(30));
++	}
++
+ 	mfc_dev->mem_virt = dma_alloc_coherent(dev, mem_size,
+ 					       &mfc_dev->mem_base, GFP_KERNEL);
++	if (low_pool)
++		dma_set_coherent_mask(dev, DMA_BIT_MASK(31));
++	if (guard)
++		dma_free_coherent(dev, SZ_256K, guard, guard_dma);
+ 	if (!mfc_dev->mem_virt) {
+ 		bitmap_free(mfc_dev->mem_bitmap);
+ 		dev_err(dev, "failed to preallocate %ld MiB for the firmware and context buffers\n",
+@@ -1705,6 +1726,31 @@ static struct s5p_mfc_variant mfc_drvdata_v12 = {
+ 	.num_clocks	= 1,
+ };
+ 
++static struct s5p_mfc_buf_size_v6 mfc_buf_size_exynos9610 = {
++	.dev_ctx        = MFC_CTX_BUF_SIZE_V12,
++	.h264_dec_ctx   = MFC_H264_DEC_CTX_BUF_SIZE_V12,
++	.other_dec_ctx  = MFC_CTX_BUF_SIZE_9610,
++	.h264_enc_ctx   = MFC_H264_ENC_CTX_BUF_SIZE_V12,
++	.hevc_enc_ctx   = MFC_CTX_BUF_SIZE_9610,
++	.other_enc_ctx  = MFC_CTX_BUF_SIZE_9610,
++};
++
++static struct s5p_mfc_buf_size buf_size_exynos9610 = {
++	.fw     = MAX_FW_SIZE_V12,
++	.cpb    = MAX_CPB_SIZE_9610,
++	.priv   = &mfc_buf_size_exynos9610,
++};
++
++/* The boot chain leaves the clocks on and hardware gates them: none here. */
++static struct s5p_mfc_variant mfc_drvdata_exynos9610 = {
++	.version        = MFC_VERSION_V12,
++	.version_bit    = MFC_V12_BIT,
++	.port_num       = MFC_NUM_PORTS_V12,
++	.buf_size       = &buf_size_exynos9610,
++	.fw_name[0]     = "mfc_fw.bin",
++	.low_iova       = true,
++};
++
+ static const struct of_device_id exynos_mfc_match[] = {
+ 	{
+ 		.compatible = "samsung,mfc-v5",
+@@ -1730,6 +1776,9 @@ static const struct of_device_id exynos_mfc_match[] = {
+ 	}, {
+ 		.compatible = "tesla,fsd-mfc",
+ 		.data = &mfc_drvdata_v12,
++	}, {
++		.compatible = "samsung,exynos9610-mfc",
++		.data = &mfc_drvdata_exynos9610,
+ 	},
+ 	{},
+ };
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h
+index 58dc17680..d43a64eae 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_common.h
+@@ -234,6 +234,8 @@ struct s5p_mfc_variant {
+ 	const char	*clk_names[MFC_MAX_CLOCKS];
+ 	int		num_clocks;
+ 	bool		use_clock_gating;
++	/* keep the pool in the low IOVA range, buffers above it */
++	bool low_iova;
+ };
+ 
+ /**
+diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
+index 98f8292b3..27fd456b1 100644
+--- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
++++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_opr_v6.c
+@@ -512,7 +512,11 @@ static void s5p_mfc_dec_calc_dpb_size_v6(struct s5p_mfc_ctx *ctx)
+ 		break;
+ 	}
+ 
+-	if (IS_MFCV8_PLUS(ctx->dev)) {
++	if (IS_MFCV12(ctx->dev)) {
++		ctx->luma_size += S5P_FIMV_D_ALIGN_PLANE_SIZE_V12;
++		ctx->chroma_size += S5P_FIMV_D_ALIGN_PLANE_SIZE_V12;
++		ctx->chroma_size_1 += S5P_FIMV_D_ALIGN_PLANE_SIZE_V12;
++	} else if (IS_MFCV8_PLUS(ctx->dev)) {
+ 		/* MFCv8 needs additional 64 bytes for luma,chroma dpb*/
+ 		ctx->luma_size += S5P_FIMV_D_ALIGN_PLANE_SIZE_V8;
+ 		ctx->chroma_size += S5P_FIMV_D_ALIGN_PLANE_SIZE_V8;
 diff --git a/drivers/mmc/core/sd.c b/drivers/mmc/core/sd.c
 index 88d0ddfe0..f91141184 100644
 --- a/drivers/mmc/core/sd.c
