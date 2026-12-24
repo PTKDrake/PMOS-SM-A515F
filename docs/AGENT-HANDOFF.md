@@ -4,11 +4,11 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-24 09:45 +07 (Claude)
+## State 2026-12-24 10:10 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
-  device: never rewrite the root, deliver A/B updates. It runs ~test8; ~test7
+  device: never rewrite the root, deliver A/B updates. It runs ~test8; ~test9
   is in the other slot (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
 - **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
   --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
@@ -28,16 +28,15 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   picks in the app Dòng sạc, now 2000 mA; goes once the driver reads the CC status itself) and
   `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
   remove it when its journal stays empty for some days).
-- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 35233cef9, pushed to
-  `ptkdrake` and exported into the aport (r9). Never write the GPU's devfreq settings
+- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 0e365c9e7, exported
+  into the aport (r10), the last two commits (codec) not pushed to `ptkdrake`. Never write the GPU's devfreq settings
   on an image before ~test2: it panics.
 - **~test8 runs** since 2026-12-24 09:33 (`logs/test-runs/2026-12-24-test8-mfc/`): busy threads go to the A73.
-- **Video codec, in progress**: the stock firmware starts on this chip (test module, same log), nothing is
-  decoded yet. The driver (s5p-mfc variant, device tree) is uncommitted in `src/linux-a51-7.3` and only
-  compiled. Its first live load (`build/work/mfc-live`) crashed the phone, probably because the test module had
-  left the chip in reset (same log): load it only on a fresh start, never after `mfctest`. Next is that load
-  and a clip, then an image with
-  `V4L_MEM2MEM_DRIVERS` and `VIDEO_SAMSUNG_S5P_MFC`. `mfc_fw.bin` lies in the phone's `/var/lib/firmware`.
+- **Video codec works from a live module** (H.264, HEVC, same log). ~test9 has the driver with the IOMMUs and
+  waits for the owner's restart; then run `/var/lib/a51-test/mfc-codec-full` (up to 4K). A crash there means
+  ~test8 again after two tries. The driver's first load crashed the phone, probably because
+  the test module had left the chip in reset: never load it after `mfctest` without a restart.
+- **Firefox cannot use the codec yet**: it wants one-plane NV12 from the driver and DRM PRIME frames from FFmpeg.
 - **~test7 runs well** (`logs/test-runs/2026-12-24-test7-youtube/`): chip voltages, headphone detection.
 - **YouTube stopped after a minute** because the phone's time zone was UTC; it is set to
   Asia/Ho_Chi_Minh now. A fresh install starts with UTC again.
