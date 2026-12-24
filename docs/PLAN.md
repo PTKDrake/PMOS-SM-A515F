@@ -102,7 +102,7 @@ sailfishos-a51 reports on this phone.
 | Sensors | none; exynos9610-chub in our tree | gta4xl CHUB driver + A51 hub firmware, which the installer takes out of the stock kernel image | M | - | ✔ |
 | Grip sensors | none | samsung-gtactive3 | S | - | ? |
 | Cameras | none; no IMX582, IMX616, HI1336 drivers | gta4xl raw capture; GC5035, DW9808 from samsung-gtactive3 | L | - | ✔ |
-| Video codec | s5p-mfc has v12 (Tesla FSD); ours is v12.2 and takes the stock firmware. Works, Firefox included through our FFmpeg copy. Left: start ~test10, clocks and power domain (always on), drop the VP9 setting when Firefox ESR is newer than 153 | vendor driver; omnipha/linux-samsung-s10-exynos9820 at 9eced5dd6 (v13, works) | S | - | ? |
+| Video codec | s5p-mfc has v12 (Tesla FSD); ours is v12.2 and takes the stock firmware. Works, Firefox included through our FFmpeg copy. Left: clocks and power domain (always on), drop the VP9 setting when Firefox ESR is newer than 153 | vendor driver; omnipha/linux-samsung-s10-exynos9820 at 9eced5dd6 (v13, works) | S | - | ? |
 | NFC | nxp-nci, with a supply and a clock added in our tree | [snap] device tree, map220v | S | user space: neard | ✔ |
 | Fingerprint | none | TrustZone-owned | XL | - | ✘ |
 | Modem | none; exynos9610_modem (remoteproc) in our tree | map220v drivers/misc/modem_v1, mcu_ipc ([re/modem.md](re/modem.md)) | XL | firmware from the owner's stock package; the NV data is in EFS, which our rules never read: the owner agreed to try without it (2026-12-23), and is asked again if it is needed | ✔ starts without EFS; user space next |

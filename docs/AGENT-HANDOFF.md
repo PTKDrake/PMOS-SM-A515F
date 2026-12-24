@@ -4,11 +4,11 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-24 11:35 +07 (Claude)
+## State 2026-12-24 11:50 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
-  device: never rewrite the root, deliver A/B updates. It runs ~test9; ~test10
+  device: never rewrite the root, deliver A/B updates. It runs ~test10; ~test9
   is in the other slot (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
 - **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
   --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
@@ -32,10 +32,11 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   into the aport (r11) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
   on an image before ~test2: it panics.
 - **~test8 runs** since 2026-12-24 09:33 (`logs/test-runs/2026-12-24-test8-mfc/`): busy threads go to the A73.
-- **The video codec plays YouTube in Firefox** at 1080p60, tried by hand on ~test9
-  (`logs/test-runs/2026-12-24-test9-codec/`). ~test10 has it built in (kernel r11, our FFmpeg, Firefox
-  settings) and waits for the owner's restart; then play a video in the owner's own Firefox and look at
-  the `codec` line of /proc/interrupts. If ~test10 does not start, ~test9 returns after two tries.
+- **The video codec plays YouTube in Firefox** at 1080p60 on ~test10, as shipped
+  (`logs/test-runs/2026-12-24-test9-codec/`). To see whether a video uses it, look at
+  the `codec` line of /proc/interrupts.
+- **Wi-Fi had no traffic for some minutes after that start**, on a 5 GHz access point (same log); fine
+  after it roamed to 2.4 GHz. Cause not known, look at it when it comes back.
 - **Our FFmpeg copy** (`pmos/aports/community/ffmpeg/README.md`) must follow Alpine's version, or video goes back to
   the CPU. Never load the codec driver after `mfctest` without a restart: it crashed the phone once.
 - **~test7 runs well** (`logs/test-runs/2026-12-24-test7-youtube/`): chip voltages, headphone detection.
