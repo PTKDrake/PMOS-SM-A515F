@@ -506,10 +506,10 @@ index 802911e23..c55d72538 100644
            - enum:
 diff --git a/Documentation/devicetree/bindings/power/supply/siliconmitus,sm5713-fuelgauge.yaml b/Documentation/devicetree/bindings/power/supply/siliconmitus,sm5713-fuelgauge.yaml
 new file mode 100644
-index 000000000..8f92aa917
+index 000000000..b60f07c4c
 --- /dev/null
 +++ b/Documentation/devicetree/bindings/power/supply/siliconmitus,sm5713-fuelgauge.yaml
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,46 @@
 +# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
 +%YAML 1.2
 +---
@@ -521,11 +521,13 @@ index 000000000..8f92aa917
 +maintainers:
 +  - Bao Anh <baoanh@example.com>
 +
++allOf:
++  - $ref: power-supply.yaml#
++
 +description: |
 +  The SM5713 is a companion chip found on Samsung Exynos9610/9611 boards that
 +  combines a switch-mode charger, a fuel gauge and a MUIC.  The fuel gauge has
-+  its own I2C address and reports battery capacity, voltage, current and
-+  temperature.
++  its own I2C address and reports battery capacity, voltage and current.
 +
 +properties:
 +  compatible:
@@ -534,11 +536,14 @@ index 000000000..8f92aa917
 +  reg:
 +    maxItems: 1
 +
++  power-supplies:
++    description: The charger, which reads the thermistor of the battery pack.
++
 +required:
 +  - compatible
 +  - reg
 +
-+additionalProperties: false
++unevaluatedProperties: false
 +
 +examples:
 +  - |
@@ -1432,10 +1437,10 @@ index 8c48ce2e0..0371d2dd5 100644
  	exynos990-r8s.dtb               \
 diff --git a/arch/arm64/boot/dts/exynos/exynos9611-a51.dts b/arch/arm64/boot/dts/exynos/exynos9611-a51.dts
 new file mode 100644
-index 000000000..54445c455
+index 000000000..705f90a1f
 --- /dev/null
 +++ b/arch/arm64/boot/dts/exynos/exynos9611-a51.dts
-@@ -0,0 +1,1268 @@
+@@ -0,0 +1,1269 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Samsung Galaxy A51 device tree source
@@ -2189,6 +2194,7 @@ index 000000000..54445c455
 +	fuel_gauge: fuel-gauge@71 {
 +		compatible = "siliconmitus,sm5713-fuelgauge";
 +		reg = <0x71>;
++		power-supplies = <&charger>;
 +	};
 +
 +	charger: charger@49 {
@@ -16922,7 +16928,7 @@ index 58dc17680..d96f81b37 100644
 +
  #endif /* S5P_MFC_COMMON_H_ */
 diff --git a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
-index afd28beab..4e492aa4c 100644
+index afd28beab..d5c716895 100644
 --- a/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
 +++ b/drivers/media/platform/samsung/s5p-mfc/s5p_mfc_dec.c
 @@ -42,6 +42,13 @@ static const struct s5p_mfc_fmt formats[] = {
@@ -16965,7 +16971,15 @@ index afd28beab..4e492aa4c 100644
  		ret = 0;
  		goto out;
  	} else if (f->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) {
-@@ -888,6 +903,23 @@ static int vidioc_decoder_cmd(struct file *file, void *priv,
+@@ -860,6 +875,7 @@ static int vidioc_decoder_cmd(struct file *file, void *priv,
+ 	struct s5p_mfc_dev *dev = ctx->dev;
+ 	struct s5p_mfc_buf *buf;
+ 	unsigned long flags;
++	int ready;
+ 
+ 	switch (cmd->cmd) {
+ 	case V4L2_DEC_CMD_STOP:
+@@ -888,6 +904,25 @@ static int vidioc_decoder_cmd(struct file *file, void *priv,
  			spin_unlock_irqrestore(&dev->irqlock, flags);
  		}
  		break;
@@ -16980,16 +16994,18 @@ index afd28beab..4e492aa4c 100644
 +		}
 +		if (ctx->state == MFCINST_FINISHED)
 +			ctx->state = MFCINST_RUNNING;
-+		if (s5p_mfc_ctx_ready(ctx))
++		ready = s5p_mfc_ctx_ready(ctx);
++		if (ready)
 +			set_work_bit(ctx);
 +		spin_unlock_irqrestore(&dev->irqlock, flags);
 +		vb2_clear_last_buffer_dequeued(&ctx->vq_dst);
-+		s5p_mfc_hw_call(dev->mfc_ops, try_run, dev);
++		if (ready)
++			s5p_mfc_hw_call(dev->mfc_ops, try_run, dev);
 +		break;
  	default:
  		return -EINVAL;
  	}
-@@ -940,6 +972,7 @@ static int s5p_mfc_queue_setup(struct vb2_queue *vq,
+@@ -940,6 +975,7 @@ static int s5p_mfc_queue_setup(struct vb2_queue *vq,
  	struct s5p_mfc_ctx *ctx = vb2_get_drv_priv(vq);
  	struct s5p_mfc_dev *dev = ctx->dev;
  	const struct v4l2_format_info *format;
@@ -16997,7 +17013,7 @@ index afd28beab..4e492aa4c 100644
  
  	/* Video output for decoding (source)
  	 * this can be set after getting an instance */
-@@ -961,13 +994,14 @@ static int s5p_mfc_queue_setup(struct vb2_queue *vq,
+@@ -961,13 +997,14 @@ static int s5p_mfc_queue_setup(struct vb2_queue *vq,
  			mfc_err("invalid format\n");
  			return -EINVAL;
  		}
@@ -17015,7 +17031,7 @@ index afd28beab..4e492aa4c 100644
  		if (*buf_count > MFC_MAX_BUFFERS)
  			*buf_count = MFC_MAX_BUFFERS;
  	} else {
-@@ -979,6 +1013,11 @@ static int s5p_mfc_queue_setup(struct vb2_queue *vq,
+@@ -979,6 +1016,11 @@ static int s5p_mfc_queue_setup(struct vb2_queue *vq,
  						*buf_count, *plane_count);
  	if (ctx->state == MFCINST_HEAD_PARSED &&
  	    vq->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) {
@@ -17027,7 +17043,7 @@ index afd28beab..4e492aa4c 100644
  		psize[0] = ctx->luma_size;
  		psize[1] = ctx->chroma_size;
  		if (ctx->dst_fmt->fourcc == V4L2_PIX_FMT_YUV420M || ctx->dst_fmt->fourcc ==
-@@ -1019,8 +1058,13 @@ static int s5p_mfc_buf_init(struct vb2_buffer *vb)
+@@ -1019,8 +1061,13 @@ static int s5p_mfc_buf_init(struct vb2_buffer *vb)
  				return -EINVAL;
  			}
  		}
@@ -17043,7 +17059,7 @@ index afd28beab..4e492aa4c 100644
  			mfc_err("Plane buffer (CAPTURE) is too small\n");
  			return -EINVAL;
  		}
-@@ -1035,7 +1079,12 @@ static int s5p_mfc_buf_init(struct vb2_buffer *vb)
+@@ -1035,7 +1082,12 @@ static int s5p_mfc_buf_init(struct vb2_buffer *vb)
  		ctx->dst_bufs[i].b = vbuf;
  		ctx->dst_bufs[i].cookie.raw.luma =
  					vb2_dma_contig_plane_dma_addr(vb, 0);
@@ -17057,7 +17073,7 @@ index afd28beab..4e492aa4c 100644
  					vb2_dma_contig_plane_dma_addr(vb, 1);
  		if (ctx->dst_fmt->fourcc == V4L2_PIX_FMT_YUV420M || ctx->dst_fmt->fourcc ==
  				V4L2_PIX_FMT_YVU420M) {
-@@ -1106,7 +1155,10 @@ static void s5p_mfc_stop_streaming(struct vb2_queue *q)
+@@ -1106,7 +1158,10 @@ static void s5p_mfc_stop_streaming(struct vb2_queue *q)
  		ctx->dst_queue_cnt = 0;
  		ctx->dpb_flush_flag = 1;
  		ctx->dec_dst_flag = 0;
@@ -17069,7 +17085,7 @@ index afd28beab..4e492aa4c 100644
  			ctx->state = MFCINST_FLUSH;
  			set_work_bit_irqsave(ctx);
  			s5p_mfc_hw_call(dev->mfc_ops, try_run, dev);
-@@ -1120,6 +1172,8 @@ static void s5p_mfc_stop_streaming(struct vb2_queue *q)
+@@ -1120,6 +1175,8 @@ static void s5p_mfc_stop_streaming(struct vb2_queue *q)
  		s5p_mfc_cleanup_queue(&ctx->src_queue, &ctx->vq_src);
  		INIT_LIST_HEAD(&ctx->src_queue);
  		ctx->src_queue_cnt = 0;
@@ -20836,10 +20852,10 @@ index 000000000..d1970db4d
 +MODULE_IMPORT_NS("IIO_CONSUMER");
 diff --git a/drivers/power/supply/sm5713_fuelgauge.c b/drivers/power/supply/sm5713_fuelgauge.c
 new file mode 100644
-index 000000000..fdf59de64
+index 000000000..05f8c6b19
 --- /dev/null
 +++ b/drivers/power/supply/sm5713_fuelgauge.c
-@@ -0,0 +1,243 @@
+@@ -0,0 +1,227 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Silicon Mitus SM5713 fuel gauge
@@ -20854,6 +20870,10 @@ index 000000000..fdf59de64
 + * The device only exposes 16-bit registers; they are little endian (SMBus
 + * word order), which matches what i2c_smbus_read_word_data() returns and was
 + * verified on hardware by reading VBAT/SoC/temperature.
++ *
++ * The gauge's temperature register is that of the chip on the board, next to
++ * the SoC.  The battery's own comes from the charger, which reads the
++ * thermistor in the pack.
 + */
 +
 +#include <linux/bitops.h>
@@ -20868,7 +20888,6 @@ index 000000000..fdf59de64
 +#define SM5713_FG_OCV		0x06
 +#define SM5713_FG_VBAT		0x07
 +#define SM5713_FG_CURRENT	0x08
-+#define SM5713_FG_TEMPERATURE	0x09
 +#define SM5713_FG_VSYS		0x0b
 +
 +/* Masks and fixed-point scales */
@@ -20876,7 +20895,6 @@ index 000000000..fdf59de64
 +#define SM5713_FG_SIGN		BIT(15)
 +#define SM5713_FG_SOC_INT	GENMASK(14, 8)
 +#define SM5713_FG_SOC_FRAC	GENMASK(7, 0)
-+#define SM5713_FG_TEMP_DATA	GENMASK(14, 4)
 +
 +struct sm5713_fg {
 +	struct device *dev;
@@ -20909,22 +20927,6 @@ index 000000000..fdf59de64
 +
 +	*decipercent = FIELD_GET(SM5713_FG_SOC_INT, reg) * 10;
 +	*decipercent += (FIELD_GET(SM5713_FG_SOC_FRAC, reg) * 10) / 256;
-+
-+	return 0;
-+}
-+
-+static int sm5713_fg_read_temp(struct sm5713_fg *fg, int *decidegc)
-+{
-+	unsigned int reg;
-+	int ret;
-+
-+	ret = regmap_read(fg->regmap, SM5713_FG_TEMPERATURE, &reg);
-+	if (ret)
-+		return ret;
-+
-+	*decidegc = DIV_ROUND_CLOSEST(FIELD_GET(SM5713_FG_TEMP_DATA, reg) * 10, 16);
-+	if (reg & SM5713_FG_SIGN)
-+		*decidegc = -*decidegc;
 +
 +	return 0;
 +}
@@ -20984,11 +20986,7 @@ index 000000000..fdf59de64
 +		val->intval = value * 1000;
 +		return 0;
 +	case POWER_SUPPLY_PROP_TEMP:
-+		ret = sm5713_fg_read_temp(fg, &value);
-+		if (ret)
-+			return ret;
-+		val->intval = value;
-+		return 0;
++		return power_supply_get_property_from_supplier(psy, psp, val);
 +	default:
 +		return -EINVAL;
 +	}
@@ -21048,6 +21046,8 @@ index 000000000..fdf59de64
 +		return dev_err_probe(dev, -ENODEV, "bad device ID 0x%x\n", id);
 +
 +	psy_cfg.drv_data = fg;
++	/* power-supplies: the charger */
++	psy_cfg.fwnode = dev_fwnode(dev);
 +	fg->battery = devm_power_supply_register(dev, &sm5713_fg_desc, &psy_cfg);
 +	if (IS_ERR(fg->battery))
 +		return dev_err_probe(dev, PTR_ERR(fg->battery),

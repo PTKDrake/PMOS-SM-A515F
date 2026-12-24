@@ -35,8 +35,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   picks in the app Dòng sạc, now 2000 mA; goes once the driver reads the CC status itself) and
   `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
   remove it when its journal stays empty for some days).
-- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 11e635d13, exported
-  into the aport (r13) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
+- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 201df0a2e, exported
+  into the aport (r14; ~test12 has r13) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
   on an image before ~test2: it panics.
 - **~test8 runs** since 2026-12-24 09:33 (`logs/test-runs/2026-12-24-test8-mfc/`): busy threads go to the A73.
 - **The video codec plays YouTube in Firefox** at 1080p60 on ~test10, as shipped
@@ -46,6 +46,9 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   after it roamed to 2.4 GHz. The owner says that network is overloaded: not a driver task.
 - **Wi-Fi scans no longer get stuck** when a network is joined during a scan: 1eedb2497, proven on ~test11 (same log).
 - **Videos go on after their end, a loop or a seek** on ~test12 as shipped (11e635d13, ffmpeg r102; same log).
+- **The battery temperature shown on ~test12 is the gauge chip's**, some 15 degrees too high in use; the real one is
+  `/sys/class/power_supply/sm5713-charger/temp`. Fixed in r14, not run yet.
+- **To watch**: one GPU job timeout and one codec lock message in Firefox on ~test12 (same log, "Heat").
 - **The touchscreen presses by itself** at the left edge, a third from the top, 4 times a second (same log):
   broken hardware, the owner knew and wants it left alone (2026-12-24). Do not work on it; tests in a browser
   need a page that ignores touches.
