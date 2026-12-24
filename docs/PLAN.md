@@ -27,7 +27,7 @@ is a reference for behaviour, not a base.
 | Charger driver | from Samsung's 4.14 driver, no datasheet. It re-armed charging without looking at a temperature; the gauge's TEMP is the gauge chip, not the pack. Since 2026-12-22 our branch charges only by the pack's thermistor (HARDWARE.md, Battery); not tried on a phone. linux-a51's development phone broke for a cause its README does not state | not in the bring-up image at all. Before the first charge under our kernel: compare the thermistor with Android's reading, then charge watched |
 | **DTBO trap** | S-Boot overlays the DTB in BOOT with the board's DTBO entry; a mainline DTB there may fail ("DT_LOAD fail", Download mode) (HARDWARE.md, Boot) | keep the stock `dt_table` in BOOT and leave `recovery_dtbo` empty; our DTB travels inside uniLoader |
 | Inherited display link | the working trees keep the bootloader's DSIM link; a cold start is rated L (mainline research) | loader, U-Boot and suspend must leave the link up |
-| CPU idle | a wrong per-core PMU setup before PSCI corrupts memory (mainline research); without bit 28 of its OPTION register a core may not wake | right sequence proven in RAM (2026-12-24, `logs/test-runs/2026-12-24-cpuidle/`); the state starts disabled until it has run for long on postmarketOS |
+| CPU idle | a wrong per-core PMU setup before PSCI corrupts memory (mainline research); without bit 28 of its OPTION register a core may not wake | right sequence proven in RAM and on postmarketOS (2026-12-24, `logs/test-runs/2026-12-24-cpuidle/`); left: days of use, suspend |
 | Bluetooth address | linux-a51 reads a file its README copies from EFS, which our rules never read | set the `bt_addr` parameter another way |
 | Hang without a way back | a rare halt in MMC init is reported (galaxy-a51-mainline README) | our uniLoader board arms both before Linux starts (reset within ~82 s), the kernel takes the watchdog over; to be proven on the first boot |
 | Upstreaming | postmarketOS refuses AI-generated contributions (trees research) | the port lives in this repo; do not submit agent-written aports |
@@ -76,7 +76,7 @@ sailfishos-a51 reports on this phone.
 |---|---|---|---|---|---|
 | CPU | generic | [A] | S | - | ✔ |
 | CPU frequency | none for 9610 | [A] cpufreq + ACPM rails | M | clocks | ✔ |
-| CPU idle, suspend | none for 9610 | our cpuidle-exynos9610 for single cores (on by default after a soak); cluster power-down and SICD open; gta4xl-linux | L | - | ? |
+| CPU idle, suspend | none for 9610 | our cpuidle-exynos9610 for single cores, on by default; cluster power-down and SICD open; gta4xl-linux | L | - | ? |
 | Clocks (CMU) | patches v3 unmerged | [A] clk-exynos9610 | M | - | ✔ |
 | Pinctrl, GPIO | **merged**, v7.0 | upstream | S | - | ✔ |
 | UART, I2C, SPI (USI) | sibling SoCs | [A] | S | clocks | ✔ |

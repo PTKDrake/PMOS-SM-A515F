@@ -4,11 +4,11 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-24 15:05 +07 (Claude)
+## State 2026-12-24 17:10 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
-  device: never rewrite the root, deliver A/B updates. It runs ~test12 in the Balanced power mode (the owner set it); ~test11
+  device: never rewrite the root, deliver A/B updates. It runs ~test14 in the Balanced power mode (the owner set it); ~test13
   is in the other slot (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
 - **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
   --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
@@ -21,7 +21,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   waits 1 s instead of 5 (`/boot/loader/loader.conf`), greetd logs `hehe` in without a password (the
   owner's wish while the port is developed; `[initial_session]` in `/etc/phrog/greetd-config.toml`)
   and Phosh starts unlocked (`/etc/systemd/user/mobi.phosh.Shell.service.d/50-unlocked.conf`): it starts without any password, seen at 15:01.
-  In the device package r8, in no image yet and not tried: the greeter's 5 s wait after a login.
+  In the device package r8 (on ~test13 and later), not tried: the greeter's 5 s wait after a login.
 - **The disk seems to open without anyone typing a passphrase** (same place); docs/INSTALL.md says it is asked
   at every start. To find out: what the root key is, and what the first start should do about it.
 - **Reach it**: root shell over USB, telnet port 2323 at
@@ -35,8 +35,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   picks in the app Dòng sạc, now 2000 mA; goes once the driver reads the CC status itself) and
   `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
   remove it when its journal stays empty for some days).
-- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 201df0a2e, exported
-  into the aport (r14; ~test12 has r13) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
+- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 64b44f8bf, exported
+  into the aport (r16, on ~test14) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
   on an image before ~test2: it panics.
 - **~test8 runs** since 2026-12-24 09:33 (`logs/test-runs/2026-12-24-test8-mfc/`): busy threads go to the A73.
 - **The video codec plays YouTube in Firefox** at 1080p60 on ~test10, as shipped
@@ -46,17 +46,13 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   after it roamed to 2.4 GHz. The owner says that network is overloaded: not a driver task.
 - **Wi-Fi scans no longer get stuck** when a network is joined during a scan: 1eedb2497, proven on ~test11 (same log).
 - **Videos go on after their end, a loop or a seek** on ~test12 as shipped (11e635d13, ffmpeg r102; same log).
-- **The battery temperature shown on ~test12 is the gauge chip's**, some 15 degrees too high in use; the real one is
-  `/sys/class/power_supply/sm5713-charger/temp`. Fixed in r14, not run yet.
-- **Phosh now knows the camera hole** (device package r8, in no image yet; on the phone by hand in
-  `/etc/samsung-a51` and `/etc/systemd/user/mobi.phosh.{Shell,Phrog}.service.d/50-samsung-a51-panel.conf`: delete both once
-  an image has r8, the ones in /etc win). Seen on the phone at 15:01: the
-  clock stands left, clear of the camera. Worth sending to gmobile upstream.
-- **CPU idle C2 (core power-down) is being tried**: `build/work/idle-test/c2test.c` for the bring-up Linux only (RAM, no
-  storage mounted), because a wrong setup can corrupt memory. Never load it on postmarketOS. The vendor's order: core
-  configuration 0 in the PMU, PSCI CPU_SUSPEND 0x10000, on return 0xf; the stock kernel has no FLEXPMU, so no CPU_INFORM hint.
-- **GPU watch**: unit `a51-gpu-watch` (transient, gone at a restart) saves the last GPU jobs to
-  `/var/lib/a51-test/gpu-hang-N.txt`; 3 x 75 s of YouTube did not bring the hang back (longest job 36 ms).
+- **The battery temperature is the real one** since ~test13 (32.2 °C, the same as the charger's sensor).
+- **Phosh knows the camera hole** from the image since ~test13 (device package r8); worth sending to gmobile upstream.
+- **Idle cores power down (C2)** on ~test14, `logs/test-runs/2026-12-24-cpuidle/`. To turn it off:
+  `echo 1 > /sys/devices/system/cpu/cpuN/cpuidle/state1/disable`. Suspend with it is not tried yet.
+- **The GPU's late interrupts were our CPU rate change** (same log), fixed in fc23c4f28. The one real GPU timeout
+  on ~test12 is probably the same but was never caught: unit `a51-gpu-watch` (transient, gone at a restart) keeps watching.
+- **Next: dropped frames** at 1080p60, 1 to 66 in 3 s, not caused by the two above.
 - **To watch**: one GPU job timeout and one codec lock message in Firefox on ~test12 (same log, "Heat").
 - **The touchscreen presses by itself** at the left edge, a third from the top, 4 times a second (same log):
   broken hardware, the owner knew and wants it left alone (2026-12-24). Do not work on it; tests in a browser
