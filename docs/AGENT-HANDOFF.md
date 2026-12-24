@@ -52,6 +52,11 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   `/etc/samsung-a51` and `/etc/systemd/user/mobi.phosh.{Shell,Phrog}.service.d/50-samsung-a51-panel.conf`: delete both once
   an image has r8, the ones in /etc win). Seen on the phone at 15:01: the
   clock stands left, clear of the camera. Worth sending to gmobile upstream.
+- **CPU idle C2 (core power-down) is being tried**: `build/work/idle-test/c2test.c` for the bring-up Linux only (RAM, no
+  storage mounted), because a wrong setup can corrupt memory. Never load it on postmarketOS. The vendor's order: core
+  configuration 0 in the PMU, PSCI CPU_SUSPEND 0x10000, on return 0xf; the stock kernel has no FLEXPMU, so no CPU_INFORM hint.
+- **GPU watch**: unit `a51-gpu-watch` (transient, gone at a restart) saves the last GPU jobs to
+  `/var/lib/a51-test/gpu-hang-N.txt`; 3 x 75 s of YouTube did not bring the hang back (longest job 36 ms).
 - **To watch**: one GPU job timeout and one codec lock message in Firefox on ~test12 (same log, "Heat").
 - **The touchscreen presses by itself** at the left edge, a third from the top, 4 times a second (same log):
   broken hardware, the owner knew and wants it left alone (2026-12-24). Do not work on it; tests in a browser
