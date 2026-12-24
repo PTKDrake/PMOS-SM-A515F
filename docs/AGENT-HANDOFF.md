@@ -4,11 +4,11 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-24 09:35 +07 (Claude)
+## State 2026-12-24 09:45 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
-  device: never rewrite the root, deliver A/B updates. It runs ~test7; ~test8
+  device: never rewrite the root, deliver A/B updates. It runs ~test8; ~test7
   is in the other slot (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
 - **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
   --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
@@ -31,9 +31,11 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 35233cef9, pushed to
   `ptkdrake` and exported into the aport (r9). Never write the GPU's devfreq settings
   on an image before ~test2: it panics.
-- **Image ~test8** (core capacities in the device tree) is in the other slot and verified; it starts at
-  the next restart (two tries, then ~test7 again), which waits for the owner. Then: cpu_capacity is about
-  369 for cpu0-3 and 1024 for cpu4-7, and a single busy thread runs on cpu4-7.
+- **~test8 runs** since 2026-12-24 09:33 (`logs/test-runs/2026-12-24-test8-mfc/`): busy threads go to the A73.
+- **Video codec, in progress**: the stock firmware starts on this chip (test module, same log), nothing is
+  decoded yet. The driver (s5p-mfc variant, device tree) is uncommitted in `src/linux-a51-7.3` and only
+  compiled; next is decoding a clip with it loaded live (`build/work/mfc-live`), then an image with
+  `V4L_MEM2MEM_DRIVERS` and `VIDEO_SAMSUNG_S5P_MFC`. `mfc_fw.bin` lies in the phone's `/var/lib/firmware`.
 - **~test7 runs well** (`logs/test-runs/2026-12-24-test7-youtube/`): chip voltages, headphone detection.
 - **YouTube stopped after a minute** because the phone's time zone was UTC; it is set to
   Asia/Ho_Chi_Minh now. A fresh install starts with UTC again.

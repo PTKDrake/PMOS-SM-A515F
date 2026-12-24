@@ -94,7 +94,7 @@ unless noted. Present on this unit = seen in [snap] `i2c.txt` or `dmesg.txt`.
 | Sensors | LSM6DSL (SPI), AK09918C 0x0c and TCS3701 0x39 (I2C on gpm4-0, gpm5-0, USI01), all behind the CHUB hub | mailbox 0x11980000, 39 | gpm24-0 | `shub_bl.fw`, `shub_exynos9611_a51.fw` (in the kernel image, not in vendor) | no proximity chip: Android emulates it from touch ([snap] sensors.txt). The I2C clock has to be 30 MHz, S-Boot leaves 100 MHz: too fast for the AK09918 (measured 2026-12-23) |
 | Grip sensors | A96T3X6, i2c-16 0x20, 0x21 | gpa2-5, gpa2-7 | gpg2-1 | `abov/a96t356_a51*.fw` (in the kernel image, not in vendor) | present |
 | Cameras | IMX582 i2c-10 0x1a, its AF DW9808 i2c-14 0x0c; IMX616 (front) i2c-9 0x1a; HI1336 i2c-12 0x21; GC5035 i2c-11 0x37 and i2c-12 0x3f; EEPROMs i2c-13 0x52, 0x54, i2c-14 0x51, 0x58 | rst gpg1-1, 1-7, 1-4, 0-7, 4-1 | S2MPB03 | `fimc_is_*.bin`, `setfile_*.bin` | all five present |
-| Video codec | MFC 0x12c30000 | 175 | - | `mfc_fw.bin` | |
+| Video codec | MFC v12.2 0x12c30000, SysMMUs 0x12c70000 and 0x12c90000 (SPI 181, 183), power domain PMU 0x40a0 (exynos9610-mfc.dtsi, exynos9610-sysmmu.dtsi); H.264, HEVC, VP8, VP9, MPEG-4, no AV1 | 175 | - | `mfc_fw.bin` | |
 | NFC | PN547, i2c-8 0x2b (USI02: gpm8-0, gpm9-0) | gpa1-0 (level), VEN gpg0-0, firmware mode gpg1-0, clock request gpa2-6 | LDO39 | `nfc/libpn553_fw.so` | NCI 1.0; 26 MHz reference from XCLKOUT1 on gpq0-0, switched by PMU 0x0a0c ([snap] device-tree.dts, tested 2026-12-23) |
 | Fingerprint | Egis ET715, SPI | gpg3-0 | LDO38 | TrustZone | |
 | Modem | Shannon, shared memory 0xed000000, mailbox 0x11920000, start 0x14000000 | 40; 75 watchdog | - | `modem.bin` of the stock package (RADIO partition) | dual SIM; start sequence in [re/modem.md](re/modem.md) |
