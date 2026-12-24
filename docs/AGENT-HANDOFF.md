@@ -8,7 +8,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
-  device: never rewrite the root, deliver A/B updates. It runs ~test12; ~test11
+  device: never rewrite the root, deliver A/B updates. It runs ~test12 in the Balanced power mode (the owner set it); ~test11
   is in the other slot (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
 - **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
   --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
@@ -48,6 +48,10 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - **Videos go on after their end, a loop or a seek** on ~test12 as shipped (11e635d13, ffmpeg r102; same log).
 - **The battery temperature shown on ~test12 is the gauge chip's**, some 15 degrees too high in use; the real one is
   `/sys/class/power_supply/sm5713-charger/temp`. Fixed in r14, not run yet.
+- **Phosh now knows the camera hole** (device package r8, in no image yet; on the phone by hand in
+  `/etc/samsung-a51` and `/etc/systemd/user/mobi.phosh.{Shell,Phrog}.service.d/50-samsung-a51-panel.conf`: delete both once
+  an image has r8, the ones in /etc win). gmobile finds it; how the top bar looks is not seen yet, needs a new
+  session. Worth sending to gmobile upstream.
 - **To watch**: one GPU job timeout and one codec lock message in Firefox on ~test12 (same log, "Heat").
 - **The touchscreen presses by itself** at the left edge, a third from the top, 4 times a second (same log):
   broken hardware, the owner knew and wants it left alone (2026-12-24). Do not work on it; tests in a browser

@@ -45,6 +45,8 @@ source="
 	feedbackd.json
 	firefox-prefs.js
 	greeter-exit.conf
+	display-panel.json
+	display-panel.conf
 	"
 
 build() {
@@ -102,6 +104,14 @@ package() {
 	# unused where the greeter is not phrog
 	install -Dm644 "$srcdir"/greeter-exit.conf \
 		"$pkgdir"/usr/lib/systemd/user/mobi.phosh.Phrog.service.d/50-samsung-a51.conf
+	# the camera's place, for Phosh and its greeter
+	install -Dm644 "$srcdir"/display-panel.json \
+		"$pkgdir"/usr/share/samsung-a51/display-panels/samsung,a51.json
+	local unit
+	for unit in Shell Phrog; do
+		install -Dm644 "$srcdir"/display-panel.conf \
+			"$pkgdir"/usr/lib/systemd/user/mobi.phosh.$unit.service.d/50-samsung-a51-panel.conf
+	done
 }
 
 initramfs() {
@@ -138,4 +148,6 @@ ce0c69e6ec3a2c1840d6be2509d92824d3e3f227203340d51e0cf20b9eb3811a844a0017bcb6f156
 e93601653ae7665bf7f393d93784ffa8a3cb5fb8edf5378b074b166d534d1aca0e7474ad0ac93e30b1b24563571b5374906f2c53bbea857c5e0812dfe559773d  feedbackd.json
 8bfb3977487fd2f1ee8dd3aad9d45ddadee686bede8d321531b7ba3557d6efc4167bc506d612484de4c8ad8ecab21f6b89199472916e55f3aa33527000319cc3  firefox-prefs.js
 d906c0c0598f21c4c04c2dca92b1a30e5eacdf5f891c435ccf4dc9417a041cc2e79b1d82e078e2f18530ba1d99d760d0e0d9ebd169ed40b7d42b885e6b14abc4  greeter-exit.conf
+35ee515246d21099a06e4071516113fffe2c1b91d0242f85884eec7a7b5f26dee33878fd9121f2557e975f3ed5c228fba87606083122b6918ac4d0b2281c949f  display-panel.json
+e05769c599993f3c81f1c6a5dd117b6dcb256f313da66caa6004dd3fbdca4cea3172e4d6e0e7a0cea43a14d8b108a36e4a7f2a126630f628c19473cbd79739a4  display-panel.conf
 "

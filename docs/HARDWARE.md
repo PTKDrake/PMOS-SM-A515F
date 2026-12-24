@@ -31,6 +31,7 @@ the values here are for the unit in "This unit".
 | Root | Magisk, `su -v` says 30.7 (BOOT is patched, not stock) | `partitions/boot.img` is the way back to today's Android, not a stock image | [snap] |
 | Board | hw_rev 6 = "A51 EUR OPEN REV01", `dtbo_idx=2` | selects the amplifier and pin variants | [snap] cmdline |
 | Panel | **EA8076** (`lcdtype=0x800083`, read back from the DDI) | S6E3FA9 is the other A51 panel: its patches do not apply | [snap] dmesg `ea8076_read_id` |
+| Camera hole | round, centre 60 px below the top edge in the middle (x 540), radius 28 px; corners 60 px | the notch path in LineageOS's universal9611-common is the teardrop of other models | pascua28/MintOS `target/a51/overlay` and phhusson/vendor_hardware_overlay `Samsung/a51x` agree; corners: LineageOS android_device_samsung_universal9611-common dbc7da265 |
 | Speaker amplifier | **RT5510** at i2c-7 0x34, UAIF2 | TAS2562 (0x4c) is only on hw_rev 7+ | [snap] dmesg, i2c.txt; [hwmap] revisions |
 | RAM | 6 GB | the memory map and the hypervisor heap differ from 4 GB units | [snap] cmdline `dram_info` |
 
