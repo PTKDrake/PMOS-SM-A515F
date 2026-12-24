@@ -73,7 +73,7 @@ unless noted. Present on this unit = seen in [snap] `i2c.txt` or `dmesg.txt`.
 
 | Peripheral | Bus / address | IRQ / GPIO | Supplies | Firmware file | Notes |
 |---|---|---|---|---|---|
-| CPU; CPU frequency; CPU idle, suspend | - | PSCI | BUCK3 (LITTLE), BUCK2 (big) | - | kernel is entered at EL1: no KVM ([snap] dmesg); relative speed at one clock A53 230, A73 480 ([snap] device tree, `energy-data`) |
+| CPU; CPU frequency; CPU idle, suspend | - | PSCI | BUCK3 (LITTLE), BUCK2 (big) | - | the kernel switches each core's power gate itself (PMU 0x11860000: CONFIGURATION 0x2000 / 0x2200 + 0x80 n; OPTION at +8 needs bit 28; `logs/test-runs/2026-12-24-cpuidle/`); kernel is entered at EL1: no KVM ([snap] dmesg); relative speed at one clock A53 230, A73 480 ([snap] device tree, `energy-data`) |
 | Clocks (CMU) | [hwmap] 1 | - | - | - | reading `clk_summary` panicked the stock kernel (2026-12-22) |
 | Pinctrl, GPIO | [hwmap] 1 | - | - | - | |
 | UART, I2C, SPI (USI) | UART0 0x13820000 | - | - | - | USB-C debug-cable pinout ? |
