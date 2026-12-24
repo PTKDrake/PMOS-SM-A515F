@@ -36,7 +36,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   (`logs/test-runs/2026-12-24-test9-codec/`). To see whether a video uses it, look at
   the `codec` line of /proc/interrupts.
 - **Wi-Fi had no traffic for some minutes after that start**, on a 5 GHz access point (same log); fine
-  after it roamed to 2.4 GHz. Cause not known, look at it when it comes back.
+  after it roamed to 2.4 GHz. The owner says that network is overloaded: not a driver task.
 - **Our FFmpeg copy** (`pmos/aports/community/ffmpeg/README.md`) must follow Alpine's version, or video goes back to
   the CPU. Never load the codec driver after `mfctest` without a restart: it crashed the phone once.
 - **~test7 runs well** (`logs/test-runs/2026-12-24-test7-youtube/`): chip voltages, headphone detection.
