@@ -39,10 +39,10 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   after it roamed to 2.4 GHz. The owner says that network is overloaded: not a driver task.
 - **Wi-Fi scans no longer get stuck** when a network is joined during a scan: 1eedb2497, proven on ~test11 (same log).
 - **Videos stop for good after their end or a loop on ~test11**; fixed in 11e635d13 and ffmpeg r102 (commit
-  2037c0d1), proven by hand, needs image ~test12 (not built: waits for the touch answer below).
-- **The touchscreen presses by itself** at the left edge, a third from the top, 4 times a second (same log).
-  Waits for the owner: wipe, take the case off, unplug the cable; the counter `a51-ghost` writes
-  `/var/lib/a51-test/ghost.log` until 14:47. If it stays: ignore weak touches at x 0 in melfas_mss100.c.
+  2037c0d1), proven by hand, needs image ~test12 (being built).
+- **The touchscreen presses by itself** at the left edge, a third from the top, 4 times a second (same log):
+  broken hardware, the owner knew and wants it left alone (2026-12-24). Do not work on it; tests in a browser
+  need a page that ignores touches.
 - **Our FFmpeg copy** (`pmos/aports/community/ffmpeg/README.md`) must follow Alpine's version, or video goes back to
   the CPU. Never load the codec driver after `mfctest` without a restart: it crashed the phone once.
 - **~test7 runs well** (`logs/test-runs/2026-12-24-test7-youtube/`): chip voltages, headphone detection.
