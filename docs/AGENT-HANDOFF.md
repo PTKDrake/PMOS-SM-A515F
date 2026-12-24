@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-24 11:50 +07 (Claude)
+## State 2026-12-24 12:00 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
@@ -28,8 +28,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   picks in the app Dòng sạc, now 2000 mA; goes once the driver reads the CC status itself) and
   `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
   remove it when its journal stays empty for some days).
-- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 78b253b3d, exported
-  into the aport (r11) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
+- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 1eedb2497, exported
+  into the aport; `ptkdrake` has it up to 78b253b3d. Never write the GPU's devfreq settings
   on an image before ~test2: it panics.
 - **~test8 runs** since 2026-12-24 09:33 (`logs/test-runs/2026-12-24-test8-mfc/`): busy threads go to the A73.
 - **The video codec plays YouTube in Firefox** at 1080p60 on ~test10, as shipped
@@ -37,6 +37,10 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   the `codec` line of /proc/interrupts.
 - **Wi-Fi had no traffic for some minutes after that start**, on a 5 GHz access point (same log); fine
   after it roamed to 2.4 GHz. The owner says that network is overloaded: not a driver task.
+- **Wi-Fi scans are stuck on the phone until its next restart** (list empty, no join): a driver bug on
+  ~test10 and before, fixed in 1eedb2497, exported (aport commit cad43536), not tried. **In flight**: image
+  `26122400~test11` with it; the build was stopped at the kernel at 11:59, start it again, deploy, ask for a
+  restart. Test: pick another network while the list is still scanning.
 - **Our FFmpeg copy** (`pmos/aports/community/ffmpeg/README.md`) must follow Alpine's version, or video goes back to
   the CPU. Never load the codec driver after `mfctest` without a restart: it crashed the phone once.
 - **~test7 runs well** (`logs/test-runs/2026-12-24-test7-youtube/`): chip voltages, headphone detection.
