@@ -7352,10 +7352,10 @@ index 000000000..53a047b4d
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/cpufreq/exynos9610-cpuclk.c b/drivers/cpufreq/exynos9610-cpuclk.c
 new file mode 100644
-index 000000000..3809136d1
+index 000000000..17671af8c
 --- /dev/null
 +++ b/drivers/cpufreq/exynos9610-cpuclk.c
-@@ -0,0 +1,1918 @@
+@@ -0,0 +1,1927 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Exynos9610 CPU cluster clock (CMU_CPUCL0 / CMU_CPUCL1).
@@ -7783,7 +7783,7 @@ index 000000000..3809136d1
 +	writel(readl(con0) & ~PLL_ENABLE, con0);
 +
 +	/* The VCO has to stop before it can be started again. */
-+	usleep_range(20, 40);
++	udelay(20);
 +
 +	return 0;
 +}
@@ -7862,6 +7862,15 @@ index 000000000..3809136d1
 +	 * one serialises the two clusters, whose lock waits interfere.
 +	 */
 +	guard(mutex)(&cpucl_relock_lock);
++
++	/*
++	 * From here until the mux is back on the PLL the cluster runs from the
++	 * 26 MHz oscillator, some 0.35 ms. Nothing else may run on this core
++	 * meanwhile: an interrupt with a burst of Wi-Fi packets behind it takes
++	 * hundreds of milliseconds at that rate, with the whole cluster and
++	 * every interrupt that CPU 0 serves waiting for its end.
++	 */
++	guard(irqsave)();
 +
 +	/* Take the cluster off the PLL; SW_USER selects OSCCLK here. */
 +	writel(readl(mux) | MUX_PLL_SEL, mux);
@@ -9310,10 +9319,10 @@ index 88cbc2a7a..915964148 100644
  obj-$(CONFIG_ARM_PSCI_CPUIDLE_DOMAIN)	+= cpuidle-psci-domain.o
 diff --git a/drivers/cpuidle/cpuidle-exynos9610.c b/drivers/cpuidle/cpuidle-exynos9610.c
 new file mode 100644
-index 000000000..539417c61
+index 000000000..59819bb6d
 --- /dev/null
 +++ b/drivers/cpuidle/cpuidle-exynos9610.c
-@@ -0,0 +1,188 @@
+@@ -0,0 +1,182 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * CPU idle driver for Samsung Exynos 9610/9611
@@ -9366,6 +9375,7 @@ index 000000000..539417c61
 +static void __iomem *pmu;
 +static DEFINE_PER_CPU_READ_MOSTLY(u32 [CPUIDLE_STATE_MAX], psci_param);
 +
++/* RCU watches until cpu_suspend() tells it otherwise. */
 +static __cpuidle int exynos9610_power_down(u32 param)
 +{
 +	void __iomem *conf = pmu + EXYNOS9610_CPU_CONFIGURATION(smp_processor_id());
@@ -9387,8 +9397,8 @@ index 000000000..539417c61
 +static __cpuidle int exynos9610_enter_idle(struct cpuidle_device *dev,
 +					   struct cpuidle_driver *drv, int idx)
 +{
-+	return CPU_PM_CPU_IDLE_ENTER_PARAM(exynos9610_power_down, idx,
-+					   __this_cpu_read(psci_param[idx]));
++	return CPU_PM_CPU_IDLE_ENTER_PARAM_RCU(exynos9610_power_down, idx,
++					       __this_cpu_read(psci_param[idx]));
 +}
 +
 +static const struct of_device_id exynos9610_idle_state_match[] = {
@@ -9423,7 +9433,7 @@ index 000000000..539417c61
 +static int __init exynos9610_idle_init_cpu(unsigned int cpu)
 +{
 +	struct cpuidle_driver *drv;
-+	int i, ret;
++	int ret;
 +
 +	drv = kzalloc_obj(*drv);
 +	if (!drv)
@@ -9448,13 +9458,6 @@ index 000000000..539417c61
 +	ret = exynos9610_idle_read_params(cpu, drv->state_count);
 +	if (ret)
 +		goto err;
-+
-+	/*
-+	 * Off until it has run for long on this device:
-+	 * echo 0 > /sys/devices/system/cpu/cpuN/cpuidle/state1/disable
-+	 */
-+	for (i = 1; i < drv->state_count; i++)
-+		drv->states[i].flags |= CPUIDLE_FLAG_OFF;
 +
 +	ret = cpuidle_register(drv, NULL);
 +	if (ret)
