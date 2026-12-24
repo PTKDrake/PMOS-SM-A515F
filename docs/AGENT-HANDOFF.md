@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-24 14:45 +07 (Claude)
+## State 2026-12-24 14:50 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
@@ -16,7 +16,13 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   Type=regular-file, Path=that directory, and Path=/dev/loop0 for the two
   partition targets; `/usr/lib/systemd/systemd-sysupdate --definitions=DIR
   --verify=no update`. Tell the owner before the restart: it needs the power key
-  at the bootloader warning and the disk passphrase.
+  at the bootloader warning.
+- **The start was measured and shortened** (test log of ~test9, "Start"): on the phone only, the boot menu
+  waits 1 s instead of 5 (`/boot/loader/loader.conf`) and greetd logs `hehe` in without a password (the
+  owner's wish while the port is developed; `[initial_session]` in `/etc/phrog/greetd-config.toml`).
+  In the device package r8, in no image yet and not tried: the greeter's 5 s wait after a login.
+- **The disk seems to open without anyone typing a passphrase** (same place); docs/INSTALL.md says it is asked
+  at every start. To find out: what the root key is, and what the first start should do about it.
 - **Reach it**: root shell over USB, telnet port 2323 at
   `fe80::57:aff:fe00:1%<ifIndex>` from Windows (the index changes). After a crash
   the next start is the bring-up Linux (port 23, pstore readable there), the
