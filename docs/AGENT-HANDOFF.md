@@ -4,12 +4,12 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-24 17:10 +07 (Claude)
+## State 2026-12-24 17:30 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
-  device: never rewrite the root, deliver A/B updates. It runs ~test14 in the Balanced power mode (the owner set it); ~test13
-  is in the other slot (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
+  device: never rewrite the root, deliver A/B updates. It runs ~test14 in the Balanced power mode (the owner set it); **~test15
+  is in the other slot and starts at the next restart**, for the first time (falls back to ~test14 after two tries) (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
 - **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
   --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
   copy /usr/lib/sysupdate.d/{10,11,20}*.transfer to a directory in /run with
@@ -35,8 +35,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   picks in the app Dòng sạc, now 2000 mA; goes once the driver reads the CC status itself) and
   `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
   remove it when its journal stays empty for some days).
-- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 64b44f8bf, exported
-  into the aport (r16, on ~test14) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
+- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 0b7b8ca60, exported
+  into the aport (r17 = 22f894c4b, on ~test15; the one commit after it only changes a comment) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
   on an image before ~test2: it panics.
 - **~test8 runs** since 2026-12-24 09:33 (`logs/test-runs/2026-12-24-test8-mfc/`): busy threads go to the A73.
 - **The video codec plays YouTube in Firefox** at 1080p60 on ~test10, as shipped
@@ -52,7 +52,10 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   `echo 1 > /sys/devices/system/cpu/cpuN/cpuidle/state1/disable`. Suspend with it is not tried yet.
 - **The GPU's late interrupts were our CPU rate change** (same log), fixed in fc23c4f28. The one real GPU timeout
   on ~test12 is probably the same but was never caught: unit `a51-gpu-watch` (transient, gone at a restart) keeps watching.
-- **Next: dropped frames** at 1080p60, 1 to 66 in 3 s, not caused by the two above.
+- **Next: dropped frames** at 1080p60 (same log, "Dropped frames"). About half came from the CPU speeding up late: every
+  raise waited 12 ms by a mix-up of units, fixed in 22f894c4b, on ~test15, not run yet. After the restart: check
+  the start, run drop3.html several times and compare with the table in the log, then `c2soak.py`, then try a lower schedutil
+  rate_limit_us. The other half is unknown. Never swap exynos9610-cpuclk.ko live, it crashed the phone.
 - **To watch**: one GPU job timeout and one codec lock message in Firefox on ~test12 (same log, "Heat").
 - **The touchscreen presses by itself** at the left edge, a third from the top, 4 times a second (same log):
   broken hardware, the owner knew and wants it left alone (2026-12-24). Do not work on it; tests in a browser
@@ -81,7 +84,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - After a WSL restart: `sh build/work/atools/binfmt.sh`, or mkosi fails with
   "Exec format error". Builds run with a memory limit (systemd-run --scope
   -p MemoryMax=8G) and JOBS=8.
-- Next steps: PLAN.md, "Next three steps": publish, the half-done blocks,
+- Next steps: PLAN.md, "Next three steps": publish, the half-done blocks (first
+  the dropped frames, above),
   GPS when the owner wants it.
 - Known, not fixed: callaudiod crashes at every start; the
   charge current is 500 mA from the boot chain until that service raises it.
