@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-24 14:50 +07 (Claude)
+## State 2026-12-24 15:05 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
@@ -20,7 +20,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - **The start was measured and shortened** (test log of ~test9, "Start"): on the phone only, the boot menu
   waits 1 s instead of 5 (`/boot/loader/loader.conf`), greetd logs `hehe` in without a password (the
   owner's wish while the port is developed; `[initial_session]` in `/etc/phrog/greetd-config.toml`)
-  and Phosh starts unlocked (`/etc/systemd/user/mobi.phosh.Shell.service.d/50-unlocked.conf`, not seen at a start yet).
+  and Phosh starts unlocked (`/etc/systemd/user/mobi.phosh.Shell.service.d/50-unlocked.conf`): it starts without any password, seen at 15:01.
   In the device package r8, in no image yet and not tried: the greeter's 5 s wait after a login.
 - **The disk seems to open without anyone typing a passphrase** (same place); docs/INSTALL.md says it is asked
   at every start. To find out: what the root key is, and what the first start should do about it.
@@ -50,8 +50,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   `/sys/class/power_supply/sm5713-charger/temp`. Fixed in r14, not run yet.
 - **Phosh now knows the camera hole** (device package r8, in no image yet; on the phone by hand in
   `/etc/samsung-a51` and `/etc/systemd/user/mobi.phosh.{Shell,Phrog}.service.d/50-samsung-a51-panel.conf`: delete both once
-  an image has r8, the ones in /etc win). gmobile finds it; how the top bar looks is not seen yet, needs a new
-  session. Worth sending to gmobile upstream.
+  an image has r8, the ones in /etc win). Seen on the phone at 15:01: the
+  clock stands left, clear of the camera. Worth sending to gmobile upstream.
 - **To watch**: one GPU job timeout and one codec lock message in Firefox on ~test12 (same log, "Heat").
 - **The touchscreen presses by itself** at the left edge, a third from the top, 4 times a second (same log):
   broken hardware, the owner knew and wants it left alone (2026-12-24). Do not work on it; tests in a browser
