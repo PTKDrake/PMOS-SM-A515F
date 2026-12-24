@@ -10,6 +10,7 @@ FROM gitlab.postmarketos.org:5050/postmarketos/docker-postmarketos:edge
 RUN apk add --no-cache \
 	alpine-sdk \
 	gcc-aarch64 \
+	g++-aarch64 \
 	binutils-aarch64 \
 	devicepkg-dev \
 	bash bc bison elfutils-dev findutils flex gmp-dev linux-headers \

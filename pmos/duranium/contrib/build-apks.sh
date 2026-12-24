@@ -86,8 +86,31 @@ for p in "$@"; do
 	# every snapshot unpacks to a new directory)
 	cc=aarch64-alpine-linux-musl-gcc
 	case "$name" in
-	linux-*) cc="ccache $cc" ;;
+	linux-* | ffmpeg) cc="ccache $cc" ;;
 	esac
+	# an aport that links with other packages names itself with
+	# _cross_sysroot: its makedepends go into the cross compiler's sysroot
+	# too, as aarch64 packages (no script of theirs runs)
+	if grep -q '^_cross_sysroot=' APKBUILD; then
+		sys=/usr/aarch64-alpine-linux-musl
+		# shellcheck disable=SC2046 # one package per word
+		apk add --root "$sys" --arch aarch64 --no-scripts --no-cache -U \
+			--keys-dir /etc/apk/keys \
+			--repositories-file /etc/apk/repositories \
+			libstdc++-dev $(CARCH=aarch64 sh -c '. ./APKBUILD; echo $makedepends')
+		# the cross compiler comes without OpenMP's link files
+		if [ -e "$sys/usr/lib/libgomp.so.1" ]; then
+			ln -sf libgomp.so.1 "$sys/usr/lib/libgomp.so"
+			printf '*link_gomp:\n-lgomp\n\n' > "$sys/usr/lib/libgomp.spec"
+		fi
+		# abuild then strips with the cross tools and looks up the
+		# libraries' packages in the sysroot
+		export CBUILD=x86_64-alpine-linux-musl CHOST=aarch64-alpine-linux-musl
+		export CBUILDROOT=$sys PKG_CONFIG_SYSROOT_DIR=$sys
+		export PKG_CONFIG_LIBDIR=$sys/usr/lib/pkgconfig:$sys/usr/share/pkgconfig
+	else
+		unset CBUILD CHOST CBUILDROOT PKG_CONFIG_SYSROOT_DIR PKG_CONFIG_LIBDIR
+	fi
 	CROSS_COMPILE=aarch64-alpine-linux-musl- CC="$cc" \
 		abuild -F -d -P /repo -D postmarketOS
 done
