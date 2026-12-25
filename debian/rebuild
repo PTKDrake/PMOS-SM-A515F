@@ -1,12 +1,13 @@
 #!/bin/bash
-# rebuild PACKAGE VERSION CHANGE: rebuilds a Debian 13 package with the patches in
+# rebuild PACKAGE VERSION CHANGE [REVISION]: rebuilds a Debian 13 package with the patches in
 # debian/PACKAGE/, in an arm64 chroot. The small build scripts there call it. Run
 # as root. Needs mmdebstrap and an arm64 binfmt entry with the F flag; takes a
 # good while. The packages end up in build/work/debian-PACKAGE/out. When Debian
 # publishes a newer version, set it in the build script and run that again.
 set -eu
 package=$1 version=$2 change=$3
-suffix=+a51.1
+# raise REVISION when the patches change
+suffix=+a51.${4:-1}
 mirror=${MIRROR:-http://deb.debian.org/debian}
 here=$(cd "$(dirname "$0")" && pwd)
 work=$here/../build/work/debian-$package

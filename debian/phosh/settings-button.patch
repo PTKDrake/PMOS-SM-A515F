@@ -1,0 +1,73 @@
+--- a/src/top-panel.c
++++ b/src/top-panel.c
+@@ -26,6 +26,7 @@
+ #include "util.h"
+ #include "wall-clock.h"
+ 
++#include <gio/gdesktopappinfo.h>
+ #include <handy.h>
+ 
+ #define GNOME_DESKTOP_USE_UNSTABLE_API
+@@ -238,6 +239,27 @@
+ 
+ 
+ static void
++on_settings_action (GSimpleAction *action,
++                    GVariant      *parameter,
++                    gpointer       data)
++{
++  PhoshTopPanel *self = PHOSH_TOP_PANEL (data);
++  g_autoptr (GDesktopAppInfo) info = g_desktop_app_info_new ("org.gnome.Settings.desktop");
++  g_autoptr (GdkAppLaunchContext) context = NULL;
++  g_autoptr (GError) err = NULL;
++
++  g_return_if_fail (PHOSH_IS_TOP_PANEL (self));
++
++  if (info) {
++    context = gdk_display_get_app_launch_context (gtk_widget_get_display (GTK_WIDGET (self)));
++    if (!g_app_info_launch (G_APP_INFO (info), NULL, G_APP_LAUNCH_CONTEXT (context), &err))
++      g_warning ("Failed to launch settings: %s", err->message);
++  }
++  phosh_top_panel_fold (self);
++}
++
++
++static void
+ on_logout_action (GSimpleAction *action,
+                   GVariant      *parameter,
+                   gpointer      data)
+@@ -554,6 +576,7 @@
+   { .name = "suspend", .activate = on_suspend_action },
+   { .name = "lockscreen", .activate = on_lockscreen_action },
+   { .name = "logout", .activate = on_logout_action },
++  { .name = "settings", .activate = on_settings_action },
+ };
+ 
+ 
+--- a/src/ui/top-panel.ui
++++ b/src/ui/top-panel.ui
+@@ -188,6 +188,24 @@
+                 <property name="pack-type">end</property>
+               </packing>
+             </child>
++            <child>
++              <object class="GtkButton" id="btn_settings">
++                <property name="visible" bind-source="PhoshTopPanel" bind-property="on-lockscreen" bind-flags="sync-create|invert-boolean"/>
++                <property name="action-name">panel.settings</property>
++                <style>
++                  <class name="phosh-topbar-button"/>
++                </style>
++                <child>
++                  <object class="GtkImage">
++                    <property name="visible">1</property>
++                    <property name="icon-name">emblem-system-symbolic</property>
++                  </object>
++                </child>
++              </object>
++              <packing>
++                <property name="pack-type">end</property>
++              </packing>
++            </child>
+           </object>
+           <!-- box_clock -->
+         </child>
