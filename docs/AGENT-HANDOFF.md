@@ -4,11 +4,11 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## Mobian, 2026-12-25 17:25 +07
+## Mobian, 2026-12-25 17:22 +07
 
 - **Kernel r25 runs** since 17:00 (`a51-7.3` at e077911d9, pushed to `ptkdrake`; confirmed to the boot loader; the way back is
   `mobian-a51_20261225092154`, r24). The IOMMU warning of the second start is gone: the IOMMU driver registered before the
-  IOMMU core, so the codec got its IOMMU only when its driver bound. Video was not played again on r25.
+  IOMMU core, so the codec got its IOMMU only when its driver bound. H.264, HEVC and VP9 decode like the CPU on r25 (100 frames each, 17:21).
 - **Compass calibration: in the driver, not proven.** The hub's calibration is kept over a restart
   (`in_magn_calibration`, `a51-compass.service`, `in_magn_accuracy` 0 to 3). So far the hub reports accuracy 0 and no calibration:
   the phone has to be turned in figure-eights. `magwatch` (a transient unit, two hours from 17:06) logs changes.
