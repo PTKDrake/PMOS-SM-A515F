@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-25 10:05 +07 (Claude)
+## State 2026-12-25 11:20 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
@@ -39,8 +39,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   picks in the app Dòng sạc, now 2000 mA; from ~test17 on the driver follows the port and the service only sets the level) and
   `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
   remove it when its journal stays empty for some days).
-- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 453deb536, exported
-  into the aport (r21, in ~test19) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
+- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD bda140368 (the modem's calibration data),
+  not exported yet; the aport (r21, in ~test19) is 453deb536, pushed to `ptkdrake`. Never write the GPU's devfreq settings
   on an image before ~test2: it panics.
 - **~test8 runs** since 2026-12-24 09:33 (`logs/test-runs/2026-12-24-test8-mfc/`): busy threads go to the A73.
 - **The video codec plays YouTube in Firefox** at 1080p60 on ~test10, as shipped
@@ -72,10 +72,14 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   still the default; with a headset untested, the owner does it later.
 - **Automatic brightness works** in Phosh (checked 2026-12-25 at about 100 lux: 9 to 29 of 255). The setting
   `org.gnome.settings-daemon.plugins.power ambient-enabled` is off, as the owner had it.
-- **NFC**: works from ~test19 on (building since 2026-12-25 11:00, waits for a restart); `nfc-notify` shows tags as notifications. On the running ~test18 it
-  works until the next restart through files in /run and `/etc/dbus-1/system.d/{org.neard,samsung-a51-nfc}.conf`: delete these two once ~test19 runs.
-- **Modem**: it speaks Samsung IPC (re/modem.md). Do not start it again before the owner has decided about the NV data in
-  EFS: without it, it goes to its normal state by itself, uncalibrated. **Waits for the owner.**
+- **~test19 is installed** in the other slot (2026-12-25 11:15, verity checked) and waits for the owner's restart. Then check NFC
+  as shipped (neard, `nfc-notify`). ~test18 stays as the way back.
+- **Modem** (re/modem.md; `logs/test-runs/2026-12-25-nfc-modem/`): the owner allowed the phone to read `nv_data.bin` from EFS
+  (2026-12-25): read-only mount, straight into the modem, no copy, nothing written. The new driver loads it and refuses to start
+  without it. Flight mode has to be ordered for **both** SIM slots; ask the owner before the radio goes on for the first time.
+  **Do not start the modem now**: when its radio went on by mistake (slot 2, about 23 s), the power controller (ACPM) stopped
+  answering, and the kernel panicked five minutes later. Next: load the ACPM's two plugins and answer its wish
+  for memory speed, as stock does.
 - **Satellite GPS is dropped** by the owner (2026-12-25).
 - **Next**: a long sleep on battery (what it costs per hour). `a51-battlog` (transient) writes /var/lib/a51-test/battlog.txt
   every minute while awake; the owner was asked to unplug the phone for 1 to 2 hours. The picture after the sleeps is normal (owner).
@@ -97,11 +101,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   with a microSD card.
 - **GPS searches now that the modem runs** (`docs/re/gnss.md`), no satellite indoors. The owner
   does not want the test under open sky (2026-12-23): do not ask again, it waits until they bring it up.
-- **Modem** (`docs/re/modem.md`): the owner agreed to a driver and a start without EFS;
-  ask again if EFS turns out to be needed. It starts without EFS. By hand after each
-  restart: `sh /var/lib/a51-test/modem/start.sh`, then `hold.py` beside it to open the channels.
-  The image is in `/var/lib/firmware/samsung/a51/modem.bin` on the phone. Do not turn the
-  radio on (no calibration). A crash ends in the bring-up Linux.
+- The modem's image is in `/var/lib/firmware/samsung/a51/modem.bin` on the phone. Do not use `modem/start.sh` and `hold.py` there:
+  with the driver of ~test19 they start it without calibration data. A crash ends in the bring-up Linux.
 - **Never read registers through /dev/mem that Samsung's source does not name**:
   two crashes today.
 - After a WSL restart: `sh build/work/atools/binfmt.sh`, or mkosi fails with

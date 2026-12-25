@@ -48,8 +48,11 @@ Order on stock Android, 1.7 s in all [snap]; registers from [K]
 
 ## NV
 
-Stock Android copies `nv_data.bin` (1 MiB) from EFS in step 3. Our rules never
-read EFS. The driver leaves that memory zeroed.
+Stock Android copies `nv_data.bin` (1 MiB) from EFS in step 3. The owner allowed our phone to do the same
+(2026-12-25): partition set read-only, mounted `ro,noload`, read straight into the modem, unmounted. Since bda140368 the
+driver does not start the modem without that file. What the modem sends on the file channel is not stored.
+
+The rest of this section is about starts with zeroed NV memory, before that.
 
 On the phone (2026-12-23, ~test5, `logs/test-runs/2026-12-23-modem-gps/`) the firmware
 starts all the same: 0xa00d after 0.5 s, 0xaf00 at once, command 1 after 0.8 s,
@@ -72,8 +75,24 @@ questions on ~test18 (2026-12-25, `logs/test-runs/2026-12-25-nfc-modem/`):
 | 0x0507 and 0x0501, by themselves 0.3 s later | a USIM, no PIN wanted, initialised (0x82) |
 | 0x0107 phone state, by itself | 2, "normal": **it leaves flight mode on its own** when it has no NV data |
 
-So whoever starts it must send 0x0107 SET 0x0001 (flight mode) first, or it may look for a network without
-calibration data. No registration message (0x0805) came in 12 s.
+So whoever starts it must send 0x0107 with 0x0001 (flight mode; type EXEC works) first, **to both slots**, each has a radio
+state of its own. No registration message (0x0805) came in 12 s.
 
 https://github.com/manoedinata/libsamsung-ipc at bba6a0d adds what LTE data needed on a sibling (Exynos 7570):
 0x0808 service domain "CS and PS" and 0x0D14, the attach profile. Its author took them from the stock RIL.
+
+## Power controller (ACPM)
+
+With the NV data loaded and slot 2 in its normal state, messages about a network came (0x0805, 0x0803), and 2.2 s after the
+modem was told to begin the ACPM firmware stopped answering Linux (~test18, 2026-12-25, kernel log 1177.6 s). Every later start of
+the modem then hung after command 2, CPU and GPU voltages could not change any more, and a GPU reset ended in a panic.
+
+Stock does two things we do not [K, snap]:
+
+- `drivers/soc/samsung/acpm/acpm.c` loads two plugins into the ACPM's memory and attaches them: `exynos9610_acpm_fvp.fw`
+  (id 2, rates and voltages) and `exynos9610_acpm_tmu.fw` (id 4, temperature) [snap 0.92 s]. The ACPM's table of plugins names
+  the file and the address. This would also explain why it does not answer DVFS requests for us.
+- `cal-if/acpm_dvfs.c` listens on a channel on which the ACPM asks for a memory rate; on the phone it asked for 1352 MHz
+  and went back to 419 MHz while the radio worked [snap from 16.45 s].
+
+That one of these stops the ACPM is likely, not proven.
