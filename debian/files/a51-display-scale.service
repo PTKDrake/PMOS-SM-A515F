@@ -1,0 +1,13 @@
+[Unit]
+Description=Keep the display scale chosen in Settings
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionUser=!@system
+
+[Service]
+ExecStart=/usr/libexec/samsung-a51/display-scale
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

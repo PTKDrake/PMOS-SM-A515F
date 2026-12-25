@@ -105,6 +105,8 @@ put 644 "$f/a51-usb-net.service" "$u/a51-usb-net.service"
 put 644 "$f/a51-usb-console.socket" "$u/a51-usb-console.socket"
 put 644 "$f/a51-usb-console@.service" "$u/a51-usb-console@.service"
 put 644 "$f/a51-boot-ok.service" "$u/a51-boot-ok.service"
+put 755 "$f/a51-display-scale" "$libexec/display-scale"
+put 644 "$f/a51-display-scale.service" "$d/usr/lib/systemd/user/a51-display-scale.service"
 # the screen, sound and files for the program on the PC (remote/); compiled by remote/phone/build
 if [ -e "$here/../build/work/remote/remote-screen" ]; then
 	put 755 "$here/../build/work/remote/remote-screen" "$libexec/remote-screen"
@@ -133,7 +135,7 @@ put 644 "$dbg/10-duranium-usb-debug.link" "$d/usr/lib/systemd/network/10-a51-usb
 put 644 "$dbg/50-duranium-usb-debug-nm.conf" "$d/usr/lib/NetworkManager/conf.d/50-a51-usb-net.conf"
 echo "/etc/kernel/cmdline" > "$work/conffiles"
 printf '%s\n' /etc/apt/preferences.d/samsung-a51-mesa.pref /etc/phosh/phoc.ini /etc/initramfs/post-update.d/a51-uki >> "$work/conffiles"
-control "$d" device-samsung-a51 "1.4" \
+control "$d" device-samsung-a51 "1.5" \
 	"cryptsetup-bin, e2fsprogs, grim, initramfs-tools, kmod, neard, pipewire-bin, procps, python3, python3-gi, systemd-boot-efi, systemd-ukify, util-linux, wireplumber, wlr-randr, wtype" \
 	"Samsung Galaxy A51 support for Mobian"
 cp "$work/conffiles" "$d/DEBIAN/conffiles"
@@ -146,6 +148,9 @@ if [ "$1" = configure ] && [ -z "$2" ]; then
 	systemctl --global enable samsung-a51-nfc-notify.service
 	# the udev rule starts it once there is an adapter
 	systemctl disable neard.service || true
+fi
+if [ "$1" = configure ] && dpkg --compare-versions "$2" lt 1.5; then
+	systemctl --global enable a51-display-scale.service
 fi
 if [ "$1" = configure ] && dpkg --compare-versions "$2" lt 1.4 && [ -e /usr/libexec/samsung-a51/remote-screen ]; then
 	systemctl enable a51-remote-screen.service a51-remote-agent.service

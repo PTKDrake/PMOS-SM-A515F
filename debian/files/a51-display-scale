@@ -1,0 +1,72 @@
+#!/usr/bin/python3 -I
+# Phosh applies the display scale chosen in Settings but forgets it with the
+# session: keep the last one and set it again at the next start.
+import os, subprocess
+from gi.repository import Gio, GLib
+
+NAME, PATH = 'org.gnome.Mutter.DisplayConfig', '/org/gnome/Mutter/DisplayConfig'
+STORE = os.path.join(GLib.get_user_config_dir(), 'a51-display-scale')
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+waiting = 0
+started = False
+
+
+def current():
+    """(output, scale) of the phone's own panel, or None"""
+    state = bus.call_sync(NAME, PATH, NAME, 'GetCurrentState', None, None, 0, 5000).unpack()
+    for _, _, scale, _, _, monitors, _ in state[2]:
+        for connector, *_ in monitors:
+            if connector.startswith('DSI'):
+                return connector, scale
+    return None
+
+
+def save():
+    global waiting
+    waiting = 0
+    try:
+        now = current()
+    except GLib.Error:
+        return False
+    if now:
+        with open(STORE + '.new', 'w') as f:
+            f.write('%g\n' % now[1])
+        os.replace(STORE + '.new', STORE)
+    return False
+
+
+def changed(*_):
+    global waiting
+    if waiting:
+        GLib.source_remove(waiting)
+    # not at once: some scales can crash the compositor, and those must not come back
+    waiting = GLib.timeout_add_seconds(10, save)
+
+
+def restore():
+    try:
+        with open(STORE) as f:
+            want = float(f.read())
+        # gone until this start has lasted (save), so a bad one is tried only once
+        os.remove(STORE)
+    except (OSError, ValueError):
+        return
+    now = current()
+    if now and 0.5 <= want <= 5 and abs(want - now[1]) > 0.01:
+        subprocess.run(['wlr-randr', '--output', now[0], '--scale', '%g' % want], timeout=10)
+
+
+def appeared(*_):
+    global started
+    if started:
+        return
+    started = True
+    bus.signal_subscribe(NAME, NAME, 'MonitorsChanged', PATH, None, 0, changed)
+    try:
+        restore()
+    finally:
+        changed()
+
+
+Gio.bus_watch_name_on_connection(bus, NAME, 0, appeared, None)
+GLib.MainLoop().run()

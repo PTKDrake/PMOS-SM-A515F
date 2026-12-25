@@ -13,8 +13,11 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   calibration not applied: open).
 - **A pulled cable is no problem**: the owner changed the cable (19:22), console and remote control came back by themselves; 33 MB/s to the
   phone, input limit 2.4 A, the port offers 3 A. The owner uses the new remote control.
-- The display scale is 300 % after every start (`/etc/phosh/phoc.ini`); the owner sets 100 % by hand, the default is theirs to decide.
-- **Waits for the owner**: the charger (USB-A or C, its "Output" line); the default scale.
+- **The display scale is remembered** (device package 1.5, `debian/files/a51-display-scale`): Phosh applies the choice in Settings but forgets it with
+  the session. Saved after 10 s, set again when the session starts; one that crashes the compositor is not tried twice. Tried by restarting the service (3, 2, back to 3);
+  a real restart is still to come. 300 % stays the scale of a first start.
+- The owner asked for something better than Phosh: Plasma Mobile 6.3.6 is in Debian 13 (350 packages), not installed, their choice.
+- **Waits for the owner**: the charger (USB-A or C, its "Output" line).
 - **Next**: 1. compass: the field strength, away from the PC; 2. fast charging, once the charger is known; 3. sleep on battery.
 
 ## Mobian, 2026-12-25 18:40 +07
