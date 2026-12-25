@@ -1,0 +1,3 @@
+#!/bin/bash
+# Debian's Settings with a Wi-Fi list that notices when the network is connected
+exec "$(dirname "$0")/../rebuild" gnome-control-center 1:48.4-1~deb13u1 "The Wi-Fi list shows the end of connecting."

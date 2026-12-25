@@ -1,0 +1,56 @@
+--- a/panels/network/cc-wifi-connection-list.c
++++ b/panels/network/cc-wifi-connection-list.c
+@@ -507,6 +507,36 @@
+ }
+ 
+ static void
++on_active_connection_state_changed_cb (CcWifiConnectionList *self,
++                                       GParamSpec           *pspec,
++                                       NMActiveConnection   *ac)
++{
++  NMConnection *connection = NM_CONNECTION (nm_active_connection_get_connection (ac));
++  guint idx;
++
++  if (connection &&
++      g_ptr_array_find (self->connections, connection, &idx) &&
++      g_ptr_array_index (self->connections_row, idx))
++    cc_wifi_connection_row_update (g_ptr_array_index (self->connections_row, idx));
++}
++
++/* The rows show the state of the active connection. It changes after the
++ * state of the device, so the last change needs a signal of its own. */
++static void
++watch_active_connection (CcWifiConnectionList *self)
++{
++  NMActiveConnection *ac = nm_device_get_active_connection (NM_DEVICE (self->device));
++
++  if (!ac)
++    return;
++
++  g_signal_handlers_disconnect_by_func (ac, on_active_connection_state_changed_cb, self);
++  g_signal_connect_object (ac, "notify::state",
++                           G_CALLBACK (on_active_connection_state_changed_cb),
++                           self, G_CONNECT_SWAPPED);
++}
++
++static void
+ on_device_state_changed_cb (CcWifiConnectionList *self,
+                             GParamSpec           *pspec,
+                             NMDeviceWifi         *device)
+@@ -515,6 +545,8 @@
+   NMConnection *connection = NULL;
+   guint idx;
+ 
++  watch_active_connection (self);
++
+   ac = nm_device_get_active_connection (NM_DEVICE (self->device));
+   if (ac)
+     connection = NM_CONNECTION (nm_active_connection_get_connection (ac));
+@@ -617,6 +649,7 @@
+   g_signal_connect_object (self->device, "notify::active-access-point",
+                            G_CALLBACK (on_device_active_ap_changed_cb),
+                            self, G_CONNECT_SWAPPED);
++  watch_active_connection (self);
+   on_device_state_changed_cb (self, NULL, self->device);
+ 
+   /* Simulate a change notification on the available connections.
