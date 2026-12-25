@@ -4,6 +4,19 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-25 19:28 +07
+
+- **Kernel r26 runs** since 19:23 (a8cfda144): desktop and USB console in about 40 s, no failed unit, confirmed to the boot loader; r25 is the way back.
+- **The ghost touches are filtered**: in 40 s the chip raised 95 interrupts and one contact reached the desktop, which moved like a finger.
+- **Compass calibration is kept over a restart**: saved at 19:23:44, loaded at the next start, read back the same. The compass itself is not
+  right yet: the hub still reports accuracy 0, and the field reads 1.0 gauss where about 0.45 is expected (magnet or PC nearby, scale, or the
+  calibration not applied: open).
+- **A pulled cable is no problem**: the owner changed the cable (19:22), console and remote control came back by themselves; 33 MB/s to the
+  phone, input limit 2.4 A, the port offers 3 A. The owner uses the new remote control.
+- The display scale is 300 % after every start (`/etc/phosh/phoc.ini`); the owner sets 100 % by hand, the default is theirs to decide.
+- **Waits for the owner**: the charger (USB-A or C, its "Output" line); the default scale.
+- **Next**: 1. compass: the field strength, away from the PC; 2. fast charging, once the charger is known; 3. sleep on battery.
+
 ## Mobian, 2026-12-25 18:40 +07
 
 - **Kernel r26 is installed, not started** (`mobian-a51_20261225103255+3`, `a51-7.3` at a8cfda144): it waits for the owner, a start
