@@ -4,12 +4,12 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-25 09:35 +07 (Claude)
+## State 2026-12-25 09:55 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
   device: never rewrite the root, deliver A/B updates. It runs ~test15 in the Balanced power mode (the owner set it);
-  ~test14 is in the other slot as the way back (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
+  ~test16 is in the other slot, verified, and starts at the next restart (falls back to ~test15 after two tries) (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
 - **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
   --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
   copy /usr/lib/sysupdate.d/{10,11,20}*.transfer to a directory in /run with
