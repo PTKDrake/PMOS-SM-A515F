@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## Mobian, 2026-12-25 16:25 +07
+## Mobian, 2026-12-25 16:30 +07
 
 - **The phone runs Mobian 13** (Debian 13, branch `debian`, directory `debian/`, how it works: `debian/README.md`) since 16:10. The first
   start reached the desktop in 41 s and was confirmed to the boot loader. Same kernel as ~test21 (r24). The owner wants full root and Debian
@@ -16,12 +16,15 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - The microphone and playback: the owner heard their own voice with `mictest`, which makes it louder (16:27).
 - **Not tried on Mobian**: headphones, sleep, the modem (its service is off, as before), playback in Firefox for
   longer, a fallback after a failed start.
-- **postmarketOS is still beside it** (its root around `/mobian`, ~test19 and ~test21). The owner does not need it: delete it after a second good
-  start. The old home directory goes with it.
+- **Second start** at 16:28: 39 s, no failed unit, the entry `a51-uki` wrote was confirmed to the boot loader. The kernel log has one warning not
+  seen at the first start: `drivers/iommu/iommu.c:654 __iommu_probe_device`, from udev loading modules. Not looked into yet.
+- **postmarketOS is deleted from the phone** (16:29): its root and home, and the ~test19 and ~test21 entries. `/mobian` is alone on the root file
+  system; its four /usr and verity partitions (p2 to p5) are left, unused. The test scripts are in
+  `/var/lib/a51-test/from-postmarketos`. What a failed start falls back to is the older Mobian entry (`mobian-a51_20261225090746`), with
+  the same root: a broken root file system has no second system any more.
 - Fixed on the way: the torch lit as a notification light, the on-screen keyboard hidden by the viewer's virtual one, the screen off
   after a minute (now five).
-- **Next**: 1. the second start (it also tries the entry `a51-uki` wrote), then delete postmarketOS; 2. sleep on battery; 3. compass calibration, then
-  USB-PD. Put off by the owner: USB accessories, the SIM.
+- **Next**: 1. the iommu warning; 2. sleep on battery; 3. compass calibration, then USB-PD. Put off by the owner: USB accessories, the SIM.
 
 ## State 2026-12-25 14:42 +07
 
