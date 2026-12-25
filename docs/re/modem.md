@@ -57,3 +57,23 @@ then command 8 every 0.1 s until both channels are open and we send command 2.
 After that it sends messages on ipc0 and ipc1 and, 4 s later, about 60 KB
 on the file channel (rfs0), probably files it wants stored; nothing answers it
 yet. It keeps running, and the RF chip then answers the GNSS receiver (gnss.md).
+
+## What it speaks: Samsung IPC 4
+
+`umts_ipc0` and `umts_ipc1` (one per SIM slot) carry the IPC messages that the free libsamsung-ipc
+(Replicant, GPL-2.0+) knows: length u16, sequence, answered sequence, group, index, type, data. Read-only
+questions on ~test18 (2026-12-25, `logs/test-runs/2026-12-25-nfc-modem/`):
+
+| Message | Answer |
+|---|---|
+| 0x0A01 version, GET 0xff | A515FXXU5GVK6 |
+| 0x0A03 serial number, GET 1 | 17 digits, not all zero; whether it is this phone's is not known, contents not shown |
+| 0x0101, by itself | the modem is up |
+| 0x0507 and 0x0501, by themselves 0.3 s later | a USIM, no PIN wanted, initialised (0x82) |
+| 0x0107 phone state, by itself | 2, "normal": **it leaves flight mode on its own** when it has no NV data |
+
+So whoever starts it must send 0x0107 SET 0x0001 (flight mode) first, or it may look for a network without
+calibration data. No registration message (0x0805) came in 12 s.
+
+https://github.com/manoedinata/libsamsung-ipc at bba6a0d adds what LTE data needed on a sibling (Exynos 7570):
+0x0808 service domain "CS and PS" and 0x0D14, the attach profile. Its author took them from the stock RIL.

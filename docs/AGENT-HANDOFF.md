@@ -39,8 +39,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   picks in the app Dòng sạc, now 2000 mA; from ~test17 on the driver follows the port and the service only sets the level) and
   `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
   remove it when its journal stays empty for some days).
-- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 0d6c405a7, exported
-  into the aport (r20, on ~test18) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
+- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 453deb536, exported
+  into the aport (r21, in ~test19) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
   on an image before ~test2: it panics.
 - **~test8 runs** since 2026-12-24 09:33 (`logs/test-runs/2026-12-24-test8-mfc/`): busy threads go to the A73.
 - **The video codec plays YouTube in Firefox** at 1080p60 on ~test10, as shipped
@@ -72,6 +72,11 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   still the default; with a headset untested, the owner does it later.
 - **Automatic brightness works** in Phosh (checked 2026-12-25 at about 100 lux: 9 to 29 of 255). The setting
   `org.gnome.settings-daemon.plugins.power ambient-enabled` is off, as the owner had it.
+- **NFC**: works from ~test19 on (building since 2026-12-25 11:00, waits for a restart); `nfc-notify` shows tags as notifications. On the running ~test18 it
+  works until the next restart through files in /run and `/etc/dbus-1/system.d/{org.neard,samsung-a51-nfc}.conf`: delete these two once ~test19 runs.
+- **Modem**: it speaks Samsung IPC (re/modem.md). Do not start it again before the owner has decided about the NV data in
+  EFS: without it, it goes to its normal state by itself, uncalibrated. **Waits for the owner.**
+- **Satellite GPS is dropped** by the owner (2026-12-25).
 - **Next**: a long sleep on battery (what it costs per hour). `a51-battlog` (transient) writes /var/lib/a51-test/battlog.txt
   every minute while awake; the owner was asked to unplug the phone for 1 to 2 hours. The picture after the sleeps is normal (owner).
 - **To watch**: one GPU job timeout and one codec lock message in Firefox on ~test12 (same log, "Heat").
