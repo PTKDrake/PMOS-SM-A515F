@@ -1,0 +1,3 @@
+# Whoever may use the screen may turn its touch off and on: the switch in
+# Phosh's panel takes the one input device it can write this to
+ACTION=="add", SUBSYSTEM=="input", KERNEL=="input[0-9]*", ATTR{name}=="mss100", RUN+="/bin/chgrp video /sys%p/inhibited", RUN+="/bin/chmod g+w /sys%p/inhibited"

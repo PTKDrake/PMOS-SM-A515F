@@ -1,0 +1,305 @@
+Description: A switch for the touchscreen in the panel
+ It inhibits the input device. The touch comes back when the display goes off, so that
+ the power key is a way out.
+Forwarded: no
+---
+diff --color -ruN a/src/meson.build b/src/meson.build
+--- a/src/meson.build	2026-12-25 21:09:37.187914675 +0700
++++ b/src/meson.build	2026-12-25 21:09:37.213064914 +0700
+@@ -350,6 +350,7 @@
+   'toplevel-manager.h',
+   'toplevel-thumbnail.h',
+   'torch-info.h',
++  'touch-info.h',
+   'torch-manager.h',
+   'toplevel.h',
+   'wifi-status-page.h',
+@@ -419,6 +420,7 @@
+   'toplevel-manager.c',
+   'toplevel-thumbnail.c',
+   'torch-info.c',
++  'touch-info.c',
+   'torch-manager.c',
+   'toplevel.c',
+   'wwan-info.c',
+diff --color -ruN a/src/quick-settings.c b/src/quick-settings.c
+--- a/src/quick-settings.c	2026-12-25 21:09:37.178591846 +0700
++++ b/src/quick-settings.c	2026-12-25 21:09:37.212934159 +0700
+@@ -17,6 +17,7 @@
+ #include "quick-setting.h"
+ #include "quick-settings-box.h"
+ #include "shell-priv.h"
++#include "touch-info.h"
+ #include "wifi-status-page.h"
+ 
+ #define CUSTOM_QUICK_SETTINGS_SCHEMA "sm.puri.phosh.plugins"
+@@ -187,6 +188,13 @@
+ 
+ 
+ static void
++on_touch_clicked (PhoshQuickSettings *self, PhoshQuickSetting *child)
++{
++  phosh_touch_info_toggle (PHOSH_TOUCH_INFO (phosh_quick_setting_get_status_icon (child)));
++}
++
++
++static void
+ on_docked_clicked (PhoshQuickSettings *self, PhoshQuickSetting *child)
+ {
+   PhoshShell *shell = phosh_shell_get_default ();
+@@ -275,6 +283,7 @@
+   g_type_ensure (PHOSH_TYPE_QUICK_SETTINGS_BOX);
+   g_type_ensure (PHOSH_TYPE_QUICK_SETTING);
+ 
++  g_type_ensure (PHOSH_TYPE_TOUCH_INFO);
+   g_type_ensure (PHOSH_TYPE_BT_STATUS_PAGE);
+   g_type_ensure (PHOSH_TYPE_WIFI_STATUS_PAGE);
+ 
+@@ -291,6 +300,7 @@
+   gtk_widget_class_bind_template_callback (widget_class, on_rotate_long_pressed);
+   gtk_widget_class_bind_template_callback (widget_class, on_feedback_clicked);
+   gtk_widget_class_bind_template_callback (widget_class, on_torch_clicked);
++  gtk_widget_class_bind_template_callback (widget_class, on_touch_clicked);
+   gtk_widget_class_bind_template_callback (widget_class, on_docked_clicked);
+   gtk_widget_class_bind_template_callback (widget_class, on_vpn_clicked);
+ }
+diff --color -ruN a/src/touch-info.c b/src/touch-info.c
+--- a/src/touch-info.c	1970-01-01 08:00:00.000000000 +0800
++++ b/src/touch-info.c	2026-12-25 21:09:37.212980967 +0700
+@@ -0,0 +1,184 @@
++/*
++ * Copyright (C) 2026 The Phosh Developers
++ *
++ * SPDX-License-Identifier: GPL-3.0-or-later
++ */
++
++#define G_LOG_DOMAIN "phosh-touch-info"
++
++#include "phosh-config.h"
++
++#include "shell-priv.h"
++#include "touch-info.h"
++
++#include <glib/gi18n.h>
++
++#include <errno.h>
++#include <fcntl.h>
++#include <unistd.h>
++
++#define INPUT_DIR "/sys/class/input"
++
++/**
++ * PhoshTouchInfo:
++ *
++ * Shows whether the touchscreen is on and turns it off and on.
++ *
++ * The input device is inhibited in the kernel. The system says which one is
++ * the touchscreen by letting us write to it. As nobody could turn it on by
++ * touch again, it comes back when the display goes off, thus with the power
++ * key, and when the shell starts.
++ */
++
++enum {
++  PROP_0,
++  PROP_ENABLED,
++  PROP_PRESENT,
++  PROP_LAST_PROP
++};
++static GParamSpec *props[PROP_LAST_PROP];
++
++struct _PhoshTouchInfo {
++  PhoshStatusIcon parent;
++
++  char           *path;
++  gboolean        enabled;
++};
++G_DEFINE_TYPE (PhoshTouchInfo, phosh_touch_info, PHOSH_TYPE_STATUS_ICON)
++
++
++static char *
++find_touchscreen (void)
++{
++  g_autoptr (GDir) dir = g_dir_open (INPUT_DIR, 0, NULL);
++  const char *name;
++
++  while (dir && (name = g_dir_read_name (dir))) {
++    g_autofree char *path = g_build_filename (INPUT_DIR, name, "inhibited", NULL);
++
++    if (g_str_has_prefix (name, "input") && access (path, W_OK) == 0)
++      return g_steal_pointer (&path);
++  }
++
++  return NULL;
++}
++
++
++static void
++set_enabled (PhoshTouchInfo *self, gboolean enabled)
++{
++  const char *value = enabled ? "0" : "1";
++  int fd;
++
++  if (!self->path)
++    return;
++
++  /* g_file_set_contents () would want to replace the file */
++  fd = open (self->path, O_WRONLY | O_CLOEXEC);
++  if (fd < 0 || write (fd, value, 1) != 1) {
++    g_warning ("Failed to turn the touchscreen %s: %s", enabled ? "on" : "off", g_strerror (errno));
++    enabled = self->enabled;
++  }
++  if (fd >= 0)
++    close (fd);
++
++  phosh_status_icon_set_icon_name (PHOSH_STATUS_ICON (self),
++                                   enabled ? "input-touchpad-symbolic" : "touchpad-disabled-symbolic");
++  phosh_status_icon_set_info (PHOSH_STATUS_ICON (self), enabled ? _("Touch on") : _("Touch off"));
++
++  if (self->enabled == enabled)
++    return;
++
++  self->enabled = enabled;
++  g_object_notify_by_pspec (G_OBJECT (self), props[PROP_ENABLED]);
++}
++
++
++static void
++on_shell_state_changed (PhoshTouchInfo *self)
++{
++  if (!self->enabled && phosh_shell_get_state (phosh_shell_get_default ()) & PHOSH_STATE_BLANKED)
++    set_enabled (self, TRUE);
++}
++
++
++static void
++phosh_touch_info_get_property (GObject *object, guint property_id, GValue *value, GParamSpec *pspec)
++{
++  PhoshTouchInfo *self = PHOSH_TOUCH_INFO (object);
++
++  switch (property_id) {
++  case PROP_ENABLED:
++    g_value_set_boolean (value, self->enabled);
++    break;
++  case PROP_PRESENT:
++    g_value_set_boolean (value, self->path != NULL);
++    break;
++  default:
++    G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
++    break;
++  }
++}
++
++
++static void
++phosh_touch_info_constructed (GObject *object)
++{
++  PhoshTouchInfo *self = PHOSH_TOUCH_INFO (object);
++
++  G_OBJECT_CLASS (phosh_touch_info_parent_class)->constructed (object);
++
++  self->path = find_touchscreen ();
++  set_enabled (self, TRUE);
++
++  g_signal_connect_object (phosh_shell_get_default (), "notify::shell-state",
++                           G_CALLBACK (on_shell_state_changed), self, G_CONNECT_SWAPPED);
++}
++
++
++static void
++phosh_touch_info_finalize (GObject *object)
++{
++  g_free (PHOSH_TOUCH_INFO (object)->path);
++
++  G_OBJECT_CLASS (phosh_touch_info_parent_class)->finalize (object);
++}
++
++
++static void
++phosh_touch_info_class_init (PhoshTouchInfoClass *klass)
++{
++  GObjectClass *object_class = G_OBJECT_CLASS (klass);
++
++  object_class->constructed = phosh_touch_info_constructed;
++  object_class->finalize = phosh_touch_info_finalize;
++  object_class->get_property = phosh_touch_info_get_property;
++
++  gtk_widget_class_set_css_name (GTK_WIDGET_CLASS (klass), "phosh-touch-info");
++
++  props[PROP_ENABLED] =
++    g_param_spec_boolean ("enabled", "", "",
++                          FALSE,
++                          G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY);
++  props[PROP_PRESENT] =
++    g_param_spec_boolean ("present", "", "",
++                          FALSE,
++                          G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
++
++  g_object_class_install_properties (object_class, PROP_LAST_PROP, props);
++}
++
++
++static void
++phosh_touch_info_init (PhoshTouchInfo *self)
++{
++}
++
++
++void
++phosh_touch_info_toggle (PhoshTouchInfo *self)
++{
++  g_return_if_fail (PHOSH_IS_TOUCH_INFO (self));
++
++  set_enabled (self, !self->enabled);
++}
+diff --color -ruN a/src/touch-info.h b/src/touch-info.h
+--- a/src/touch-info.h	1970-01-01 08:00:00.000000000 +0800
++++ b/src/touch-info.h	2026-12-25 21:09:37.213023937 +0700
+@@ -0,0 +1,20 @@
++/*
++ * Copyright (C) 2026 The Phosh Developers
++ *
++ * SPDX-License-Identifier: GPL-3.0-or-later
++ */
++
++#pragma once
++
++#include <gtk/gtk.h>
++#include "status-icon.h"
++
++G_BEGIN_DECLS
++
++#define PHOSH_TYPE_TOUCH_INFO (phosh_touch_info_get_type ())
++
++G_DECLARE_FINAL_TYPE (PhoshTouchInfo, phosh_touch_info, PHOSH, TOUCH_INFO, PhoshStatusIcon)
++
++void phosh_touch_info_toggle (PhoshTouchInfo *self);
++
++G_END_DECLS
+diff --color -ruN a/src/ui/quick-settings.ui b/src/ui/quick-settings.ui
+--- a/src/ui/quick-settings.ui	2026-12-25 21:09:37.184638555 +0700
++++ b/src/ui/quick-settings.ui	2026-12-25 21:09:37.210459750 +0700
+@@ -78,6 +78,13 @@
+         </child>
+         <child>
+           <object class="PhoshQuickSetting">
++            <property name="visible" bind-source="touchinfo" bind-property="present" bind-flags="sync-create"/>
++            <property name="status-icon">touchinfo</property>
++            <signal name="clicked" handler="on_touch_clicked" object="PhoshQuickSettings" swapped="yes"/>
++          </object>
++        </child>
++        <child>
++          <object class="PhoshQuickSetting">
+             <property name="visible" bind-source="dockedinfo" bind-property="present" bind-flags="sync-create"/>
+             <property name="status-icon">dockedinfo</property>
+             <property name="long-press-action-name">settings.launch-panel</property>
+@@ -125,6 +132,10 @@
+     <property name="visible">1</property>
+     <property name="icon-size">1</property>
+   </object>
++  <object class="PhoshTouchInfo" id="touchinfo">
++    <property name="visible">1</property>
++    <property name="icon-size">1</property>
++  </object>
+   <object class="PhoshDockedInfo" id="dockedinfo">
+     <property name="visible">1</property>
+     <property name="icon-size">1</property>
