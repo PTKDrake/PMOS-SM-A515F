@@ -1,8 +1,15 @@
 #!/bin/sh
-# records five seconds, then plays them back; the recording is deleted
+# records five seconds, then plays them back, made louder; the recording is
+# deleted
 f=$(mktemp --suffix=.wav)
-trap 'rm -f "$f"' EXIT
+g=$(mktemp --suffix=.wav)
+trap 'rm -f "$f" "$g"' EXIT
 echo "Speak, recording for 5 seconds..."
 timeout 5 pw-record --channels 1 "$f"
+# the first half second has the click of the microphone turning on
+level=$(ffmpeg -hide_banner -ss 0.5 -i "$f" -af volumedetect -f null - 2>&1 |
+	sed -n 's/.*\(mean_volume\|max_volume\): //p' | paste -sd' ')
+echo "Level, mean and peak: $level"
+ffmpeg -v error -ss 0.5 -i "$f" -af highpass=f=100,loudnorm=I=-14 -ar 48000 -y "$g"
 echo "Playing it back"
-pw-play "$f"
+pw-play "$g"

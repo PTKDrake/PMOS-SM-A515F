@@ -13,7 +13,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   tone the owner heard), the four sensors, the charger's state, the USB console, the viewer on the PC (`a51-cast`, rebuilt for glibc). The
   codec: H.264, HEVC, VP8 and VP9 give the same frames as the CPU (200 each), and Firefox decodes 1080p60 H.264 through it.
 - NFC works too (the owner, 16:23). The clock keeps clear of the camera since 16:24: Debian's gmobile looks for panels in another resource path.
-- **Not tried on Mobian**: microphone, headphones, sleep, the modem (its service is off, as before), playback in Firefox for
+- The microphone and playback: the owner heard their own voice with `mictest`, which makes it louder (16:27).
+- **Not tried on Mobian**: headphones, sleep, the modem (its service is off, as before), playback in Firefox for
   longer, a fallback after a failed start.
 - **postmarketOS is still beside it** (its root around `/mobian`, ~test19 and ~test21). The owner does not need it: delete it after a second good
   start. The old home directory goes with it.
