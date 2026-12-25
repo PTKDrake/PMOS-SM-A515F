@@ -4,6 +4,13 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-25 20:30 +07
+
+- **r28 runs and is confirmed**; r26 is the way back. Seen on the screen: the settings button opens Settings, Orchis in the panel, the overview and
+  Settings; the scale (300 %) and the direction came back after a real restart. Waits for the owner: a keyboard or mouse on the port.
+- The display logs `swiotlb buffer is full` a few times (2026-12-25 20:25, r28); nothing seen on the screen, not looked into.
+- The owner asked for a better home screen and app switcher; the choice between changing Phosh's and another shell is with them.
+
 ## Mobian, 2026-12-25 20:25 +07
 
 - **Installed, not started: kernel r28** (`mobian-a51_20261225132144+3`, `a51-7.3` at ac4f90e14) and phosh a51.2; r26 runs and is the way back. The
