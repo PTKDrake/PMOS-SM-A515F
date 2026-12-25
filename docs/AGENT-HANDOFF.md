@@ -22,8 +22,12 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   owner's wish while the port is developed; `[initial_session]` in `/etc/phrog/greetd-config.toml`)
   and Phosh starts unlocked (`/etc/systemd/user/mobi.phosh.Shell.service.d/50-unlocked.conf`): it starts without any password, seen at 15:01.
   In the device package r8 (on ~test13 and later), not tried: the greeter's 5 s wait after a login.
-- **The disk seems to open without anyone typing a passphrase** (same place); docs/INSTALL.md says it is asked
-  at every start. To find out: what the root key is, and what the first start should do about it.
+- **The disk opens with an empty passphrase** (checked 2026-12-25), so the encryption protects nothing yet. systemd-repart
+  makes the root with an empty key (`Encrypt=key-file`, no key given), and the first-start wizard
+  (`systemd-cryptenroll-firstboot.service`, `--prompt-suppress=password`) counts that key as a password and never asks:
+  its first start took no time (journal, 2026-12-23 08:51:29). The owner wants no password while the port is
+  developed. To fix before publishing (PLAN.md); to set one by hand, not tried:
+  `systemd-cryptenroll --password --wipe-slot=empty /dev/disk/by-partlabel/pmOS_root`.
 - **Reach it**: root shell over USB, telnet port 2323 at
   `fe80::57:aff:fe00:1%<ifIndex>` from Windows (the index changes). After a crash
   the next start is the bring-up Linux (port 23, pstore readable there), the
@@ -32,11 +36,11 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   and control from the PC, sources in `build/work/a51cast`, not in git),
   `gnss/` (gpsd and its test scripts, started by hand), `modem/` (`start.sh`, `hold.py`), `a51-usb-current.service` (sets the charger's input limit to what the USB-C
   port offers, up to 2400 mA, and the charge current to the level the owner
-  picks in the app Dòng sạc, now 2000 mA; goes once the driver reads the CC status itself) and
+  picks in the app Dòng sạc, now 2000 mA; from ~test17 on the driver follows the port and the service only sets the level) and
   `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
   remove it when its journal stays empty for some days).
-- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 6f134708a, exported
-  into the aport (r18, on ~test16) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
+- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD ae30d5d68, exported
+  into the aport (r19, on ~test17) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
   on an image before ~test2: it panics.
 - **~test8 runs** since 2026-12-24 09:33 (`logs/test-runs/2026-12-24-test8-mfc/`): busy threads go to the A73.
 - **The video codec plays YouTube in Firefox** at 1080p60 on ~test10, as shipped
@@ -60,6 +64,9 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   system time from that clock 4 s after the start; the SoC's own RTC is off there. Before a sleep test load
   `/var/lib/a51-test/wdtkeep.ko` (source `build/work/wdtkeep`) and raise systemd's watchdog to 70 s: it then
   counts on in the sleep and a hang resets the phone.
+- **~test17** (built 2026-12-25, waits for a restart): the charger reads the USB-C port's offer itself (sm5713_typec, read 3 A
+  as a module on ~test16), the PMIC rails are set in 1 s instead of 2.9 s, so the GPU comes up earlier. To check: input limit
+  2400 mA on the PC port, the rail lines in dmesg.
 - **Next**: a long sleep on battery (what it costs per hour). `a51-battlog` (transient) writes /var/lib/a51-test/battlog.txt
   every minute while awake; the owner was asked to unplug the phone for 1 to 2 hours. The picture after the sleeps is normal (owner).
 - **To watch**: one GPU job timeout and one codec lock message in Firefox on ~test12 (same log, "Heat").

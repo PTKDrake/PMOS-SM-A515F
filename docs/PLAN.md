@@ -126,6 +126,9 @@ UAIF1 (ours is on UAIF2).
 Phases 1 to 7 are done: Duranium runs from userdata and took an A/B update
 (2026-12-23, STATUS.md).
 
+0. Before publishing: ask for a disk passphrase at the first start. Now the root opens with an empty one
+   and docs/INSTALL.md promises otherwise (AGENT-HANDOFF.md). The fix belongs in the image recipe
+   (the wizard skips when a password slot exists, and the empty one counts).
 1. Publish: the owner decides about the signing key as a repository secret and
    the first push of `pmos/**` (it makes CI build and publish dev images).
    Until then updates come from local files.

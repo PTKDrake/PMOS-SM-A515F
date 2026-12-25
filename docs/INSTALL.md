@@ -158,6 +158,8 @@ back and starts Android exactly as it was, with apps and data.
 5. First start, 5-10 minutes: U-Boot, systemd-boot, the postmarketOS logo.
    The first start creates the encrypted root partition. Then choose your
    **disk passphrase** (asked at every start) and your user.
+   **Not yet on the A51**: nothing asks for the passphrase, and the disk opens
+   with an empty one (AGENT-HANDOFF.md).
 
 `<Wi-Fi, Bluetooth and audio>` need the vendor firmware: the installer puts
 it on the image's boot partition (`/boot/<device id>-firmware.tar.zst`) and
