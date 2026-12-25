@@ -1,4 +1,5 @@
 #!/bin/bash
 # Debian's phosh with a home bar that a finger hits at any scale and a way
-# from the panel to Settings
-exec "$(dirname "$0")/../rebuild" phosh 0.46.0-3+deb13u1 "A taller home bar at low scales, a settings button in the panel." 2
+# from the panel to Settings, an app switcher and a home screen with a dock, and
+# the use of resources in the panel
+exec "$(dirname "$0")/../rebuild" phosh 0.46.0-3+deb13u1 "A taller home bar, a settings button and the use of resources in the panel, an app switcher and a home screen with a dock." 3

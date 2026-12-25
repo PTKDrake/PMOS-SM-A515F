@@ -1,0 +1,1329 @@
+Description: An app switcher and a home screen of their own, a dock, and a bar that shows the use of resources
+ The overview held the running apps and the app grid at once, each in too little
+ room. They are two pages now, above a dock with the favorites. The panel shows the
+ load of the processor, memory, temperature and storage.
+Forwarded: no
+---
+diff --color -ruN a/src/activity.c b/src/activity.c
+--- a/src/activity.c	2026-12-25 20:37:29.554948824 +0700
++++ b/src/activity.c	2026-12-25 20:37:29.613033178 +0700
+@@ -28,6 +28,7 @@
+ 
+ /* Icons actually sized according to the pixel-size set in the template */
+ #define ACTIVITY_ICON_SIZE -1
++#define PREVIEW_RADIUS 18
+ 
+ enum {
+   CLICKED,
+@@ -54,6 +55,7 @@
+ {
+   GtkWidget *swipe_bin;
+   GtkWidget *icon;
++  GtkWidget *name;
+   GtkWidget *box;
+   GtkWidget *revealer_close;
+   GtkWidget *revealer_unfullscreen;
+@@ -266,7 +268,7 @@
+ static gboolean
+ draw_cb (PhoshActivity *self, cairo_t *cairo, GtkDrawingArea *area)
+ {
+-  int width, height, image_width, image_height, x, y = 0;
++  int width, height, image_width, image_height, radius, x, y = 0;
+   float scale;
+   PhoshActivityPrivate *priv;
+   GtkStyleContext *context;
+@@ -285,6 +287,16 @@
+   image_width = cairo_image_surface_get_width (priv->surface);
+   image_height = cairo_image_surface_get_height (priv->surface);
+ 
++  /* Round corners, for the picture as well */
++  radius = MIN (PREVIEW_RADIUS, MIN (width, height) / 2);
++  cairo_new_sub_path (cairo);
++  cairo_arc (cairo, width - radius, radius, radius, -G_PI_2, 0);
++  cairo_arc (cairo, width - radius, height - radius, radius, 0, G_PI_2);
++  cairo_arc (cairo, radius, height - radius, radius, G_PI_2, G_PI);
++  cairo_arc (cairo, radius, radius, radius, G_PI, 3 * G_PI_2);
++  cairo_close_path (cairo);
++  cairo_clip (cairo);
++
+   gtk_render_background (context, cairo, 0, 0, width, height);
+ 
+   scale = get_scale (self);
+@@ -332,6 +344,9 @@
+       icon = g_app_info_get_icon (G_APP_INFO (app_info));
+   }
+ 
++  gtk_label_set_label (GTK_LABEL (priv->name),
++                       app_info ? g_app_info_get_name (G_APP_INFO (app_info)) : priv->app_id);
++
+   if (icon) {
+     gtk_image_set_from_gicon (GTK_IMAGE (priv->icon), icon, ACTIVITY_ICON_SIZE);
+   } else {
+@@ -685,6 +700,7 @@
+   gtk_widget_class_bind_template_child_private (widget_class, PhoshActivity, preview);
+   gtk_widget_class_bind_template_child_private (widget_class, PhoshActivity, swipe_bin);
+   gtk_widget_class_bind_template_child_private (widget_class, PhoshActivity, icon);
++  gtk_widget_class_bind_template_child_private (widget_class, PhoshActivity, name);
+   gtk_widget_class_bind_template_child_private (widget_class, PhoshActivity, box);
+   gtk_widget_class_bind_template_child_private (widget_class, PhoshActivity, revealer_close);
+   gtk_widget_class_bind_template_child_private (widget_class, PhoshActivity, revealer_unfullscreen);
+diff --color -ruN a/src/app-grid.c b/src/app-grid.c
+--- a/src/app-grid.c	2026-12-25 20:37:29.581438190 +0700
++++ b/src/app-grid.c	2026-12-25 20:37:29.612902454 +0700
+@@ -47,8 +47,6 @@
+   GtkWidget *deck;
+   GtkWidget *search;
+   GtkWidget *apps;
+-  GtkWidget *favs;
+-  GtkWidget *favs_revealer;
+   GtkWidget *scrolled_window;
+   GtkWidget *btn_adaptive;
+   GtkWidget *btn_adaptive_img;
+@@ -362,34 +360,6 @@
+ }
+ 
+ 
+-static GtkWidget *
+-create_favorite_launcher (gpointer item,
+-                          gpointer self)
+-{
+-  GtkWidget *btn = phosh_app_grid_button_new_favorite (G_APP_INFO (item));
+-
+-  g_signal_connect (btn, "app-launched",
+-                    G_CALLBACK (app_launched_cb), self);
+-
+-  gtk_widget_set_visible (btn, TRUE);
+-
+-  return btn;
+-}
+-
+-static void
+-toggle_favorites_revealer (PhoshAppGrid *self)
+-{
+-  PhoshAppGridPrivate *priv = phosh_app_grid_get_instance_private (self);
+-  PhoshFavoriteListModel *favorites = phosh_favorite_list_model_get_default ();
+-
+-  /* Hide favorites when there are none or a search is in progress */
+-  gboolean criteria = (g_list_model_get_n_items (G_LIST_MODEL (favorites)) == 0) ||
+-    !gm_str_is_null_or_empty (priv->search_string);
+-
+-  gtk_revealer_set_reveal_child (GTK_REVEALER (priv->favs_revealer), !criteria);
+-}
+-
+-
+ static void
+ favorites_changed (GListModel   *list,
+                    guint         position,
+@@ -399,8 +369,6 @@
+ {
+   PhoshAppGridPrivate *priv = phosh_app_grid_get_instance_private (self);
+ 
+-  toggle_favorites_revealer (self);
+-
+   /* We don't show favorites in the main list, filter them out */
+   gtk_filter_list_model_refilter (priv->model);
+ }
+@@ -440,9 +408,6 @@
+ 
+   favorites = phosh_favorite_list_model_get_default ();
+ 
+-  gtk_flow_box_bind_model (GTK_FLOW_BOX (priv->favs),
+-                           G_LIST_MODEL (favorites),
+-                           create_favorite_launcher, self, NULL);
+   g_signal_connect (favorites,
+                     "items-changed",
+                     G_CALLBACK (favorites_changed),
+@@ -476,8 +441,6 @@
+                                   G_ACTION_GROUP (priv->actions));
+   action = (GAction*) g_property_action_new ("filter-adaptive", self, "filter-adaptive");
+   g_action_map_add_action (G_ACTION_MAP (priv->actions), action);
+-
+-  toggle_favorites_revealer (self);
+ }
+ 
+ 
+@@ -543,7 +506,6 @@
+                                     ACTIVE_SEARCH_CLASS);
+   }
+ 
+-  toggle_favorites_revealer (self);
+   gtk_filter_list_model_refilter (priv->model);
+ 
+   priv->debounce = 0;
+@@ -727,8 +689,6 @@
+   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, btn_adaptive_lbl);
+   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, deck);
+   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, empty_folder_label);
+-  gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, favs);
+-  gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, favs_revealer);
+   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, folder_apps);
+   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, folder_name_btn);
+   gtk_widget_class_bind_template_child_private (widget_class, PhoshAppGrid, folder_name_img);
+@@ -795,6 +755,31 @@
+ }
+ 
+ 
++/* As phosh_app_grid_focus_search () but goes on after what is typed already */
++void
++phosh_app_grid_focus_search_end (PhoshAppGrid *self)
++{
++  PhoshAppGridPrivate *priv;
++
++  g_return_if_fail (PHOSH_IS_APP_GRID (self));
++  priv = phosh_app_grid_get_instance_private (self);
++  gtk_entry_grab_focus_without_selecting (GTK_ENTRY (priv->search));
++  gtk_editable_set_position (GTK_EDITABLE (priv->search), -1);
++}
++
++
++/* The height of the search bar and the space around it */
++int
++phosh_app_grid_get_search_height (PhoshAppGrid *self)
++{
++  PhoshAppGridPrivate *priv;
++
++  g_return_val_if_fail (PHOSH_IS_APP_GRID (self), 0);
++  priv = phosh_app_grid_get_instance_private (self);
++  return gtk_widget_get_allocated_height (gtk_widget_get_parent (priv->search));
++}
++
++
+ gboolean
+ phosh_app_grid_handle_search (PhoshAppGrid *self, GdkEvent *event)
+ {
+diff --color -ruN a/src/app-grid.h b/src/app-grid.h
+--- a/src/app-grid.h	2026-12-25 20:37:29.555670664 +0700
++++ b/src/app-grid.h	2026-12-25 20:37:29.612951966 +0700
+@@ -27,6 +27,8 @@
+ GtkWidget *phosh_app_grid_new (void);
+ void       phosh_app_grid_reset (PhoshAppGrid *self);
+ void       phosh_app_grid_focus_search (PhoshAppGrid *self);
++void       phosh_app_grid_focus_search_end (PhoshAppGrid *self);
++int        phosh_app_grid_get_search_height (PhoshAppGrid *self);
+ gboolean   phosh_app_grid_handle_search (PhoshAppGrid *self, GdkEvent *event);
+ void       phosh_app_grid_set_filter_adaptive (PhoshAppGrid *self, gboolean enable);
+ 
+diff --color -ruN a/src/home.c b/src/home.c
+--- a/src/home.c	2026-12-25 20:37:29.581623246 +0700
++++ b/src/home.c	2026-12-25 20:37:29.612838594 +0700
+@@ -159,7 +159,6 @@
+ {
+   gboolean success;
+   gint handle = 0;
+-  PhoshAppGrid *app_grid;
+   PhoshDragSurfaceDragMode drag_mode = PHOSH_DRAG_SURFACE_DRAG_MODE_HANDLE;
+   PhoshDragSurfaceState drag_state = phosh_drag_surface_get_drag_state (PHOSH_DRAG_SURFACE (self));
+ 
+@@ -174,14 +173,14 @@
+   phosh_drag_surface_set_drag_mode (PHOSH_DRAG_SURFACE (self), drag_mode);
+ 
+   /* Update handle size */
+-  app_grid = phosh_overview_get_app_grid (PHOSH_OVERVIEW (self->overview));
+-  success = gtk_widget_translate_coordinates (GTK_WIDGET (app_grid),
++  success = gtk_widget_translate_coordinates (self->overview,
+                                               GTK_WIDGET (self),
+                                               0, 0, NULL, &handle);
+   if (!success) {
+     g_warning ("Failed to get handle position");
+     handle = PHOSH_HOME_BAR_HEIGHT;
+   }
++  handle += phosh_overview_get_drag_handle (PHOSH_OVERVIEW (self->overview));
+ 
+   g_debug ("Drag Handle: %d", handle);
+   phosh_drag_surface_set_drag_handle (PHOSH_DRAG_SURFACE (self), handle);
+diff --color -ruN a/src/meson.build b/src/meson.build
+--- a/src/meson.build	2026-12-25 20:37:29.565926584 +0700
++++ b/src/meson.build	2026-12-25 20:37:29.613126784 +0700
+@@ -187,6 +187,7 @@
+   'vpn-info.h',
+   'vpn-manager.h',
+   'quick-settings-box.h',
++  'resource-bar.h',
+   'phosh-wayland.h',
+   'swipe-away-bin.h',
+   'util.h',
+@@ -252,6 +253,7 @@
+   'power-menu.c',
+   'power-menu-manager.c',
+   'quick-settings-box.c',
++  'resource-bar.c',
+   'quick-settings.c',
+   'revealer.c',
+   'status-icon.c',
+diff --color -ruN a/src/overview.c b/src/overview.c
+--- a/src/overview.c	2026-12-25 20:37:29.569043286 +0700
++++ b/src/overview.c	2026-12-25 20:37:29.612695777 +0700
+@@ -13,6 +13,7 @@
+ #include "activity.h"
+ #include "app-grid-button.h"
+ #include "app-grid.h"
++#include "favorite-list-model.h"
+ #include "overview.h"
+ #include "wlr-screencopy-unstable-v1-client-protocol.h"
+ #include "phosh-private-client-protocol.h"
+@@ -28,14 +29,24 @@
+ 
+ #define OVERVIEW_ICON_SIZE 64
+ 
++/* In the dock at the bottom */
++#define DOCK_ICON_SIZE 44
++#define DOCK_BUTTON_SIZE 56
++#define DOCK_SWIPE_VELOCITY 200
++
++#define PAGE_RUNNING "running"
++#define PAGE_APPS "apps"
++
+ /**
+  * PhoshOverview:
+  *
+  * The overview shows running apps and the app grid to launch new
+  * applications.
+  *
+- * The #PhoshOverview shows running apps (#PhoshActivity) and
+- * the app grid (#PhoshAppGrid) to launch new applications.
++ * The #PhoshOverview shows running apps (#PhoshActivity) on one page
++ * and the app grid (#PhoshAppGrid) to launch new applications on
++ * another. The favorites are in a dock below both. It opens with the
++ * running apps when there are any.
+  */
+ 
+ enum {
+@@ -50,6 +61,7 @@
+ enum {
+   PROP_0,
+   PROP_HAS_ACTIVITIES,
++  PROP_SHOWS_APPS,
+   LAST_PROP,
+ };
+ static GParamSpec *props[LAST_PROP];
+@@ -62,6 +74,16 @@
+   GtkWidget *app_grid;
+   PhoshActivity *activity;
+ 
++  /* The two pages and the dock below them */
++  GtkWidget  *pages;
++  GtkWidget  *btn_pages;
++  GtkWidget  *img_pages;
++  GtkWidget  *btn_close_all;
++  GtkWidget  *dock;
++  GtkWidget  *favs;
++  GtkGesture *dock_swipe;
++  gboolean    shows_apps;
++
+   int       has_activities;
+ } PhoshOverviewPrivate;
+ 
+@@ -87,6 +109,9 @@
+   case PROP_HAS_ACTIVITIES:
+     g_value_set_boolean (value, priv->has_activities);
+     break;
++  case PROP_SHOWS_APPS:
++    g_value_set_boolean (value, priv->shows_apps);
++    break;
+   default:
+     G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
+     break;
+@@ -94,6 +119,62 @@
+ }
+ 
+ 
++static void
++show_page (PhoshOverview *self, gboolean apps, gboolean animate)
++{
++  PhoshOverviewPrivate *priv = phosh_overview_get_instance_private (self);
++  GtkStackTransitionType transition = GTK_STACK_TRANSITION_TYPE_NONE;
++
++  /* There is nothing to see on the other page */
++  apps = apps || !priv->has_activities;
++
++  gtk_widget_set_visible (priv->btn_pages, priv->has_activities);
++  gtk_widget_set_visible (priv->btn_close_all, !apps);
++  gtk_image_set_from_icon_name (GTK_IMAGE (priv->img_pages),
++                                apps ? "view-paged-symbolic" : "view-app-grid-symbolic",
++                                GTK_ICON_SIZE_BUTTON);
++
++  if (priv->shows_apps == apps)
++    return;
++  priv->shows_apps = apps;
++
++  /* The stack hands the focus to the new page, where the search would get it and bring up the OSK */
++  if (gtk_container_get_focus_child (GTK_CONTAINER (priv->pages))) {
++    GtkWidget *toplevel = gtk_widget_get_toplevel (GTK_WIDGET (self));
++
++    if (GTK_IS_WINDOW (toplevel))
++      gtk_window_set_focus (GTK_WINDOW (toplevel), NULL);
++  }
++
++  if (animate)
++    transition = apps ? GTK_STACK_TRANSITION_TYPE_SLIDE_UP : GTK_STACK_TRANSITION_TYPE_SLIDE_DOWN;
++  gtk_stack_set_visible_child_full (GTK_STACK (priv->pages), apps ? PAGE_APPS : PAGE_RUNNING, transition);
++
++  g_object_notify_by_pspec (G_OBJECT (self), props[PROP_SHOWS_APPS]);
++}
++
++
++static void
++on_pages_clicked (PhoshOverview *self)
++{
++  PhoshOverviewPrivate *priv = phosh_overview_get_instance_private (self);
++
++  show_page (self, !priv->shows_apps, TRUE);
++}
++
++
++static void
++on_dock_swipe (PhoshOverview *self, double velocity_x, double velocity_y, GtkGesture *gesture)
++{
++  if (ABS (velocity_y) < DOCK_SWIPE_VELOCITY || ABS (velocity_y) < ABS (velocity_x))
++    return;
++
++  /* The button the swipe started on isn't meant */
++  gtk_gesture_set_state (gesture, GTK_EVENT_SEQUENCE_CLAIMED);
++  show_page (self, velocity_y < 0, TRUE);
++}
++
++
+ static PhoshToplevel *
+ get_toplevel_from_activity (PhoshActivity *activity)
+ {
+@@ -178,6 +259,20 @@
+ 
+ 
+ static void
++on_close_all_clicked (PhoshOverview *self)
++{
++  PhoshOverviewPrivate *priv = phosh_overview_get_instance_private (self);
++  g_autoptr (GList) children = NULL;
++
++  children = gtk_container_get_children (GTK_CONTAINER (priv->carousel_running_activities));
++  for (GList *l = children; l; l = l->next)
++    phosh_toplevel_close (get_toplevel_from_activity (PHOSH_ACTIVITY (l->data)));
++
++  phosh_trigger_feedback ("window-close");
++}
++
++
++static void
+ on_activity_fullscreened (PhoshOverview *self, gboolean fullscreen, PhoshActivity *activity)
+ {
+   PhoshToplevel *toplevel;
+@@ -379,8 +474,7 @@
+   priv = phosh_overview_get_instance_private (self);
+ 
+   priv->has_activities = !!toplevels_num;
+-  if (toplevels_num == 0)
+-    gtk_widget_set_visible (priv->carousel_running_activities, FALSE);
++  show_page (self, FALSE, FALSE);
+ 
+   for (guint i = 0; i < toplevels_num; i++) {
+     PhoshToplevel *toplevel = phosh_toplevel_manager_get_toplevel (toplevel_manager, i);
+@@ -439,7 +533,7 @@
+     return;
+ 
+   priv->has_activities = has_activities;
+-  gtk_widget_set_visible (priv->carousel_running_activities, has_activities);
++  show_page (self, FALSE, !has_activities);
+   g_object_notify_by_pspec (G_OBJECT (self), props[PROP_HAS_ACTIVITIES]);
+ }
+ 
+@@ -478,6 +572,39 @@
+ }
+ 
+ 
++static GtkWidget *
++create_dock_launcher (gpointer item, gpointer user_data)
++{
++  PhoshOverview *self = PHOSH_OVERVIEW (user_data);
++  GtkWidget *btn = phosh_app_grid_button_new_favorite (G_APP_INFO (item));
++  GtkWidget *icon = phosh_app_grid_base_button_get_child (PHOSH_APP_GRID_BASE_BUTTON (btn));
++
++  gtk_image_set_pixel_size (GTK_IMAGE (icon), DOCK_ICON_SIZE);
++  /* The clamp that gives the buttons in the grid their width */
++  g_object_set (gtk_bin_get_child (GTK_BIN (btn)),
++                "width-request", DOCK_BUTTON_SIZE,
++                "natural-size", DOCK_BUTTON_SIZE,
++                NULL);
++  g_signal_connect_object (btn, "app-launched", G_CALLBACK (app_launched_cb), self, G_CONNECT_SWAPPED);
++  gtk_widget_set_visible (btn, TRUE);
++
++  return btn;
++}
++
++
++static void
++on_favorites_changed (PhoshOverview *self)
++{
++  PhoshOverviewPrivate *priv = phosh_overview_get_instance_private (self);
++  guint n = g_list_model_get_n_items (G_LIST_MODEL (phosh_favorite_list_model_get_default ()));
++
++  /* One line, which scrolls when it is too long */
++  gtk_flow_box_set_max_children_per_line (GTK_FLOW_BOX (priv->favs), MAX (1, n));
++  gtk_flow_box_set_min_children_per_line (GTK_FLOW_BOX (priv->favs), MAX (1, n));
++  gtk_widget_set_visible (priv->dock, n > 0);
++}
++
++
+ static void
+ page_changed_cb (PhoshOverview *self,
+                  guint          index,
+@@ -538,6 +665,13 @@
+ 
+   get_running_activities (self);
+ 
++  gtk_flow_box_bind_model (GTK_FLOW_BOX (priv->favs),
++                           G_LIST_MODEL (phosh_favorite_list_model_get_default ()),
++                           create_dock_launcher, self, NULL);
++  g_signal_connect_object (phosh_favorite_list_model_get_default (), "items-changed",
++                           G_CALLBACK (on_favorites_changed), self, G_CONNECT_SWAPPED);
++  on_favorites_changed (self);
++
+   g_signal_connect_swapped (priv->app_grid, "app-launched",
+                             G_CALLBACK (app_launched_cb), self);
+ 
+@@ -566,6 +700,16 @@
+                           FALSE,
+                           G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
+ 
++  /**
++   * PhoshOverview:shows-apps:
++   *
++   * Whether the app grid is shown rather than the running activities
++   */
++  props[PROP_SHOWS_APPS] =
++    g_param_spec_boolean ("shows-apps", "", "",
++                          FALSE,
++                          G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
++
+   signals[ACTIVITY_LAUNCHED] =
+     g_signal_new ("activity-launched",
+                   G_TYPE_FROM_CLASS (klass),
+@@ -601,6 +745,17 @@
+   gtk_widget_class_bind_template_child_private (widget_class, PhoshOverview, app_grid);
+   gtk_widget_class_bind_template_child_private (widget_class, PhoshOverview,
+                                                 carousel_running_activities);
++  gtk_widget_class_bind_template_child_private (widget_class, PhoshOverview, pages);
++  gtk_widget_class_bind_template_child_private (widget_class, PhoshOverview, btn_pages);
++  gtk_widget_class_bind_template_child_private (widget_class, PhoshOverview, img_pages);
++  gtk_widget_class_bind_template_child_private (widget_class, PhoshOverview, btn_close_all);
++  gtk_widget_class_bind_template_child_private (widget_class, PhoshOverview, dock);
++  gtk_widget_class_bind_template_child_private (widget_class, PhoshOverview, favs);
++  /* needed so that the gesture isn't destroyed immediately */
++  gtk_widget_class_bind_template_child_private (widget_class, PhoshOverview, dock_swipe);
++  gtk_widget_class_bind_template_callback (widget_class, on_pages_clicked);
++  gtk_widget_class_bind_template_callback (widget_class, on_close_all_clicked);
++  gtk_widget_class_bind_template_callback (widget_class, on_dock_swipe);
+ 
+   gtk_widget_class_set_css_name (widget_class, "phosh-overview");
+ }
+@@ -643,6 +798,8 @@
+   priv = phosh_overview_get_instance_private (self);
+ 
+   phosh_app_grid_reset (PHOSH_APP_GRID (priv->app_grid));
++  /* Open with the running apps next time */
++  show_page (self, FALSE, FALSE);
+ }
+ 
+ 
+@@ -653,6 +810,7 @@
+ 
+   g_return_if_fail(PHOSH_IS_OVERVIEW (self));
+   priv = phosh_overview_get_instance_private (self);
++  show_page (self, TRUE, FALSE);
+   phosh_app_grid_focus_search (PHOSH_APP_GRID (priv->app_grid));
+ }
+ 
+@@ -661,10 +819,17 @@
+ phosh_overview_handle_search (PhoshOverview *self, GdkEvent *event)
+ {
+   PhoshOverviewPrivate *priv;
++  gboolean ret;
+ 
+   g_return_val_if_fail(PHOSH_IS_OVERVIEW (self), GDK_EVENT_PROPAGATE);
+   priv = phosh_overview_get_instance_private (self);
+-  return phosh_app_grid_handle_search (PHOSH_APP_GRID (priv->app_grid), event);
++  ret = phosh_app_grid_handle_search (PHOSH_APP_GRID (priv->app_grid), event);
++  if (ret == GDK_EVENT_STOP && !priv->shows_apps) {
++    show_page (self, TRUE, TRUE);
++    phosh_app_grid_focus_search_end (PHOSH_APP_GRID (priv->app_grid));
++  }
++
++  return ret;
+ }
+ 
+ 
+@@ -697,3 +862,26 @@
+ 
+   return PHOSH_APP_GRID (priv->app_grid);
+ }
++
++/**
++ * phosh_overview_get_drag_handle:
++ * @self: The overview
++ *
++ * Get the part from the top where a drag folds the overview: the
++ * running apps, or the search bar above the app grid.
++ *
++ * Returns: The height in logical pixels
++ */
++int
++phosh_overview_get_drag_handle (PhoshOverview *self)
++{
++  PhoshOverviewPrivate *priv;
++
++  g_return_val_if_fail (PHOSH_IS_OVERVIEW (self), 0);
++  priv = phosh_overview_get_instance_private (self);
++
++  if (priv->shows_apps)
++    return phosh_app_grid_get_search_height (PHOSH_APP_GRID (priv->app_grid));
++
++  return gtk_widget_get_allocated_height (priv->pages);
++}
+diff --color -ruN a/src/overview.h b/src/overview.h
+--- a/src/overview.h	2026-12-25 20:37:29.569098089 +0700
++++ b/src/overview.h	2026-12-25 20:37:29.612744699 +0700
+@@ -24,5 +24,6 @@
+ gboolean   phosh_overview_has_running_activities (PhoshOverview *self);
+ gboolean   phosh_overview_handle_search (PhoshOverview *self, GdkEvent *event);
+ PhoshAppGrid *phosh_overview_get_app_grid (PhoshOverview *self);
++int        phosh_overview_get_drag_handle (PhoshOverview *self);
+ 
+ G_END_DECLS
+diff --color -ruN a/src/resource-bar.c b/src/resource-bar.c
+--- a/src/resource-bar.c	1970-01-01 08:00:00.000000000 +0800
++++ b/src/resource-bar.c	2026-12-25 20:37:29.613081549 +0700
+@@ -0,0 +1,293 @@
++/*
++ * Copyright (C) 2026 The Phosh Developers
++ *
++ * SPDX-License-Identifier: GPL-3.0-or-later
++ */
++
++#define G_LOG_DOMAIN "phosh-resource-bar"
++
++#include "phosh-config.h"
++
++#include "resource-bar.h"
++#include "shell-priv.h"
++
++#include <glib/gi18n.h>
++
++#include <sys/statvfs.h>
++
++#define THERMAL_DIR "/sys/class/thermal"
++/* The temperatures at the ends of the bar */
++#define TEMP_MIN 20.0
++#define TEMP_MAX 90.0
++/* Where a bar changes its color */
++#define HIGH 0.85
++
++#define FIRST_UPDATE_MS 400
++#define UPDATE_SECONDS 2
++
++/**
++ * PhoshResourceBar:
++ *
++ * Shows how much of the processor, memory and storage is in use and how
++ * warm the device is.
++ *
++ * It only reads these while it is on the screen.
++ */
++
++enum {
++  ITEM_CPU,
++  ITEM_MEMORY,
++  ITEM_TEMPERATURE,
++  ITEM_STORAGE,
++  N_ITEMS
++};
++
++struct _PhoshResourceBar {
++  GtkBox     parent;
++
++  GtkWidget *items[N_ITEMS];
++  GtkWidget *values[N_ITEMS];
++  GtkWidget *bars[N_ITEMS];
++
++  guint64    cpu_total;
++  guint64    cpu_idle;
++  guint      timeout_id;
++};
++
++G_DEFINE_TYPE (PhoshResourceBar, phosh_resource_bar, GTK_TYPE_BOX)
++
++
++static void
++set_item (PhoshResourceBar *self, int item, const char *text, double fraction)
++{
++  GtkStyleContext *context = gtk_widget_get_style_context (self->items[item]);
++
++  gtk_label_set_label (GTK_LABEL (self->values[item]), text);
++  gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (self->bars[item]), CLAMP (fraction, 0.0, 1.0));
++
++  if (fraction > HIGH)
++    gtk_style_context_add_class (context, "high");
++  else
++    gtk_style_context_remove_class (context, "high");
++}
++
++
++static void
++update_cpu (PhoshResourceBar *self)
++{
++  g_autofree char *contents = NULL;
++  g_autofree char *text = NULL;
++  guint64 v[8] = { 0 }, total = 0, idle;
++  double busy;
++
++  if (!g_file_get_contents ("/proc/stat", &contents, NULL, NULL))
++    return;
++
++  /* user, nice, system, idle, iowait, irq, softirq, steal */
++  if (sscanf (contents,
++              "cpu %" G_GUINT64_FORMAT " %" G_GUINT64_FORMAT " %" G_GUINT64_FORMAT " %" G_GUINT64_FORMAT
++              " %" G_GUINT64_FORMAT " %" G_GUINT64_FORMAT " %" G_GUINT64_FORMAT " %" G_GUINT64_FORMAT,
++              &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7]) < 4)
++    return;
++
++  for (guint i = 0; i < G_N_ELEMENTS (v); i++)
++    total += v[i];
++  idle = v[3] + v[4];
++
++  /* Nothing to compare with yet, or iowait went back, which it may */
++  if (self->cpu_total && total > self->cpu_total && idle >= self->cpu_idle) {
++    busy = 1.0 - (double)(idle - self->cpu_idle) / (total - self->cpu_total);
++    text = g_strdup_printf ("%d %%", (int)(CLAMP (busy, 0.0, 1.0) * 100 + 0.5));
++    set_item (self, ITEM_CPU, text, busy);
++  }
++
++  self->cpu_total = total;
++  self->cpu_idle = idle;
++}
++
++
++static guint64
++get_meminfo (const char *contents, const char *key)
++{
++  const char *line = strstr (contents, key);
++
++  return line ? g_ascii_strtoull (line + strlen (key), NULL, 10) : 0;
++}
++
++
++static void
++update_memory (PhoshResourceBar *self)
++{
++  g_autofree char *contents = NULL;
++  g_autofree char *text = NULL;
++  guint64 total, available;
++
++  if (!g_file_get_contents ("/proc/meminfo", &contents, NULL, NULL))
++    return;
++
++  total = get_meminfo (contents, "MemTotal:");
++  available = get_meminfo (contents, "MemAvailable:");
++  if (!total || available > total)
++    return;
++
++  text = g_strdup_printf ("%.1f/%.1f GB", (total - available) / 1048576.0, total / 1048576.0);
++  set_item (self, ITEM_MEMORY, text, (double)(total - available) / total);
++}
++
++
++static void
++update_temperature (PhoshResourceBar *self)
++{
++  g_autoptr (GDir) dir = g_dir_open (THERMAL_DIR, 0, NULL);
++  g_autofree char *text = NULL;
++  const char *name;
++  double hottest = G_MINDOUBLE;
++
++  while (dir && (name = g_dir_read_name (dir))) {
++    g_autofree char *path = g_build_filename (THERMAL_DIR, name, "temp", NULL);
++    g_autofree char *contents = NULL;
++
++    if (g_str_has_prefix (name, "thermal_zone") && g_file_get_contents (path, &contents, NULL, NULL))
++      hottest = MAX (hottest, g_ascii_strtod (contents, NULL) / 1000.0);
++  }
++
++  gtk_widget_set_visible (self->items[ITEM_TEMPERATURE], hottest > 1.0);
++  text = g_strdup_printf ("%.0f °C", hottest);
++  set_item (self, ITEM_TEMPERATURE, text, (hottest - TEMP_MIN) / (TEMP_MAX - TEMP_MIN));
++}
++
++
++static void
++update_storage (PhoshResourceBar *self)
++{
++  struct statvfs st;
++  g_autofree char *text = NULL;
++  double total, used;
++
++  if (statvfs (g_get_home_dir (), &st) || !st.f_blocks)
++    return;
++
++  /* In the units storage is sold in, without what only root may use */
++  used = (double)(st.f_blocks - st.f_bfree) * st.f_frsize / 1e9;
++  total = used + (double)st.f_bavail * st.f_frsize / 1e9;
++  text = g_strdup_printf ("%.0f/%.0f GB", used, total);
++  set_item (self, ITEM_STORAGE, text, used / total);
++}
++
++
++static void
++update (PhoshResourceBar *self)
++{
++  update_cpu (self);
++  update_memory (self);
++  update_temperature (self);
++  update_storage (self);
++}
++
++
++static gboolean
++on_timeout (gpointer data)
++{
++  update (PHOSH_RESOURCE_BAR (data));
++
++  return G_SOURCE_CONTINUE;
++}
++
++
++static gboolean
++on_first_timeout (gpointer data)
++{
++  PhoshResourceBar *self = PHOSH_RESOURCE_BAR (data);
++
++  update (self);
++  self->timeout_id = g_timeout_add_seconds (UPDATE_SECONDS, on_timeout, self);
++  g_source_set_name_by_id (self->timeout_id, "[phosh] resource_bar_update");
++
++  return G_SOURCE_REMOVE;
++}
++
++
++static void
++stop (PhoshResourceBar *self)
++{
++  g_clear_handle_id (&self->timeout_id, g_source_remove);
++}
++
++
++/* The panel stays mapped behind the top bar, so ask whether it is folded out */
++static void
++on_panel_state_changed (PhoshResourceBar *self)
++{
++  gboolean folded_out = !!(phosh_shell_get_state (phosh_shell_get_default ()) & PHOSH_STATE_SETTINGS);
++
++  if (!folded_out) {
++    stop (self);
++    return;
++  }
++
++  if (self->timeout_id)
++    return;
++
++  /* The processor's load is the difference of two readings */
++  self->cpu_total = 0;
++  update (self);
++  self->timeout_id = g_timeout_add (FIRST_UPDATE_MS, on_first_timeout, self);
++  g_source_set_name_by_id (self->timeout_id, "[phosh] resource_bar_first_update");
++}
++
++
++static void
++phosh_resource_bar_dispose (GObject *object)
++{
++  stop (PHOSH_RESOURCE_BAR (object));
++
++  G_OBJECT_CLASS (phosh_resource_bar_parent_class)->dispose (object);
++}
++
++
++static void
++phosh_resource_bar_class_init (PhoshResourceBarClass *klass)
++{
++  G_OBJECT_CLASS (klass)->dispose = phosh_resource_bar_dispose;
++
++  gtk_widget_class_set_css_name (GTK_WIDGET_CLASS (klass), "phosh-resource-bar");
++}
++
++
++static void
++phosh_resource_bar_init (PhoshResourceBar *self)
++{
++  const char *names[N_ITEMS] = {
++    [ITEM_CPU] = _("CPU"),
++    [ITEM_MEMORY] = _("RAM"),
++    [ITEM_TEMPERATURE] = _("Temperature"),
++    [ITEM_STORAGE] = _("Storage"),
++  };
++
++  gtk_box_set_homogeneous (GTK_BOX (self), TRUE);
++  gtk_box_set_spacing (GTK_BOX (self), 12);
++
++  for (int i = 0; i < N_ITEMS; i++) {
++    GtkWidget *name = gtk_label_new (names[i]);
++
++    self->items[i] = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
++    self->values[i] = gtk_label_new ("–");
++    self->bars[i] = gtk_progress_bar_new ();
++
++    gtk_label_set_xalign (GTK_LABEL (name), 0.0);
++    gtk_label_set_xalign (GTK_LABEL (self->values[i]), 0.0);
++    gtk_label_set_ellipsize (GTK_LABEL (name), PANGO_ELLIPSIZE_END);
++    gtk_label_set_ellipsize (GTK_LABEL (self->values[i]), PANGO_ELLIPSIZE_END);
++    gtk_style_context_add_class (gtk_widget_get_style_context (name), "name");
++    gtk_style_context_add_class (gtk_widget_get_style_context (self->values[i]), "value");
++
++    gtk_container_add (GTK_CONTAINER (self->items[i]), name);
++    gtk_container_add (GTK_CONTAINER (self->items[i]), self->values[i]);
++    gtk_container_add (GTK_CONTAINER (self->items[i]), self->bars[i]);
++    gtk_container_add (GTK_CONTAINER (self), self->items[i]);
++    gtk_widget_show_all (self->items[i]);
++  }
++
++  g_signal_connect_object (phosh_shell_get_default (), "notify::shell-state",
++                           G_CALLBACK (on_panel_state_changed), self, G_CONNECT_SWAPPED);
++}
+diff --color -ruN a/src/resource-bar.h b/src/resource-bar.h
+--- a/src/resource-bar.h	1970-01-01 08:00:00.000000000 +0800
++++ b/src/resource-bar.h	2026-12-25 20:37:29.612992793 +0700
+@@ -0,0 +1,17 @@
++/*
++ * Copyright (C) 2026 The Phosh Developers
++ *
++ * SPDX-License-Identifier: GPL-3.0-or-later
++ */
++
++#pragma once
++
++#include <gtk/gtk.h>
++
++G_BEGIN_DECLS
++
++#define PHOSH_TYPE_RESOURCE_BAR (phosh_resource_bar_get_type ())
++
++G_DECLARE_FINAL_TYPE (PhoshResourceBar, phosh_resource_bar, PHOSH, RESOURCE_BAR, GtkBox)
++
++G_END_DECLS
+diff --color -ruN a/src/settings.c b/src/settings.c
+--- a/src/settings.c	2026-12-25 20:37:29.573313206 +0700
++++ b/src/settings.c	2026-12-25 20:37:29.613179482 +0700
+@@ -16,6 +16,7 @@
+ #include "shell-priv.h"
+ #include "settings.h"
+ #include "quick-settings.h"
++#include "resource-bar.h"
+ #include "settings/audio-settings.h"
+ #include "settings/brightness.h"
+ #include "torch-manager.h"
+@@ -512,6 +513,7 @@
+ 
+   g_type_ensure (PHOSH_TYPE_AUDIO_SETTINGS);
+   g_type_ensure (PHOSH_TYPE_QUICK_SETTINGS);
++  g_type_ensure (PHOSH_TYPE_RESOURCE_BAR);
+ 
+   gtk_widget_class_bind_template_child (widget_class, PhoshSettings, audio_settings);
+   gtk_widget_class_bind_template_child (widget_class, PhoshSettings, box_bottom_half);
+diff --color -ruN a/src/stylesheet/common.css b/src/stylesheet/common.css
+--- a/src/stylesheet/common.css	2026-12-25 20:37:29.575052982 +0700
++++ b/src/stylesheet/common.css	2026-12-25 20:37:29.606463487 +0700
+@@ -96,6 +96,51 @@
+   background: @phosh_borders_color;
+ }
+ 
++/* How much of the device is in use */
++phosh-resource-bar {
++  margin: 4px 4px 8px 4px;
++  padding: 8px 14px 10px 14px;
++  border-radius: 18px;
++  background-color: alpha(@phosh_button_bg_color, .6);
++}
++
++phosh-resource-bar .name {
++  font-size: 8pt;
++  opacity: 0.7;
++}
++
++phosh-resource-bar .value {
++  font-size: 9pt;
++  font-weight: bold;
++  font-feature-settings: "tnum";
++}
++
++phosh-resource-bar progressbar,
++phosh-resource-bar progressbar trough,
++phosh-resource-bar progressbar progress {
++  min-width: 0;
++  min-height: 4px;
++  border: none;
++  border-radius: 99px;
++}
++
++/* GTK wants 150 pixels otherwise, which four of them don't have */
++phosh-resource-bar progressbar {
++  -GtkProgressBar-min-horizontal-bar-width: 10;
++}
++
++phosh-resource-bar progressbar trough {
++  background-color: alpha(@phosh_fg_color, .15);
++}
++
++phosh-resource-bar progressbar progress {
++  background-color: @theme_selected_bg_color;
++}
++
++phosh-resource-bar .high progressbar progress {
++  background-color: #ff7043;
++}
++
+ phosh-quick-setting {
+   border-radius: 99px;
+   border: 0;
+@@ -319,6 +364,11 @@
+   color: @phosh_fg_color;
+ }
+ 
++.phosh-activity-name {
++  font-weight: bold;
++  text-shadow: 1px 1px 1.1px rgba(0, 0, 0, 0.3);
++}
++
+ .phosh-activity-close-button {
+   min-width: 32px;
+   min-height: 32px;
+@@ -369,6 +419,34 @@
+   border: 1px solid @theme_selected_bg_color;
+ }
+ 
++.phosh-dock-row {
++  margin: 0 12px 8px 12px;
++}
++
++.phosh-dock {
++  border-radius: 24px;
++  padding: 3px 6px;
++  background-color: alpha(@phosh_bg_color, .5);
++}
++
++.phosh-dock flowboxchild {
++  padding: 0;
++}
++
++.phosh-dock-button {
++  min-width: 44px;
++  min-height: 44px;
++  padding: 0;
++  border: none;
++  border-radius: 50%;
++  background-color: alpha(@phosh_bg_color, .5);
++  color: @phosh_fg_color;
++}
++
++.phosh-dock-button:active {
++  background-color: @phosh_button_bg_color;
++}
++
+ phosh-app-grid {
+   background: none;
+   color: @phosh_fg_color;
+diff --color -ruN a/src/ui/activity.ui b/src/ui/activity.ui
+--- a/src/ui/activity.ui	2026-12-25 20:37:29.577015815 +0700
++++ b/src/ui/activity.ui	2026-12-25 20:37:29.610074023 +0700
+@@ -24,8 +24,8 @@
+                     <property name="visible">1</property>
+                     <property name="margin-start">4</property>
+                     <property name="margin-end">4</property>
+-                    <property name="margin-top">4</property>
+-                    <property name="margin-bottom">18</property>
++                    <property name="margin-top">40</property>
++                    <property name="margin-bottom">4</property>
+                     <signal name="draw" handler="draw_cb" object="PhoshActivity" swapped="true"/>
+                     <signal name="size-allocate" handler="size_allocate_cb" object="PhoshActivity" swapped="true"/>
+                     <style>
+@@ -39,21 +39,29 @@
+                 <child type="overlay">
+                   <object class="GtkBox" id="box">
+                     <property name="visible">1</property>
+-                    <property name="valign">end</property>
++                    <property name="valign">start</property>
++                    <property name="halign">center</property>
++                    <property name="spacing">8</property>
+                     <child>
+                       <object class="GtkImage" id="icon">
+                         <property name="visible">1</property>
+-                        <property name="halign">center</property>
+-                        <property name="pixel-size">48</property>
++                        <property name="pixel-size">32</property>
+                         <property name="icon-name">app-icon-unknown</property>
+                         <property name="icon-size">6</property>
+                         <style>
+                           <class name="phosh-dropicon-shadow"/>
+                         </style>
+                       </object>
+-                      <packing>
+-                        <property name="expand">1</property>
+-                      </packing>
++                    </child>
++                    <child>
++                      <object class="GtkLabel" id="name">
++                        <property name="visible">1</property>
++                        <property name="ellipsize">end</property>
++                        <property name="max-width-chars">18</property>
++                        <style>
++                          <class name="phosh-activity-name"/>
++                        </style>
++                      </object>
+                     </child>
+                   </object>
+                   <packing>
+@@ -66,6 +74,7 @@
+                     <property name="visible" bind-source="revealer_unfullscreen" bind-property="child-revealed" bind-flags="sync-create"/>
+                     <property name="halign">start</property>
+                     <property name="valign">start</property>
++                    <property name="margin-top">36</property>
+                     <child>
+                       <object class="GtkButton" id="btn_unfullscreen">
+                         <property name="visible">1</property>
+@@ -95,6 +104,7 @@
+                     <property name="visible" bind-source="revealer_close" bind-property="child-revealed" bind-flags="sync-create"/>
+                     <property name="halign">end</property>
+                     <property name="valign">start</property>
++                    <property name="margin-top">36</property>
+                     <child>
+                       <object class="GtkButton" id="btn_close">
+                         <property name="visible">1</property>
+diff --color -ruN a/src/ui/app-grid.ui b/src/ui/app-grid.ui
+--- a/src/ui/app-grid.ui	2026-12-25 20:37:29.577229154 +0700
++++ b/src/ui/app-grid.ui	2026-12-25 20:37:29.610172266 +0700
+@@ -22,6 +22,8 @@
+                   <object class="GtkSearchEntry" id="search">
+                     <property name="visible">1</property>
+                     <property name="hexpand">1</property>
++                    <property name="halign">center</property>
++                    <property name="width-request">328</property>
+                     <property name="placeholder-text" translatable="yes">Search apps…</property>
+                     <signal name="search-changed" handler="on_search_changed" object="PhoshAppGrid" swapped="no"/>
+                     <signal name="preedit-changed" handler="on_search_preedit_changed" object="PhoshAppGrid" swapped="no"/>
+@@ -48,43 +50,6 @@
+                     <property name="valign">start</property>
+                     <property name="orientation">vertical</property>
+                     <child>
+-                      <object class="GtkRevealer" id="favs_revealer">
+-                        <property name="visible">1</property>
+-                        <property name="reveal-child">1</property>
+-                        <child>
+-                          <object class="GtkBox">
+-                            <property name="visible">1</property>
+-                            <property name="orientation">vertical</property>
+-                            <child>
+-                              <object class="GtkFlowBox" id="favs">
+-                                <property name="visible">1</property>
+-                                <property name="margin-start">3</property>
+-                                <property name="margin-end">3</property>
+-                                <property name="margin-top">6</property>
+-                                <property name="margin-bottom">12</property>
+-                                <property name="hexpand">1</property>
+-                                <property name="homogeneous">1</property>
+-                                <property name="selection-mode">none</property>
+-                                <property name="activate-on-single-click">0</property>
+-                                <property name="column-spacing">6</property>
+-                                <property name="row-spacing">6</property>
+-                              </object>
+-                            </child>
+-                            <child>
+-                              <object class="GtkSeparator">
+-                                <property name="visible">1</property>
+-                                <property name="margin-start">6</property>
+-                                <property name="margin-end">6</property>
+-                              </object>
+-                            </child>
+-                          </object>
+-                        </child>
+-                      </object>
+-                      <packing>
+-                        <property name="fill">0</property>
+-                      </packing>
+-                    </child>
+-                    <child>
+                       <object class="GtkFlowBox" id="apps">
+                         <property name="visible">1</property>
+                         <property name="margin-top">12</property>
+diff --color -ruN a/src/ui/home.ui b/src/ui/home.ui
+--- a/src/ui/home.ui	2026-12-25 20:37:29.579054630 +0700
++++ b/src/ui/home.ui	2026-12-25 20:37:29.609979706 +0700
+@@ -56,6 +56,7 @@
+             <signal name="activity-launched" handler="fold_cb" swapped="true"/>
+             <signal name="activity-raised" handler="fold_cb" swapped="true"/>
+             <signal name="notify::has-activities" handler="on_has_activities_changed" swapped="true"/>
++            <signal name="notify::shows-apps" handler="on_has_activities_changed" swapped="true"/>
+             <signal name="selection-aborted" handler="fold_cb" swapped="true"/>
+           </object>
+           <packing>
+diff --color -ruN a/src/ui/overview.ui b/src/ui/overview.ui
+--- a/src/ui/overview.ui	2026-12-25 20:37:29.578098521 +0700
++++ b/src/ui/overview.ui	2026-12-25 20:37:29.610218152 +0700
+@@ -6,22 +6,120 @@
+     <property name="visible">1</property>
+     <property name="orientation">vertical</property>
+     <child>
+-      <object class="HdyCarousel" id="carousel_running_activities">
++      <object class="GtkStack" id="pages">
+         <property name="visible">1</property>
+-        <property name="spacing">18</property>
+-        <property name="margin-bottom">6</property>
+         <property name="hexpand">1</property>
+         <property name="vexpand">1</property>
+-        <property name="reveal-duration">200</property>
+-        <property name="allow-long-swipes">1</property>
++        <property name="transition-duration">200</property>
++        <child>
++          <object class="HdyCarousel" id="carousel_running_activities">
++            <property name="visible">1</property>
++            <property name="spacing">18</property>
++            <property name="margin-top">12</property>
++            <property name="margin-bottom">6</property>
++            <property name="hexpand">1</property>
++            <property name="vexpand">1</property>
++            <property name="reveal-duration">200</property>
++            <property name="allow-long-swipes">1</property>
++          </object>
++          <packing>
++            <property name="name">running</property>
++          </packing>
++        </child>
++        <child>
++          <object class="GtkEventBox" id="evbox_app_grid">
++            <property name="visible">1</property>
++            <child>
++              <object class="PhoshAppGrid" id="app_grid">
++                <property name="visible">1</property>
++              </object>
++            </child>
++          </object>
++          <packing>
++            <property name="name">apps</property>
++          </packing>
++        </child>
+       </object>
+     </child>
+     <child>
+-      <object class="GtkEventBox" id="evbox_app_grid">
++      <object class="GtkEventBox" id="evbox_dock">
+         <property name="visible">1</property>
+         <child>
+-          <object class="PhoshAppGrid" id="app_grid">
++          <object class="GtkBox">
+             <property name="visible">1</property>
++            <property name="spacing">6</property>
++            <style>
++              <class name="phosh-dock-row"/>
++            </style>
++            <child>
++              <object class="GtkButton" id="btn_pages">
++                <property name="visible">0</property>
++                <property name="valign">center</property>
++                <property name="focus-on-click">0</property>
++                <signal name="clicked" handler="on_pages_clicked" object="PhoshOverview" swapped="yes"/>
++                <child internal-child="accessible">
++                  <object class="AtkObject">
++                    <property name="AtkObject::accessible-name" translatable="yes">Switch between running apps and all apps</property>
++                  </object>
++                </child>
++                <child>
++                  <object class="GtkImage" id="img_pages">
++                    <property name="visible">1</property>
++                    <property name="pixel-size">20</property>
++                    <property name="icon-name">view-app-grid-symbolic</property>
++                  </object>
++                </child>
++                <style>
++                  <class name="phosh-dock-button"/>
++                </style>
++              </object>
++            </child>
++            <child type="center">
++              <object class="GtkScrolledWindow" id="dock">
++                <property name="visible">1</property>
++                <property name="valign">center</property>
++                <property name="vscrollbar-policy">never</property>
++                <property name="propagate-natural-width">1</property>
++                <property name="propagate-natural-height">1</property>
++                <style>
++                  <class name="phosh-dock"/>
++                </style>
++                <child>
++                  <object class="GtkFlowBox" id="favs">
++                    <property name="visible">1</property>
++                    <property name="homogeneous">1</property>
++                    <property name="selection-mode">none</property>
++                    <property name="activate-on-single-click">0</property>
++                  </object>
++                </child>
++              </object>
++            </child>
++            <child>
++              <object class="GtkButton" id="btn_close_all">
++                <property name="visible">0</property>
++                <property name="valign">center</property>
++                <property name="focus-on-click">0</property>
++                <signal name="clicked" handler="on_close_all_clicked" object="PhoshOverview" swapped="yes"/>
++                <child internal-child="accessible">
++                  <object class="AtkObject">
++                    <property name="AtkObject::accessible-name" translatable="yes">Close all apps</property>
++                  </object>
++                </child>
++                <child>
++                  <object class="GtkImage">
++                    <property name="visible">1</property>
++                    <property name="pixel-size">20</property>
++                    <property name="icon-name">app-close-symbolic</property>
++                  </object>
++                </child>
++                <style>
++                  <class name="phosh-dock-button"/>
++                </style>
++              </object>
++              <packing>
++                <property name="pack-type">end</property>
++              </packing>
++            </child>
+           </object>
+         </child>
+       </object>
+@@ -30,4 +128,9 @@
+       <class name="phosh-overview"/>
+     </style>
+   </template>
++  <object class="GtkGestureSwipe" id="dock_swipe">
++    <property name="widget">evbox_dock</property>
++    <property name="propagation-phase">capture</property>
++    <signal name="swipe" handler="on_dock_swipe" object="PhoshOverview" swapped="yes"/>
++  </object>
+ </interface>
+diff --color -ruN a/src/ui/settings.ui b/src/ui/settings.ui
+--- a/src/ui/settings.ui	2026-12-25 20:37:29.578534346 +0700
++++ b/src/ui/settings.ui	2026-12-25 20:37:29.610121632 +0700
+@@ -21,6 +21,11 @@
+                 <property name="visible">1</property>
+                 <property name="orientation">vertical</property>
+                 <child>
++                  <object class="PhoshResourceBar">
++                    <property name="visible" bind-source="PhoshSettings" bind-property="on-lockscreen" bind-flags="sync-create|invert-boolean"/>
++                  </object>
++                </child>
++                <child>
+                   <object class="HdyClamp">
+                     <property name="visible">1</property>
+                     <property name="maximum-size">360</property>
+diff --color -ruN a/src/ui/top-panel.ui b/src/ui/top-panel.ui
+--- a/src/ui/top-panel.ui	2026-12-25 20:37:29.579095767 +0700
++++ b/src/ui/top-panel.ui	2026-12-25 20:37:29.610023949 +0700
+@@ -192,6 +192,7 @@
+               <object class="GtkButton" id="btn_settings">
+                 <property name="visible" bind-source="PhoshTopPanel" bind-property="on-lockscreen" bind-flags="sync-create|invert-boolean"/>
+                 <property name="action-name">panel.settings</property>
++                <property name="margin-end">6</property>
+                 <style>
+                   <class name="phosh-topbar-button"/>
+                 </style>
