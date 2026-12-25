@@ -4,7 +4,7 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-25 11:32 +07 (Claude)
+## State 2026-12-25 11:36 +07 (Claude), paused by the owner until the afternoon
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
@@ -77,11 +77,14 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   with the owner's yes, then off. The owner allowed the phone to read `nv_data.bin` from EFS (2026-12-25): read-only mount,
   straight into the modem, no copy, nothing written. The radio needs the ACPM's two plugins, or the phone crashes minutes later.
   They are in `/var/lib/firmware` on the phone, cut from the owner's stock kernel (`firmware/re-work/`, offsets in the test log).
-- **~test20 is building** (since 11:30, `build/work/test20.log`, kernel fa00a8e21, r22): the driver attaches the plugins and loads the NV data.
-  Install it, then start the modem from it. On ~test19 the modem must not be started without the test modules
-  `acpm_attach.ko` and `modem-nv.ko` in `/var/lib/a51-test`.
+- **~test20 is not built**: the build was stopped at the owner's wish (11:35). Build it again (kernel fa00a8e21, r22; the ccache is
+  there): its driver attaches the plugins and loads the NV data. On ~test19 the modem must not be started without the test modules
+  `acpm_attach.ko` (id=2, then id=4, after each restart) and `modem-nv.ko` in `/var/lib/a51-test`; the script is `flightprobe.py` there.
+- **Second radio test** (11:33): the modem allows data already (0x0808 reads 1, 0x080A reads 0x0b), so that was not what LTE lacks. It
+  had emergency service only when it was stopped after 41 s. Next: 90 s and more, then with the attach profile (variant `lte-apn`).
 - **Next for the modem**: a user space on libsamsung-ipc: registration, SMS, calls, data. Order flight mode for **both** slots at
-  their first message. **The owner's yes covered one time of 60 s**: ask before the radio goes on again.
+  their first message. The owner agreed (2026-12-25) to registration tests on slot 1 without
+  asking each time, radio off afterwards; ask before a call, an SMS or mobile data.
 - **Satellite GPS is dropped** by the owner (2026-12-25).
 - **Next**: a long sleep on battery (what it costs per hour). `a51-battlog` (transient) writes /var/lib/a51-test/battlog.txt
   every minute while awake; the owner was asked to unplug the phone for 1 to 2 hours. The picture after the sleeps is normal (owner).

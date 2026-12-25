@@ -108,6 +108,6 @@ Slot 1, radio on for 60 s with the owner's yes, slot 2 in flight mode:
 
 - 0x0107 EXEC 0x0202 switches the radio on, 0x0001 off again; an answer comes at once.
 - 2 s later only emergency service (0x0805 status 4); 35 s after the start registered in the home network (status 2) for calls
-  and SMS (domain 2) over UMTS (technology 4). No registration for data (domain 3, status 1): that and LTE probably need 0x0808
-  and 0x0D14 from the fork above.
+  and SMS (domain 2) over UMTS (technology 4). No registration for data (domain 3, status 1). 0x0808 already reads 1, calls and
+  data (a SET is refused with 0x8003), and 0x080A (network mode) reads 0x0b; 0x0D14, the attach profile, is still to be tried.
 - 0x0701 reports the signal by itself; the bars are in its second byte, 4 to 1 during the test.
