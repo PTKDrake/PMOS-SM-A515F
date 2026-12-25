@@ -1,0 +1,9 @@
+# Mozilla's own Firefox: built with profile data, a third faster on this
+# phone than Debian's. Nothing else comes from there.
+Package: *
+Pin: origin packages.mozilla.org
+Pin-Priority: -1
+
+Package: firefox firefox-l10n-*
+Pin: origin packages.mozilla.org
+Pin-Priority: 500

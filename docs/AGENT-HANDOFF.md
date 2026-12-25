@@ -4,6 +4,22 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-25 23:00 +07
+
+- **Firefox was slow for two reasons** (log `logs/test-runs/2026-12-25-firefox-speed/`, measured on r30):
+  1. Debian's build has no profile-guided optimisation. Mozilla's Firefox 162 shows a YouTube page in 10 s instead of 15 s, and still decodes H.264 on
+     the chip. It comes from Mozilla's apt repository (device package 1.8: source, key, pin for `firefox` only).
+  2. The GPU hung for half a second at a time on heavy pages: Mesa's transaction elimination, **also in Mesa 26.1.6**. `PAN_MESA_DEBUG=nocrc` for the
+     whole session (device package 1.8): 0 hangs in 8 runs, against 1 to 8 in each run without.
+- **Kernel r32** (`a51-7.3` at af479767c): the display no longer maps buffers of the GPU just to refuse them (the `swiotlb buffer is full` lines).
+- **Installed, not started**: r32 (`mobian-a51_20261225155750+3`; r30 runs and is the way back; r31 was never started, its sound fix is in r32)
+  and device package 1.8. The session needs the restart for `nocrc`.
+- **In flight**: Firefox 162 is installed next to the ESR, but the icon and `firefox` still start the ESR (its package diverts the command). After the
+  restart, with Firefox closed: copy the profile for 162, then remove `firefox-esr`.
+- The image build (`debian/build`) takes Firefox from Mozilla too; a whole image was not built with it yet.
+- **Next**: 1. after the restart: r32, a sound, no GPU timeout in the journal, the change of Firefox; 2. the owner's swipes on the new home screen;
+  3. compass field strength.
+
 ## Mobian, 2026-12-25 22:00 +07
 
 - **Keyboard and mouse on the port work** (r30, the owner; log of 21:52 to 21:54: a mouse and a keyboard, both USB-C to USB-C and full speed, found within

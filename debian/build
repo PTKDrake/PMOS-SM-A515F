@@ -93,6 +93,7 @@ put 644 "$dev/feedbackd.json" "$d/usr/share/feedbackd/themes/samsung,a51.json"
 put 644 "$dev/display-panel.json" "$d/usr/share/samsung-a51/display-panels/samsung,a51.json"
 put 644 "$here/files/display-panel.conf" "$d/usr/lib/systemd/user/mobi.phosh.Shell.service.d/50-samsung-a51-panel.conf"
 put 644 "$dev/firefox-prefs.js" "$d/usr/lib/firefox-esr/defaults/pref/samsung-a51-prefs.js"
+put 644 "$dev/firefox-prefs.js" "$d/usr/lib/firefox/defaults/pref/samsung-a51-prefs.js"
 # tags as notifications (neard: debian/README.md)
 put 644 "$dev/nfc.rules" "$d/usr/lib/udev/rules.d/75-samsung-a51-nfc.rules"
 put 644 "$dev/nfc-dbus.conf" "$d/usr/share/dbus-1/system.d/samsung-a51-nfc.conf"
@@ -126,6 +127,12 @@ put 644 "$f/initramfs-boot" "$d/usr/share/initramfs-tools/scripts/a51"
 put 755 "$f/initramfs-post-update" "$d/etc/initramfs/post-update.d/a51-uki"
 put 644 "$f/cmdline" "$d/etc/kernel/cmdline"
 put 644 "$f/mesa.pref" "$d/etc/apt/preferences.d/samsung-a51-mesa.pref"
+put 644 "$f/mozilla.pref" "$d/etc/apt/preferences.d/samsung-a51-mozilla.pref"
+put 644 "$f/mozilla.sources" "$d/etc/apt/sources.list.d/mozilla.sources"
+put 644 "$f/mozilla.asc" "$d/usr/share/keyrings/samsung-a51-mozilla.asc"
+# for the programs systemd starts, and for the session itself
+put 644 "$f/gpu.conf" "$d/usr/lib/environment.d/60-samsung-a51-gpu.conf"
+put 644 "$f/gpu.sh" "$d/etc/profile.d/samsung-a51-gpu.sh"
 put 644 "$f/75-samsung-a51-usb.rules" "$d/usr/lib/udev/rules.d/75-samsung-a51-usb.rules"
 put 644 "$f/75-samsung-a51-touch.rules" "$d/usr/lib/udev/rules.d/75-samsung-a51-touch.rules"
 dbg=$repo/pmos/aports/main/duranium-usb-debug
@@ -135,8 +142,9 @@ put 755 "$work/usb-net" "$libexec/usb-net"
 put 644 "$dbg/10-duranium-usb-debug.link" "$d/usr/lib/systemd/network/10-a51-usb-net.link"
 put 644 "$dbg/50-duranium-usb-debug-nm.conf" "$d/usr/lib/NetworkManager/conf.d/50-a51-usb-net.conf"
 echo "/etc/kernel/cmdline" > "$work/conffiles"
-printf '%s\n' /etc/apt/preferences.d/samsung-a51-mesa.pref /etc/phosh/phoc.ini /etc/initramfs/post-update.d/a51-uki >> "$work/conffiles"
-control "$d" device-samsung-a51 "1.7" \
+printf '%s\n' /etc/apt/preferences.d/samsung-a51-mesa.pref /etc/apt/preferences.d/samsung-a51-mozilla.pref \
+	/etc/apt/sources.list.d/mozilla.sources /etc/profile.d/samsung-a51-gpu.sh /etc/phosh/phoc.ini /etc/initramfs/post-update.d/a51-uki >> "$work/conffiles"
+control "$d" device-samsung-a51 "1.8" \
 	"cryptsetup-bin, e2fsprogs, grim, initramfs-tools, kmod, neard, pipewire-bin, procps, python3, python3-gi, systemd-boot-efi, systemd-ukify, util-linux, wireplumber, wlr-randr, wtype" \
 	"Samsung Galaxy A51 support for Mobian"
 cp "$work/conffiles" "$d/DEBIAN/conffiles"
@@ -225,7 +233,7 @@ apt-get clean
 rm -rf /var/lib/apt/lists/* /root/debs
 EOF
 pkgs=(mobian-phosh-phone mobian-phosh phrog greetd phosh-mobile-settings phosh-osk-stub
-	apt ca-certificates firefox-esr gnome-console gnome-text-editor gnome-calculator gnome-clocks gnome-contacts
+	apt ca-certificates firefox gnome-console gnome-text-editor gnome-calculator gnome-clocks gnome-contacts
 	gnome-calendar gnome-weather gnome-software gnome-software-plugin-deb gnome-software-plugin-flatpak flatpak
 	nautilus loupe papers chatty geoclue-2.0 power-profiles-daemon upower hunspell-vi grim
 	mesa-vulkan-drivers libgl1-mesa-dri mesa-utils glmark2-es2-wayland v4l-utils alsa-utils evtest i2c-tools
@@ -238,6 +246,7 @@ deb [signed-by=$debian_key] https://deb.debian.org/debian $suite-updates main co
 deb [signed-by=$debian_key] https://deb.debian.org/debian $suite-backports main contrib non-free-firmware non-free
 deb [signed-by=$debian_key] https://security.debian.org/debian-security $suite-security main contrib non-free-firmware non-free
 deb [signed-by=$mobian_key] https://repo.mobian.org/ $suite main non-free-firmware
+deb [signed-by=$f/mozilla.asc] https://packages.mozilla.org/apt mozilla main
 EOF
 base=$work/base.tar
 # on the disk: /tmp may be in memory, and this needs several GB
@@ -251,7 +260,7 @@ if [ ! -s "$base" ]; then
 		--aptopt='APT::Install-Recommends "false"' --aptopt='Acquire::Retries "5"' \
 		--dpkgopt=force-unsafe-io --skip=download/empty,essential/unlink \
 		--setup-hook="mkdir -p \"\$1/var/cache/apt/archives/partial\" && cp -a '$work/cache/.' \"\$1/var/cache/apt/archives/\"" \
-		--setup-hook="mkdir -p \"\$1/etc/apt/preferences.d\" && cp '$f/mesa.pref' \"\$1/etc/apt/preferences.d/samsung-a51-mesa.pref\"" \
+		--setup-hook="mkdir -p \"\$1/etc/apt/preferences.d\" && cp '$f/mesa.pref' \"\$1/etc/apt/preferences.d/samsung-a51-mesa.pref\" && cp '$f/mozilla.pref' \"\$1/etc/apt/preferences.d/samsung-a51-mozilla.pref\"" \
 		--essential-hook="mkdir -p \"\$1/usr/share/keyrings\" && cp '$mobian_key' \"\$1/usr/share/keyrings/mobian-archive-keyring.gpg\"" \
 		--include="$joined" \
 		--customize-hook="find \"\$1/var/cache/apt/archives\" -maxdepth 1 -name '*.deb' -exec cp -n -t '$work/cache' {} +" \
