@@ -82,7 +82,8 @@ put 755 "$dev/modemd.py" "$libexec/modemd"
 put 755 "$dev/modem-nv.sh" "$libexec/modem-nv"
 put 644 "$dev/firmware-path.tmpfiles" "$d/usr/lib/tmpfiles.d/00-samsung-a51-firmware-path.conf"
 put 644 "$dev/modprobe.conf" "$d/usr/lib/modprobe.d/samsung-a51.conf"
-put 644 "$dev/torch.rules" "$d/usr/lib/udev/rules.d/75-samsung-a51-torch.rules"
+# after feedbackd's own 90-feedbackd.rules, which would claim the torch
+put 644 "$dev/torch.rules" "$d/usr/lib/udev/rules.d/95-samsung-a51-torch.rules"
 put 644 "$dev/ucm-card.conf" "$d/usr/share/alsa/ucm2/Samsung/a51/a51.conf"
 put 644 "$dev/ucm-hifi.conf" "$d/usr/share/alsa/ucm2/Samsung/a51/HiFi.conf"
 mkdir -p "$d/usr/share/alsa/ucm2/conf.d/simple-card"
@@ -119,7 +120,7 @@ put 644 "$dbg/10-duranium-usb-debug.link" "$d/usr/lib/systemd/network/10-a51-usb
 put 644 "$dbg/50-duranium-usb-debug-nm.conf" "$d/usr/lib/NetworkManager/conf.d/50-a51-usb-net.conf"
 echo "/etc/kernel/cmdline" > "$work/conffiles"
 printf '%s\n' /etc/apt/preferences.d/samsung-a51-mesa.pref /etc/phosh/phoc.ini /etc/initramfs/post-update.d/a51-uki >> "$work/conffiles"
-control "$d" device-samsung-a51 "1.0" \
+control "$d" device-samsung-a51 "1.1" \
 	"cryptsetup-bin, e2fsprogs, initramfs-tools, kmod, neard, procps, python3, python3-gi, systemd-boot-efi, systemd-ukify, util-linux" \
 	"Samsung Galaxy A51 support for Mobian"
 cp "$work/conffiles" "$d/DEBIAN/conffiles"
