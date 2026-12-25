@@ -60,7 +60,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   system time from that clock 4 s after the start; the SoC's own RTC is off there. Before a sleep test load
   `/var/lib/a51-test/wdtkeep.ko` (source `build/work/wdtkeep`) and raise systemd's watchdog to 70 s: it then
   counts on in the sleep and a hang resets the phone.
-- **Next**: the owner looks at the picture after a sleep; then a long sleep on battery (what it costs per hour).
+- **Next**: a long sleep on battery (what it costs per hour). `a51-battlog` (transient) writes /var/lib/a51-test/battlog.txt
+  every minute while awake; the owner was asked to unplug the phone for 1 to 2 hours. The picture after the sleeps is normal (owner).
 - **To watch**: one GPU job timeout and one codec lock message in Firefox on ~test12 (same log, "Heat").
 - **The touchscreen presses by itself** at the left edge, a third from the top, 4 times a second (same log):
   broken hardware, the owner knew and wants it left alone (2026-12-24). Do not work on it; tests in a browser
