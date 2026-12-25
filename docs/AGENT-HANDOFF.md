@@ -4,12 +4,12 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-24 17:30 +07 (Claude)
+## State 2026-12-25 09:35 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
-  device: never rewrite the root, deliver A/B updates. It runs ~test14 in the Balanced power mode (the owner set it); **~test15
-  is in the other slot and starts at the next restart**, for the first time (falls back to ~test14 after two tries) (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
+  device: never rewrite the root, deliver A/B updates. It runs ~test15 in the Balanced power mode (the owner set it);
+  ~test14 is in the other slot as the way back (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
 - **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
   --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
   copy /usr/lib/sysupdate.d/{10,11,20}*.transfer to a directory in /run with
@@ -49,13 +49,17 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - **The battery temperature is the real one** since ~test13 (32.2 °C, the same as the charger's sensor).
 - **Phosh knows the camera hole** from the image since ~test13 (device package r8); worth sending to gmobile upstream.
 - **Idle cores power down (C2)** on ~test14, `logs/test-runs/2026-12-24-cpuidle/`. To turn it off:
-  `echo 1 > /sys/devices/system/cpu/cpuN/cpuidle/state1/disable`. Suspend with it is not tried yet.
+  `echo 1 > /sys/devices/system/cpu/cpuN/cpuidle/state1/disable`. ~test15 passed the 10 min soak too (29 rounds).
 - **The GPU's late interrupts were our CPU rate change** (same log), fixed in fc23c4f28. The one real GPU timeout
   on ~test12 is probably the same but was never caught: unit `a51-gpu-watch` (transient, gone at a restart) keeps watching.
-- **Next: dropped frames** at 1080p60 (same log, "Dropped frames"). About a third seems to come from the CPU speeding up late: every
-  raise waited 12 ms by a mix-up of units, fixed in 22f894c4b, on ~test15, not run yet. After the restart: check
-  the start, run drop3.html several times and compare with the table in the log, then `c2soak.py`, then try a lower schedutil
-  rate_limit_us. The rest is unknown. Never swap exynos9610-cpuclk.ko live, it crashed the phone.
+- **Videos do not drop frames** (same log, "Dropped frames, solved"): 3 to 5 of about 480 at 1080p60 on ~test15. The 200
+  counted before came from the test, which started Firefox with a new profile each time: its first-run work holds
+  its main thread. Measure with `dropab.py` (`warm`). Never swap exynos9610-cpuclk.ko live, it crashed the phone.
+- **Next: sleep** (same log, "Sleep"). The test stages freezer, devices and platform come back on ~test15. The real sleep is not
+  tried: nothing wakes the phone by itself, because the SoC's RTC alarm never fires (Android leaves that RTC to the sensor hub)
+  and the clock in the PMIC S2MPU09 has no driver. That driver is next; it also keeps the time without a network.
+  Before a sleep test load `/var/lib/a51-test/wdtkeep.ko` (source `build/work/wdtkeep`) and raise systemd's watchdog to 70 s:
+  the watchdog then goes on counting in the sleep and a hang resets the phone.
 - **To watch**: one GPU job timeout and one codec lock message in Firefox on ~test12 (same log, "Heat").
 - **The touchscreen presses by itself** at the left edge, a third from the top, 4 times a second (same log):
   broken hardware, the owner knew and wants it left alone (2026-12-24). Do not work on it; tests in a browser
@@ -85,7 +89,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   "Exec format error". Builds run with a memory limit (systemd-run --scope
   -p MemoryMax=8G) and JOBS=8.
 - Next steps: PLAN.md, "Next three steps": publish, the half-done blocks (first
-  the dropped frames, above),
+  the PMIC clock and the sleep, above),
   GPS when the owner wants it.
 - Known, not fixed: callaudiod crashes at every start; the
   charge current is 500 mA from the boot chain until that service raises it.

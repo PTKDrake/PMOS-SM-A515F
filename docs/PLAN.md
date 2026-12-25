@@ -130,8 +130,9 @@ Phases 1 to 7 are done: Duranium runs from userdata and took an A/B update
    Until then updates come from local files.
 2. Finish what is half done on Duranium: a wall charger, the current a USB-C
    port offers (the CC detection of the SM5713), a microSD card, suspend,
-   roaming, headset mic and buttons, grip sensors, dropped frames in videos
-   (first: measure ~test15, AGENT-HANDOFF.md).
+   roaming, headset mic and buttons, grip sensors. First the clock in the PMIC
+   (S2MPU09 RTC: time without a network, an alarm that ends a sleep), then a real
+   sleep on Duranium (AGENT-HANDOFF.md).
 3. When the owner wants it (they declined the outdoor test on 2026-12-23): GPS under open sky with the modem running (re/gnss.md). If it finds a
    position: start the modem and gpsd by themselves and feed geoclue. If not:
    look at what the receiver misses (time, clock, antenna path).
