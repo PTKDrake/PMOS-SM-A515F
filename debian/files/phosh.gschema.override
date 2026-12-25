@@ -12,3 +12,7 @@ idle-delay=300
 
 [org.gnome.settings-daemon.plugins.power]
 sleep-inactive-ac-type='nothing'
+
+# holding the bar at the bottom shows the keyboard after a quarter of a second
+[sm.puri.phosh]
+osk-unfold-delay=0.5
