@@ -1,0 +1,44 @@
+/* Phosh in the colours and shapes of Orchis-Dark. Its own style is built in; this goes into
+ * ~/.config/gtk-3.0/gtk.css, which GTK 3 loads on top (all names here are Phosh's). */
+@define-color phosh_bg_color #1b1b1d;
+@define-color phosh_borders_color rgba(255, 255, 255, 0.10);
+@define-color phosh_notification_bg_color #2c2c2e;
+@define-color phosh_action_bg_color #3a3a3d;
+@define-color phosh_activity_bg_color rgba(27, 27, 29, 0.7);
+@define-color phosh_button_bg_color #343437;
+@define-color phosh_emergency_button_bg_color #f44336;
+
+/* the panel folded out: one card with large corners */
+.phosh-settings-menu { border-radius: 0 0 28px 28px; }
+widget.phosh-settings-menu > scrolledwindow { border-radius: 28px; }
+
+/* quick settings: tiles as in Android */
+phosh-quick-setting,
+phosh-quick-setting button:only-child { border-radius: 20px; }
+phosh-quick-setting button:first-child:not(:only-child) { border-radius: 20px 0 0 20px; }
+phosh-quick-setting button:last-child:not(:only-child) { border-radius: 0 20px 20px 0; }
+phosh-quick-setting:active { background-color: #3281ea; color: white; }
+.phosh-settings-list-box, .phosh-status-page { border-radius: 24px; }
+
+/* sliders: thick, as in Material */
+phosh-gvc-channel-bar scale trough, .phosh-settings-menu scale trough { min-height: 8px; border-radius: 99px; }
+phosh-gvc-channel-bar scale highlight, .phosh-settings-menu scale highlight { min-height: 8px; border-radius: 99px; background-color: #3281ea; }
+
+/* notifications and media */
+phosh-notification-frame .notification-container, phosh-media-player, phosh-call-notification { border-radius: 24px; }
+phosh-notification-content .actions-area button:only-child { border-radius: 0 0 24px 24px; }
+phosh-notification-content .actions-area button:first-child { border-bottom-left-radius: 24px; }
+phosh-notification-content .actions-area button:last-child { border-bottom-right-radius: 24px; }
+
+/* overview */
+.phosh-search-bar { padding: 8px 20px; background-color: rgba(52, 52, 55, 0.92); }
+phosh-activity > widget > button, phosh-activity box button { border-radius: 20px; }
+phosh-app-grid-button button, phosh-app-grid-folder-button button { border-radius: 20px; }
+#phosh-filter-adaptive-btn { background-color: rgba(52, 52, 55, 0.92); }
+
+/* dialogs and the lock screen */
+.phosh-system-modal-dialog { border-radius: 28px; background-color: #2c2c2e; }
+.phosh-system-modal-dialog-buttons button:first-child { border-bottom-left-radius: 27px; }
+.phosh-system-modal-dialog-buttons button:last-child { border-bottom-right-radius: 27px; }
+phosh-keypad button { background-color: rgba(255, 255, 255, 0.10); margin: 4px; }
+phosh-keypad button:active { background-color: rgba(50, 129, 234, 0.6); }

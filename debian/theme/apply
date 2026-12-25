@@ -1,0 +1,24 @@
+#!/bin/sh
+# Orchis-Dark, Papirus and the matching Phosh colours for the user who runs this,
+# on the phone: apply [undo]. Needs orchis-gtk-theme and papirus-icon-theme.
+# Phosh itself shows them after the next login.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+theme=/usr/share/themes/Orchis-Dark/gtk-4.0
+i=org.gnome.desktop.interface
+case ${1:-} in
+undo)
+	rm -f ~/.config/gtk-3.0/gtk.css ~/.config/gtk-4.0/gtk.css ~/.config/gtk-4.0/assets
+	gsettings reset $i gtk-theme
+	gsettings reset $i icon-theme
+	;;
+*)
+	mkdir -p ~/.config/gtk-3.0 ~/.config/gtk-4.0
+	cp "$here/phosh-material.css" ~/.config/gtk-3.0/gtk.css
+	# libadwaita apps ignore the theme setting and read only this
+	ln -sfn $theme/gtk.css ~/.config/gtk-4.0/gtk.css
+	ln -sfn $theme/assets ~/.config/gtk-4.0/assets
+	gsettings set $i gtk-theme Orchis-Dark
+	gsettings set $i icon-theme Papirus-Dark
+	;;
+esac

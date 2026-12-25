@@ -17,6 +17,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   the session. Saved after 10 s, set again when the session starts; one that crashes the compositor is not tried twice. Tried by restarting the service (3, 2, back to 3);
   a real restart is still to come. 300 % stays the scale of a first start.
 - The owner asked for something better than Phosh: Plasma Mobile 6.3.6 is in Debian 13 (350 packages), not installed, their choice.
+- **The owner chose the Orchis look** (19:53, `debian/theme`): apps and icons have it; Phosh's own part (`phosh-material.css`, only parsed so far, never seen)
+  shows after the next session start, which waits because the owner was compiling in the terminal.
 - **Waits for the owner**: the charger (USB-A or C, its "Output" line).
 - **Next**: 1. compass: the field strength, away from the PC; 2. fast charging, once the charger is known; 3. sleep on battery.
 

@@ -30,4 +30,6 @@ Five builds of ours come first, each done once:
 
 The two rebuilds of Debian packages go through `debian/rebuild`. An update from Debian replaces them: set the version and build again.
 
+`debian/theme/apply` gives the desktop the look of Orchis (Material); `apply undo` takes it back.
+
 What runs on the phone: docs/AGENT-HANDOFF.md, section Mobian.
