@@ -20059,10 +20059,10 @@ index f3c0d1006..dc74e276f 100644
  obj-$(CONFIG_BATTERY_BQ27XXX)	+= bq27xxx_battery.o
 diff --git a/drivers/power/supply/sm5713_charger.c b/drivers/power/supply/sm5713_charger.c
 new file mode 100644
-index 000000000..595e43c6c
+index 000000000..44c547c37
 --- /dev/null
 +++ b/drivers/power/supply/sm5713_charger.c
-@@ -0,0 +1,1274 @@
+@@ -0,0 +1,1311 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Silicon Mitus SM5713 switch-mode charger
@@ -20259,6 +20259,9 @@ index 000000000..595e43c6c
 + * @limit_active: charging is currently inhibited by @end_threshold
 + * @vbus:	cached VBUS presence
 + * @charging:	cached charging state
++ * @told_vbus:	@vbus as user space was last told
++ * @told_charging: @charging as user space was last told
++ * @told_typec:	whether user space was last told of a Type-C source
 + * @health:	cached health
 + * @wdt_expired: cached watchdog expiry flag
 + * @wdt_recovery_logged: the current expiry was already reported
@@ -20290,6 +20293,9 @@ index 000000000..595e43c6c
 +	bool limit_active;
 +	bool vbus;
 +	bool charging;
++	bool told_vbus;
++	bool told_charging;
++	bool told_typec;
 +	int health;
 +	bool wdt_expired;
 +	bool wdt_recovery_logged;
@@ -20824,6 +20830,36 @@ index 000000000..595e43c6c
 + * leaves a real charger unused.  A Type-C source may offer more than its data
 + * lines tell, a PC port included.
 + */
++/*
++ * Tell user space about the cable and the charging.  Nothing interrupts us
++ * here, and nobody asks again without being told: UPower would believe in mains
++ * power for ever after the cable is gone, and the phone would never go to sleep.
++ */
++static void sm5713_chg_notify(struct sm5713_charger *chg)
++{
++	union power_supply_propval val;
++	bool tell = false, tell_typec = false;
++
++	mutex_lock(&chg->lock);
++	if (!sm5713_chg_refresh(chg)) {
++		tell = chg->vbus != chg->told_vbus ||
++		       chg->charging != chg->told_charging;
++		chg->told_vbus = chg->vbus;
++		chg->told_charging = chg->charging;
++	}
++	if (chg->typec &&
++	    !power_supply_get_property(chg->typec, POWER_SUPPLY_PROP_ONLINE, &val)) {
++		tell_typec = val.intval != chg->told_typec;
++		chg->told_typec = val.intval;
++	}
++	mutex_unlock(&chg->lock);
++
++	if (tell)
++		power_supply_changed(chg->psy);
++	if (tell_typec)
++		power_supply_changed(chg->typec);
++}
++
 +static void sm5713_chg_cable_work(struct work_struct *work)
 +{
 +	struct sm5713_charger *chg =
@@ -20867,6 +20903,7 @@ index 000000000..595e43c6c
 +	if (chg->suspended)
 +		return;
 +
++	sm5713_chg_notify(chg);
 +	schedule_delayed_work(&chg->cable_work, SM5713_CHG_CABLE_PERIOD);
 +}
 +
@@ -21572,10 +21609,10 @@ index 000000000..05f8c6b19
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/power/supply/sm5713_muic.c b/drivers/power/supply/sm5713_muic.c
 new file mode 100644
-index 000000000..3858ff771
+index 000000000..86c159942
 --- /dev/null
 +++ b/drivers/power/supply/sm5713_muic.c
-@@ -0,0 +1,403 @@
+@@ -0,0 +1,408 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Silicon Mitus SM5713 MUIC (micro USB interface controller)
@@ -21693,6 +21730,7 @@ index 000000000..3858ff771
 +{
 +	struct sm5713_muic *muic =
 +		container_of(to_delayed_work(work), struct sm5713_muic, work);
++	bool tell = false;
 +	u32 dt1, dt2;
 +
 +	mutex_lock(&muic->lock);
@@ -21715,6 +21753,7 @@ index 000000000..3858ff771
 +				 "type %d -> %d, otg %d -> %d (DEVICETYPE1 %#04x DEVICETYPE2 %#04x ADC %#04x CNTL %#04x)\n",
 +				 muic->usb_type, usb_type, muic->otg, otg,
 +				 dt1, dt2, adc, cntl);
++			tell = usb_type != muic->usb_type;
 +		}
 +
 +		muic->devtype1 = dt1;
@@ -21727,6 +21766,9 @@ index 000000000..3858ff771
 +	}
 +
 +	mutex_unlock(&muic->lock);
++
++	if (tell)
++		power_supply_changed(muic->psy);
 +
 +	/* Resume restarts this; the I2C bus is gone while suspended. */
 +	if (muic->suspended)
