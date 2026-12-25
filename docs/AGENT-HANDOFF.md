@@ -4,12 +4,12 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-25 13:48 +07 (Claude)
+## State 2026-12-25 14:42 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
-  device: never rewrite the root, deliver A/B updates. It runs ~test19 in the Balanced power mode (the owner set it);
-  ~test18 is in the other slot as the way back (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
+  device: never rewrite the root, deliver A/B updates. It runs ~test21 in the Balanced power mode (the owner set it);
+  ~test19 is in the other slot as the way back (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
 - **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
   --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
   copy /usr/lib/sysupdate.d/{10,11,20}*.transfer to a directory in /run with
@@ -79,7 +79,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   They are in `/var/lib/firmware` on the phone, cut from the owner's stock kernel (`firmware/re-work/`, offsets in the test log).
 - **The phone never slept on battery**: the noon test (12:50 to 13:39, screen off) shows no sleep and 212 mA. The charger drivers
   told nobody that the cable was gone, so UPower kept "on mains" from the start and the 15 min timer for battery never ran. Fixed in
-  2b4f612da; both modules run on ~test19 by hand until the next restart (`/var/lib/a51-test/sm5713_{muic,charger}.ko`). To repeat: cable out,
+  2b4f612da; in the image since ~test21. To repeat: cable out,
   screen off, 1 to 2 h; read `battlog.txt` and `upmon.txt` in `/var/lib/a51-test`. The battery use asleep is still not measured.
 - **From ~test20 on** the driver attaches the
   plugins and loads the NV data. On ~test19 the modem must not be started without the test modules
@@ -88,8 +88,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   Waits for the owner: has this SIM a data plan, does 4G work with it in another phone?
 - **The modem works with ModemManager** through our bridge (device package r11: `modemd.py`, `modem-nv.sh`, `samsung-a51-modem.service`,
   **off by default**; re/modem.md). Not in ~test21 yet. Waits for the owner: a real text and a call, and whether the service stays on for good.
-- **USB host (OTG) is in ~test21** (kernel d623145ff, r24), building since 14:03, `build/work/test21.log`. ~test20 is built and will be skipped.
-  To try: a stick or a mouse on a USB-C adapter; the USB console is gone meanwhile and comes back with the cable to the PC.
+- **~test21 runs** since 14:35 (kernel d623145ff, r24; ~test19 is the way back). The USB port can be a host, proven without an accessory
+  only (logs/test-runs/2026-12-25-usb-host/). The owner skipped the accessory test and put the SIM question off: do not ask again, wait.
 - **Rules for the modem**: order flight mode for **both** slots at
   their first message. The owner agreed (2026-12-25) to registration tests on slot 1 without
   asking each time, radio off afterwards; ask before a call, an SMS or mobile data.
