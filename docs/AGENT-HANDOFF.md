@@ -4,6 +4,19 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-25 21:55 +07
+
+- **Accessories on the port: two causes found, fixed in kernel r30** (`a51-7.3` at 25eaeec2e), installed, not started
+  (`mobian-a51_20261225145052+3`; r29 runs, is confirmed and is the way back). Not tried with an accessory yet.
+  1. The data switch never closed for an accessory: manual mode is bit 2 of CFG1 (0x68), the driver wrote it to CNTL (0x05). Shown with the PC on the
+     port: "open" through 0x05 changes nothing, through 0x68 it cuts the link.
+  2. `GUCTL1.DEV_FORCE_20_CLK_FOR_30_CLK` stayed on in the host role: "Host halt failed, -110". With the bit off the controller halts.
+  The owner's keyboard and mouse are USB-C to USB-C, with the cable that also carries the PC link. r28 and r29 found neither (21:24, 21:31, 21:38).
+- **The phone restarted three times during these tests**: two crashes were mine (a wrong address in a test module; a debugfs file the sm5713 drivers
+  left behind, fixed in r30). **The third is a bug of its own, open**: `exynos-sysmmu 14920000: 14a50000.abox: [READ] PAGE FAULT at 0x119d0014`,
+  then "Unrecoverable System MMU Fault!" (r29, 21:40:45): the audio DSP read an address that is not mapped, and the kernel panics on it.
+- **Next**: 1. keyboard and mouse on r30; 2. the audio DSP's page fault; 3. the owner's swipes on the new home screen.
+
 ## Mobian, 2026-12-25 21:15 +07
 
 - **Swipes failed because of a second finger that is not there**: the touch chip reports a contact at rest at x 1065 to 1069 (11 pixels from the side,

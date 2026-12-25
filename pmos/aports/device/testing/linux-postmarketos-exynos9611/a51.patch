@@ -20301,10 +20301,10 @@ index f3c0d1006..dc74e276f 100644
  obj-$(CONFIG_BATTERY_BQ27XXX)	+= bq27xxx_battery.o
 diff --git a/drivers/power/supply/sm5713_charger.c b/drivers/power/supply/sm5713_charger.c
 new file mode 100644
-index 000000000..fb9cc801a
+index 000000000..e862f0727
 --- /dev/null
 +++ b/drivers/power/supply/sm5713_charger.c
-@@ -0,0 +1,1356 @@
+@@ -0,0 +1,1357 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Silicon Mitus SM5713 switch-mode charger
@@ -21624,6 +21624,7 @@ index 000000000..fb9cc801a
 +{
 +	struct sm5713_charger *chg = i2c_get_clientdata(client);
 +
++	debugfs_lookup_and_remove("otg_boost", NULL);
 +	cancel_delayed_work_sync(&chg->cable_work);
 +	cancel_delayed_work_sync(&chg->wdt_work);
 +	cancel_delayed_work_sync(&chg->limit_work);
@@ -21896,10 +21897,10 @@ index 000000000..05f8c6b19
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/power/supply/sm5713_muic.c b/drivers/power/supply/sm5713_muic.c
 new file mode 100644
-index 000000000..41ee5cff1
+index 000000000..2e4ca3c31
 --- /dev/null
 +++ b/drivers/power/supply/sm5713_muic.c
-@@ -0,0 +1,446 @@
+@@ -0,0 +1,449 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Silicon Mitus SM5713 MUIC (micro USB interface controller)
@@ -21933,6 +21934,7 @@ index 000000000..41ee5cff1
 +#define SM5713_MUIC_DEVICETYPE2		0x08
 +#define SM5713_MUIC_MANUAL_SW		0x06
 +#define SM5713_MUIC_ADC			0x51
++#define SM5713_MUIC_CFG1		0x68
 +
 +/* DEVICETYPE1: bit per detected charger/cable type */
 +#define SM5713_MUIC_DT1_SDP		BIT(1)
@@ -21951,7 +21953,7 @@ index 000000000..41ee5cff1
 + * the controller, and whether it acts as device or host is decided by the
 + * controller.  MANUAL_SW_USB = D- code 1, D+ code 1.
 + */
-+#define SM5713_MUIC_CNTL_MANUAL		BIT(2)
++#define SM5713_MUIC_CFG1_MANUAL		BIT(2)
 +#define SM5713_MUIC_SW_OPEN		0x0
 +#define SM5713_MUIC_SW_USB		0x9
 +
@@ -22090,9 +22092,9 @@ index 000000000..41ee5cff1
 +				 GENMASK(5, 0),
 +				 on ? SM5713_MUIC_SW_USB : SM5713_MUIC_SW_OPEN);
 +	if (!ret)
-+		ret = regmap_update_bits(muic->regmap, SM5713_MUIC_CNTL,
-+					 SM5713_MUIC_CNTL_MANUAL,
-+					 on ? SM5713_MUIC_CNTL_MANUAL : 0);
++		ret = regmap_update_bits(muic->regmap, SM5713_MUIC_CFG1,
++					 SM5713_MUIC_CFG1_MANUAL,
++					 on ? SM5713_MUIC_CFG1_MANUAL : 0);
 +	if (!ret)
 +		muic->host = on;
 +
@@ -22130,15 +22132,16 @@ index 000000000..41ee5cff1
 +static int sm5713_muic_otg_show(struct seq_file *s, void *unused)
 +{
 +	struct sm5713_muic *muic = s->private;
-+	u32 manual = 0, cntl = 0;
++	u32 manual = 0, cntl = 0, cfg1 = 0;
 +
 +	mutex_lock(&muic->lock);
 +	regmap_read(muic->regmap, SM5713_MUIC_MANUAL_SW, &manual);
 +	regmap_read(muic->regmap, SM5713_MUIC_CNTL, &cntl);
++	regmap_read(muic->regmap, SM5713_MUIC_CFG1, &cfg1);
 +	mutex_unlock(&muic->lock);
 +
 +	seq_printf(s, "manual=%d switch=%#04x cntl=%#04x devtype1=%#04x devtype2=%#04x adc=%#04x\n",
-+		   !!(cntl & SM5713_MUIC_CNTL_MANUAL), manual, cntl,
++		   !!(cfg1 & SM5713_MUIC_CFG1_MANUAL), manual, cntl,
 +		   muic->devtype1, muic->devtype2, muic->adc);
 +
 +	return 0;
@@ -22208,7 +22211,7 @@ index 000000000..41ee5cff1
 +static const struct regmap_config sm5713_muic_regmap_config = {
 +	.reg_bits	= 8,
 +	.val_bits	= 8,
-+	.max_register	= SM5713_MUIC_ADC,
++	.max_register	= SM5713_MUIC_CFG1,
 +};
 +
 +/*
@@ -22317,6 +22320,7 @@ index 000000000..41ee5cff1
 +{
 +	struct sm5713_muic *muic = i2c_get_clientdata(client);
 +
++	debugfs_lookup_and_remove("otg", NULL);
 +	cancel_delayed_work_sync(&muic->work);
 +}
 +
@@ -39874,10 +39878,33 @@ index abe7e4727..4204f4eb9 100644
  
  #define for_each_ufs_rx_lane(ufs, i) \
 diff --git a/drivers/usb/dwc3/core.c b/drivers/usb/dwc3/core.c
-index f977bc3ee..0c8d71d89 100644
+index f977bc3ee..b989345ae 100644
 --- a/drivers/usb/dwc3/core.c
 +++ b/drivers/usb/dwc3/core.c
-@@ -2406,6 +2406,12 @@ int dwc3_core_probe(const struct dwc3_probe_data *data)
+@@ -157,6 +157,22 @@ void dwc3_set_prtcap(struct dwc3 *dwc, u32 mode, bool ignore_susphy)
+ 	reg |= DWC3_GCTL_PRTCAPDIR(mode);
+ 	dwc3_writel(dwc, DWC3_GCTL, reg);
+ 
++	/*
++	 * Running the USB 3.0 side from the USB 2.0 clock is for the device
++	 * role only (see dwc3_core_init()).  With the bit left on, a host that
++	 * is limited to high speed sees no device and never halts.
++	 */
++	if (DWC3_VER_IS_WITHIN(DWC3, 290A, ANY) &&
++	    (dwc->maximum_speed == USB_SPEED_FULL ||
++	     dwc->maximum_speed == USB_SPEED_HIGH)) {
++		reg = dwc3_readl(dwc, DWC3_GUCTL1);
++		if (mode == DWC3_GCTL_PRTCAP_HOST)
++			reg &= ~DWC3_GUCTL1_DEV_FORCE_20_CLK_FOR_30_CLK;
++		else
++			reg |= DWC3_GUCTL1_DEV_FORCE_20_CLK_FOR_30_CLK;
++		dwc3_writel(dwc, DWC3_GUCTL1, reg);
++	}
++
+ 	dwc->current_dr_role = mode;
+ 	trace_dwc3_set_prtcap(dwc, mode);
+ }
+@@ -2406,6 +2422,12 @@ int dwc3_core_probe(const struct dwc3_probe_data *data)
  		goto err_free_event_buffers;
  	}
  
@@ -39890,7 +39917,7 @@ index f977bc3ee..0c8d71d89 100644
  	dwc3_check_params(dwc);
  	dwc3_debugfs_init(dwc);
  
-@@ -2455,6 +2461,8 @@ static int dwc3_probe(struct platform_device *pdev)
+@@ -2455,6 +2477,8 @@ static int dwc3_probe(struct platform_device *pdev)
  	struct resource *res;
  	struct dwc3 *dwc;
  
