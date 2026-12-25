@@ -4,6 +4,20 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-25 20:25 +07
+
+- **Installed, not started: kernel r28** (`mobian-a51_20261225132144+3`, `a51-7.3` at ac4f90e14) and phosh a51.2; r26 runs and is the way back. The
+  restart waits for the owner (a Rust build runs in their terminal, and a start needs the power key).
+- **A keyboard and a mouse on the port do not work on r26** (the owner; log of 17:59 to 18:10): the port becomes a host, 5 V is on, the root hub comes up,
+  no device ever appears. The USB PHY had no pull-downs on D+ and D- for the host role and VBUS forced valid; Samsung's driver sets both per role
+  (`phy_exynos_usb_v3p1_config_host_mode`). r28 does too. **Not tried yet.** One unplugging at 19:21 raised no accessory event at all; if that was an
+  accessory, detection has a second problem.
+- **The keyboard on the screen stays away while a PC is connected** (device package 1.6): `remote-screen` sets `ignore-hw-keyboards` to false for that
+  time. The switch was seen to follow the connection; the button in the program still opens the keyboard.
+- **A settings button in the panel** (`debian/phosh/settings-button.patch`), next to the power button; not seen yet, needs the session restart.
+- **Next**: 1. after the restart: keyboard and mouse on the port, the button, Phosh's Orchis colours, the display scale; 2. compass field strength;
+  3. fast charging, once the charger is known; 4. sleep on battery.
+
 ## Mobian, 2026-12-25 19:28 +07
 
 - **Kernel r26 runs** since 19:23 (a8cfda144): desktop and USB console in about 40 s, no failed unit, confirmed to the boot loader; r25 is the way back.

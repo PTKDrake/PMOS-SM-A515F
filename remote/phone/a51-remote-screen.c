@@ -25,6 +25,8 @@
 #include <netinet/tcp.h>
 #include <poll.h>
 #include <signal.h>
+#include <spawn.h>
+#include <sys/wait.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -169,6 +171,20 @@ static void key(int code, int down)
 	ev(key_fd, EV_SYN, SYN_REPORT, 0);
 }
 
+/* The PC's keys count as a keyboard only while a PC is here: the one on the
+ * screen then stays away unless asked for. (Phosh sees the key device all the
+ * time, and our default, ignore-hw-keyboards, makes it look past that.) */
+static void pc_keyboard(int here)
+{
+	char *set[] = { "gsettings", "set", "sm.puri.phosh.osk", "ignore-hw-keyboards", "false", NULL };
+	char *reset[] = { "gsettings", "reset", "sm.puri.phosh.osk", "ignore-hw-keyboards", NULL };
+	pid_t pid;
+
+	/* waited for, so that leaving and coming back keep their order */
+	if (!posix_spawnp(&pid, "gsettings", NULL, NULL, here ? set : reset, environ))
+		waitpid(pid, NULL, 0);
+}
+
 static void drop_client(void)
 {
 	if (client < 0) return;
@@ -177,6 +193,7 @@ static void drop_client(void)
 	for (int i = 0; i < FINGERS; i++) touch(0, i, 0, 0);
 	for (int i = 1; i < 248; i++) key(i, 0);
 	fprintf(stderr, "viewer left\n");
+	pc_keyboard(0);
 }
 
 /* from the picture as one holds it to the panel, both 0 to 65535 */
@@ -652,6 +669,8 @@ int main(int argc, char **argv)
 	/* root was only for uinput */
 	uid_t uid = atoi(argv[2]);
 	if (setgroups(2, groups) || setgid(uid) || setuid(uid)) die("setuid");
+	/* in case the last run ended with a PC connected */
+	pc_keyboard(0);
 
 	if (!(dpy = wl_display_connect(NULL))) die("compositor");
 	wl_registry_add_listener(wl_display_get_registry(dpy), &reg_l, NULL);
@@ -744,6 +763,7 @@ int main(int argc, char **argv)
 				if (frame) zwlr_screencopy_frame_v1_destroy(frame);
 				frame = NULL;
 				fprintf(stderr, "viewer here\n");
+				pc_keyboard(1);
 			}
 		}
 		if (ready >= 0 && next_yuv < 0 && ((turn == vid_turn && !reshape) || !enc_busy)) {
