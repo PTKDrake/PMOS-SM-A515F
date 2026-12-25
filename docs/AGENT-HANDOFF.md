@@ -4,6 +4,15 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-25 22:00 +07
+
+- **Keyboard and mouse on the port work** (r30, the owner; log of 21:52 to 21:54: a mouse and a keyboard, both USB-C to USB-C and full speed, found within
+  a second to five, with their input devices). r30 runs and is confirmed.
+- **The audio DSP's page fault has a cause**: its firmware reads the Bluetooth mailbox (0x119d0000) by its physical address; Samsung's driver maps that
+  page at probe (abox_bt.c), ours did not. Fixed in **kernel r31** (`a51-7.3` at e761c09d1), installed, not started
+  (`mobian-a51_20261225145640+3`; r30 is the way back). The fault came once; days without it are the only proof.
+- **Next**: 1. start r31 and hear a sound; 2. the owner's swipes on the new home screen; 3. compass field strength.
+
 ## Mobian, 2026-12-25 21:55 +07
 
 - **Accessories on the port: two causes found, fixed in kernel r30** (`a51-7.3` at 25eaeec2e), installed, not started
