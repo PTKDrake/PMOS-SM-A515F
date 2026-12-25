@@ -41,6 +41,8 @@ scripts/
   firmware-decompile      REA + Ghidra on chosen vendor binaries (docs/FIRMWARE.md)
   firmware-tool           their helpers (redaction, DTB carving, summaries, targets)
   installer/              the installer (setup, lib/, py/, udev/, device.sh hooks)
+remote/                   the phone in a window on a Windows PC (README.md there)
+debian/                   branch `debian`: Mobian 13 for this phone (README.md there)
 pmos/
   aports/BUILD            what the images need from us
   aports/community/ffmpeg/                   Alpine's FFmpeg + zero-copy video decoding

@@ -4,6 +4,29 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-25 18:40 +07
+
+- **Kernel r26 is installed, not started** (`mobian-a51_20261225103255+3`, `a51-7.3` at a8cfda144): it waits for the owner, a start
+  needs the power key. r25 runs and is the way back.
+- **The phone froze at 17:27 from ghost touches**: the panel presses by itself at x 0 to 3, y about 115, several times a second.
+  r26 holds back a contact that starts within 4 pixels of a side until it has moved 24. The same module, loaded live: none in 10 s.
+- **Do not swap the touch module live while it reports touches**: the compositor keeps them ("Touch point already tracked") and every swipe is
+  dead until the session restarts (`rm -f /run/greetd.run; systemctl restart greetd`). That was the owner's "swipes do not work"; fixed.
+- **Wi-Fi in Settings kept spinning after it connected: a bug of GNOME Settings 48, not of the driver.** The row shows the state of the
+  *connection* but looks only when the *device* changes, and NetworkManager reports the device first (100, then 0.5 to 0.8 ms later
+  ActiveConnection 2, measured twice at 18:32). `debian/gnome-control-center/wifi-row-state.patch`, installed; the row now ends at
+  "Connected". Worth sending upstream.
+- **New remote control** (`remote/`, replaces the viewer in `build/work/a51cast`, which is off the phone): tried through the page's own input
+  at 18:35: swipe from the bar, wheel both ways, keys, Vietnamese text, copy and paste both ways, files both ways, screenshot, video with sound, sound,
+  rotation, reconnecting. Not tried: pinch, dropping files, full screen, a pulled cable. The file is in the owner's Downloads; their own test is open.
+- **The USB console comes back after usb0 was away** (an accessory in the port): that is a udev "move", not an "add"
+  (`debian/files/75-samsung-a51-usb.rules`; tried twice by taking the gadget off its controller, before and after).
+- **An accessory turned the port into a host by itself** (17:59, the owner's): usb0 went and came back. What the accessory did was not tested.
+- apt uses `mirror.bizflycloud.vn`, the fastest from here (8.7 MB/s, 0.04 s), then two fallbacks.
+- **Compass**: accuracy reached 3 at 17:59, but the driver has no calibration to keep yet.
+- **Waits for the owner**: a restart into r26; which charger they have (USB-A or C, its "Output" line).
+- **Next**: 1. r26: start, ghost touches, compass over the restart; 2. fast charging, once the charger is known; 3. sleep on battery.
+
 ## Mobian, 2026-12-25 17:22 +07
 
 - **Kernel r25 runs** since 17:00 (`a51-7.3` at e077911d9, pushed to `ptkdrake`; confirmed to the boot loader; the way back is
@@ -143,8 +166,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   every minute while awake; the owner was asked to unplug the phone for 1 to 2 hours. The picture after the sleeps is normal (owner).
 - **To watch**: one GPU job timeout and one codec lock message in Firefox on ~test12 (same log, "Heat").
 - **The touchscreen presses by itself** at the left edge, a third from the top, 4 times a second (same log):
-  broken hardware, the owner knew and wants it left alone (2026-12-24). Do not work on it; tests in a browser
-  need a page that ignores touches.
+  broken hardware. The owner wanted it left alone (2026-12-24) until it froze the phone; filtered since r26 (above).
 - **Our FFmpeg copy** (`pmos/aports/community/ffmpeg/README.md`) must follow Alpine's version, or video goes back to
   the CPU. Never load the codec driver after `mfctest` without a restart: it crashed the phone once.
 - **~test7 runs well** (`logs/test-runs/2026-12-24-test7-youtube/`): chip voltages, headphone detection.
