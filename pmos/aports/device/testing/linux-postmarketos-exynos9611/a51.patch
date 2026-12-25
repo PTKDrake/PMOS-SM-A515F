@@ -1437,10 +1437,10 @@ index 8c48ce2e0..0371d2dd5 100644
  	exynos990-r8s.dtb               \
 diff --git a/arch/arm64/boot/dts/exynos/exynos9611-a51.dts b/arch/arm64/boot/dts/exynos/exynos9611-a51.dts
 new file mode 100644
-index 000000000..705f90a1f
+index 000000000..a95f4b50c
 --- /dev/null
 +++ b/arch/arm64/boot/dts/exynos/exynos9611-a51.dts
-@@ -0,0 +1,1269 @@
+@@ -0,0 +1,1274 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Samsung Galaxy A51 device tree source
@@ -1952,6 +1952,12 @@ index 000000000..705f90a1f
 + */
 +&i2c_0 {
 +	status = "okay";
++
++	/* The Type-C and power delivery part of the SM5713 */
++	typec@33 {
++		compatible = "samsung,sm5713-typec";
++		reg = <0x33>;
++	};
 +};
 +
 +/*
@@ -2187,8 +2193,7 @@ index 000000000..705f90a1f
 +
 +/*
 + * SM5713 fuel gauge (I2C address 0x71).  The chip also provides the charger
-+ * (0x49) and MUIC (0x25) on i2c_1 and a USB-PD controller on i2c_0; only the
-+ * fuel gauge has a mainline driver so far.
++ * (0x49) and MUIC (0x25) on i2c_1 and a USB-PD controller (0x33) on i2c_0.
 + */
 +&i2c_1 {
 +	fuel_gauge: fuel-gauge@71 {
@@ -7382,7 +7387,7 @@ index 000000000..53a047b4d
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/cpufreq/exynos9610-cpuclk.c b/drivers/cpufreq/exynos9610-cpuclk.c
 new file mode 100644
-index 000000000..30c7f9fff
+index 000000000..ecbe5984a
 --- /dev/null
 +++ b/drivers/cpufreq/exynos9610-cpuclk.c
 @@ -0,0 +1,1936 @@
@@ -8191,7 +8196,7 @@ index 000000000..30c7f9fff
 +	 */
 +	if (uvolt && !raising && uvolt < c->applied_uv) {
 +		c->pending_uv = uvolt;
-+		mod_delayed_work(system_wq, &c->rail_work,
++		mod_delayed_work(system_percpu_wq, &c->rail_work,
 +				 msecs_to_jiffies(rail_hold_ms));
 +	}
 +
@@ -19853,10 +19858,10 @@ index 000000000..515710af3
 +MODULE_DESCRIPTION("Exynos 9610/9611 power off");
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/power/supply/Kconfig b/drivers/power/supply/Kconfig
-index b89ef40df..25f9e8464 100644
+index b89ef40df..e73b30efc 100644
 --- a/drivers/power/supply/Kconfig
 +++ b/drivers/power/supply/Kconfig
-@@ -283,6 +283,38 @@ config BATTERY_WM97XX
+@@ -283,6 +283,47 @@ config BATTERY_WM97XX
  	help
  	  Say Y to enable support for battery measured by WM97xx aux port.
  
@@ -19868,6 +19873,15 @@ index b89ef40df..25f9e8464 100644
 +	  Say Y to enable the MUIC found in the Silicon Mitus SM5713.  It
 +	  reports the detected cable type (SDP, DCP, CDP or an OTG accessory)
 +	  so that charging current can follow the attached source.
++
++config TYPEC_CURRENT_SM5713
++	tristate "Silicon Mitus SM5713 Type-C current detection"
++	depends on I2C
++	help
++	  Say Y to read what current the source on the USB Type-C port offers
++	  from the Silicon Mitus SM5713, so that the charger can draw more
++	  than the USB default from a 1.5 A or 3 A port.  Power delivery is
++	  not handled.
 +
 +config CHARGER_SM5713
 +	tristate "Silicon Mitus SM5713 charger"
@@ -19896,25 +19910,26 @@ index b89ef40df..25f9e8464 100644
  	tristate "SBS Compliant gas gauge"
  	depends on I2C
 diff --git a/drivers/power/supply/Makefile b/drivers/power/supply/Makefile
-index f3c0d1006..82d51f04b 100644
+index f3c0d1006..dc74e276f 100644
 --- a/drivers/power/supply/Makefile
 +++ b/drivers/power/supply/Makefile
-@@ -47,6 +47,9 @@ obj-$(CONFIG_BATTERY_INTEL_DC_TI) += intel_dc_ti_battery.o
+@@ -47,6 +47,10 @@ obj-$(CONFIG_BATTERY_INTEL_DC_TI) += intel_dc_ti_battery.o
  obj-$(CONFIG_BATTERY_IPAQ_MICRO) += ipaq_micro_battery.o
  obj-$(CONFIG_BATTERY_WM97XX)	+= wm97xx_battery.o
  obj-$(CONFIG_BATTERY_SBS)	+= sbs-battery.o
 +obj-$(CONFIG_BATTERY_SM5713)		+= sm5713_fuelgauge.o
 +obj-$(CONFIG_CHARGER_SM5713)		+= sm5713_charger.o
 +obj-$(CONFIG_MUIC_SM5713)		+= sm5713_muic.o
++obj-$(CONFIG_TYPEC_CURRENT_SM5713)	+= sm5713_typec.o
  obj-$(CONFIG_CHARGER_SBS)	+= sbs-charger.o
  obj-$(CONFIG_MANAGER_SBS)	+= sbs-manager.o
  obj-$(CONFIG_BATTERY_BQ27XXX)	+= bq27xxx_battery.o
 diff --git a/drivers/power/supply/sm5713_charger.c b/drivers/power/supply/sm5713_charger.c
 new file mode 100644
-index 000000000..d1970db4d
+index 000000000..595e43c6c
 --- /dev/null
 +++ b/drivers/power/supply/sm5713_charger.c
-@@ -0,0 +1,1243 @@
+@@ -0,0 +1,1274 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Silicon Mitus SM5713 switch-mode charger
@@ -20041,6 +20056,8 @@ index 000000000..d1970db4d
 +#define SM5713_CHG_LIMIT_SDP		500
 +#define SM5713_CHG_LIMIT_CDP		1500
 +#define SM5713_CHG_LIMIT_DCP		1800
++/* The most to draw from a Type-C source that offers 3 A */
++#define SM5713_CHG_LIMIT_TYPEC		2400U
 +
 +/*
 + * The watchdog is 90 s, so 30 s leaves room for scheduling delays while still
@@ -20101,6 +20118,7 @@ index 000000000..d1970db4d
 + * @cable_work:	periodic cable type poll
 + * @limit_work:	periodic charge-limit enforcement
 + * @muic:	MUIC power supply, used to detect the cable type
++ * @typec:	Type-C power supply, tells the current the source offers
 + * @input_limit_ma: input current limit currently requested
 + * @input_limit_user: the user set the input limit, so the cable poll must
 + *		not overwrite it from the MUIC cable type
@@ -20132,6 +20150,7 @@ index 000000000..d1970db4d
 +	struct delayed_work cable_work;
 +	struct delayed_work limit_work;
 +	struct power_supply *muic;
++	struct power_supply *typec;
 +	unsigned int input_limit_ma;
 +	bool input_limit_user;
 +	unsigned int end_threshold;
@@ -20642,13 +20661,35 @@ index 000000000..d1970db4d
 +}
 +
 +/**
++ * sm5713_chg_typec_limit() - the current a Type-C source offers
++ * @chg: charger state
++ *
++ * Return: the offer in mA, 0 when there is none above the USB default.
++ */
++static unsigned int sm5713_chg_typec_limit(struct sm5713_charger *chg)
++{
++	union power_supply_propval val;
++
++	if (!chg->typec)
++		chg->typec = power_supply_get_by_name("sm5713-typec");
++
++	if (!chg->typec ||
++	    power_supply_get_property(chg->typec,
++				      POWER_SUPPLY_PROP_CURRENT_MAX, &val))
++		return 0;
++
++	return min(val.intval / 1000U, SM5713_CHG_LIMIT_TYPEC);
++}
++
++/**
 + * sm5713_chg_cable_work() - follow the cable type detected by the MUIC
 + * @work: work item
 + *
 + * A standard downstream port (a PC) may only supply 500 mA, a charging
 + * downstream port 1.5 A and a dedicated charger 1.8 A.  Programming one
 + * conservative limit for every source either draws too much from a PC or
-+ * leaves a real charger unused.
++ * leaves a real charger unused.  A Type-C source may offer more than its data
++ * lines tell, a PC port included.
 + */
 +static void sm5713_chg_cable_work(struct work_struct *work)
 +{
@@ -20679,6 +20720,9 @@ index 000000000..d1970db4d
 +				limit = SM5713_CHG_LIMIT_SDP;
 +				break;
 +			}
++
++			if (val.intval != POWER_SUPPLY_USB_TYPE_UNKNOWN)
++				limit = max(limit, sm5713_chg_typec_limit(chg));
 +		}
 +
 +		if (!chg->input_limit_user)
@@ -21129,6 +21173,8 @@ index 000000000..d1970db4d
 +
 +	if (chg->muic)
 +		power_supply_put(chg->muic);
++	if (chg->typec)
++		power_supply_put(chg->typec);
 +}
 +
 +static const struct of_device_id sm5713_chg_of_match[] = {
@@ -21800,6 +21846,138 @@ index 000000000..3858ff771
 +
 +MODULE_DESCRIPTION("Silicon Mitus SM5713 MUIC driver");
 +MODULE_LICENSE("GPL");
+diff --git a/drivers/power/supply/sm5713_typec.c b/drivers/power/supply/sm5713_typec.c
+new file mode 100644
+index 000000000..3cf94c92c
+--- /dev/null
++++ b/drivers/power/supply/sm5713_typec.c
+@@ -0,0 +1,126 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Silicon Mitus SM5713 USB Type-C port: the current the other end offers
++ *
++ * A Type-C source says with a resistor on the CC pin whether it supplies the
++ * USB default current, 1.5 A or 3 A.  The SM5713 decodes it by itself; this
++ * driver only reads the result, and writes no register: the boot chain has
++ * set the port up, and power delivery is not handled.
++ *
++ * Register layout from drivers/usb/typec/sm5713/sm5713_typec.c and .h of
++ * map220v/kernel_samsung_a51-linux at 9941c7a0f25c:
++ * Copyrights (C) 2018 Samsung Electronics, Inc.
++ * Copyrights (C) 2018 Silicon Mitus, Inc.
++ */
++
++#include <linux/bitfield.h>
++#include <linux/i2c.h>
++#include <linux/mod_devicetable.h>
++#include <linux/module.h>
++#include <linux/power_supply.h>
++
++#define SM5713_TYPEC_CC_STATUS		0x28
++#define SM5713_TYPEC_ATTACH_TYPE	GENMASK(2, 0)
++#define SM5713_TYPEC_ATTACH_SOURCE	1
++#define SM5713_TYPEC_ADV_CURR		GENMASK(4, 3)
++#define SM5713_TYPEC_ADV_CURR_1A5	1
++#define SM5713_TYPEC_ADV_CURR_3A	2
++
++static int sm5713_typec_get_property(struct power_supply *psy,
++				     enum power_supply_property psp,
++				     union power_supply_propval *val)
++{
++	struct i2c_client *client = power_supply_get_drvdata(psy);
++	bool attached;
++	int status;
++
++	status = i2c_smbus_read_byte_data(client, SM5713_TYPEC_CC_STATUS);
++	if (status < 0)
++		return status;
++
++	attached = FIELD_GET(SM5713_TYPEC_ATTACH_TYPE, status) ==
++		   SM5713_TYPEC_ATTACH_SOURCE;
++
++	switch (psp) {
++	case POWER_SUPPLY_PROP_ONLINE:
++		val->intval = attached;
++		return 0;
++	case POWER_SUPPLY_PROP_CURRENT_MAX:
++		/* 0: the USB default, which the cable detection knows better */
++		val->intval = 0;
++		if (!attached)
++			return 0;
++		switch (FIELD_GET(SM5713_TYPEC_ADV_CURR, status)) {
++		case SM5713_TYPEC_ADV_CURR_1A5:
++			val->intval = 1500000;
++			break;
++		case SM5713_TYPEC_ADV_CURR_3A:
++			val->intval = 3000000;
++			break;
++		}
++		return 0;
++	default:
++		return -EINVAL;
++	}
++}
++
++static const enum power_supply_property sm5713_typec_props[] = {
++	POWER_SUPPLY_PROP_ONLINE,
++	POWER_SUPPLY_PROP_CURRENT_MAX,
++};
++
++static const struct power_supply_desc sm5713_typec_desc = {
++	.name		= "sm5713-typec",
++	.type		= POWER_SUPPLY_TYPE_USB,
++	.properties	= sm5713_typec_props,
++	.num_properties	= ARRAY_SIZE(sm5713_typec_props),
++	.get_property	= sm5713_typec_get_property,
++};
++
++static int sm5713_typec_probe(struct i2c_client *client)
++{
++	struct power_supply_config cfg = {
++		.drv_data = client,
++		.fwnode = dev_fwnode(&client->dev),
++	};
++	struct power_supply *psy;
++	int ret;
++
++	ret = i2c_smbus_read_byte_data(client, SM5713_TYPEC_CC_STATUS);
++	if (ret < 0)
++		return dev_err_probe(&client->dev, ret,
++				     "failed to read the CC status\n");
++
++	psy = devm_power_supply_register(&client->dev, &sm5713_typec_desc, &cfg);
++
++	if (IS_ERR(psy))
++		return dev_err_probe(&client->dev, PTR_ERR(psy),
++				     "failed to register the power supply\n");
++
++	return 0;
++}
++
++static const struct of_device_id sm5713_typec_of_match[] = {
++	{ .compatible = "samsung,sm5713-typec" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, sm5713_typec_of_match);
++
++static const struct i2c_device_id sm5713_typec_i2c_id[] = {
++	{ "sm5713-typec" },
++	{ }
++};
++MODULE_DEVICE_TABLE(i2c, sm5713_typec_i2c_id);
++
++static struct i2c_driver sm5713_typec_driver = {
++	.driver = {
++		.name = "sm5713-typec",
++		.of_match_table = sm5713_typec_of_match,
++	},
++	.probe = sm5713_typec_probe,
++	.id_table = sm5713_typec_i2c_id,
++};
++module_i2c_driver(sm5713_typec_driver);
++
++MODULE_DESCRIPTION("Silicon Mitus SM5713 USB Type-C current detection");
++MODULE_LICENSE("GPL");
 diff --git a/drivers/regulator/Kconfig b/drivers/regulator/Kconfig
 index 9e4d3b859..f7934ab53 100644
 --- a/drivers/regulator/Kconfig
@@ -21833,10 +22011,10 @@ index 5a764cec8..d21536705 100644
  obj-$(CONFIG_REGULATOR_SC2731) += sc2731-regulator.o
 diff --git a/drivers/regulator/s2mpu09-regulator.c b/drivers/regulator/s2mpu09-regulator.c
 new file mode 100644
-index 000000000..f55c28528
+index 000000000..cea39133b
 --- /dev/null
 +++ b/drivers/regulator/s2mpu09-regulator.c
-@@ -0,0 +1,432 @@
+@@ -0,0 +1,450 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Minimal Samsung S2MPU09 regulator support over the Exynos ACPM PMIC
@@ -22112,6 +22290,45 @@ index 000000000..f55c28528
 +	return NULL;
 +}
 +
++/*
++ * Power-cycle the SD rails once at probe.  A previous kernel (e.g. stock
++ * Android) can leave the card latched in UHS/1.8 V signaling while the rails
++ * stay powered across reboot; the card then answers commands at 3.3 V but its
++ * data outputs are not readable.  Dropping power resets the card to its default
++ * 3.3 V state before the mainline MMC host initializes it.
++ *
++ * Both rails go down together: one wait, and the card is not fed through its
++ * other supply meanwhile.  The probe enables them again.
++ */
++static void s2mpu09_reset_card_rails(struct acpm_handle *acpm,
++				     struct device_node *regulators)
++{
++	bool wait = false;
++	unsigned int i;
++
++	for (i = 0; i < ARRAY_SIZE(s2mpu09_rails); i++) {
++		const struct s2mpu09_rail_info *info = &s2mpu09_rails[i];
++		struct s2mpu09_regulator rail = {
++			.acpm = acpm,
++			.type = info->pmic_type,
++		};
++		struct device_node *np;
++
++		if (!info->power_cycle)
++			continue;
++
++		np = of_get_child_by_name(regulators, info->node_name);
++		if (np && of_property_read_bool(np, "regulator-always-on") &&
++		    !s2mpu09_update_bits(&rail, info->ctrl_reg,
++					 S2MPU09_LDO_ENABLE_MASK, 0))
++			wait = true;
++		of_node_put(np);
++	}
++
++	if (wait)
++		msleep(1000);
++}
++
 +static int s2mpu09_regulator_probe(struct platform_device *pdev)
 +{
 +	struct device *dev = &pdev->dev;
@@ -22128,6 +22345,8 @@ index 000000000..f55c28528
 +	if (!regulators)
 +		return dev_err_probe(dev, -ENODEV,
 +				     "missing regulators child node\n");
++
++	s2mpu09_reset_card_rails(acpm, regulators);
 +
 +	for_each_child_of_node(regulators, child) {
 +		const struct s2mpu09_rail_info *info;
@@ -22190,53 +22409,30 @@ index 000000000..f55c28528
 +		/*
 +		 * Always-on rails are needed before their consumers probe;
 +		 * regulator_init_complete() runs later than device_initcall,
-+		 * so enable them here as well.
-+		 *
-+		 * Power-cycle the SD rails once at probe.  A previous
-+		 * kernel (e.g. stock Android) can leave the card latched
-+		 * in UHS/1.8 V signaling while the rails stay powered
-+		 * across reboot; the card then answers commands at 3.3 V
-+		 * but its data outputs are not readable.  Dropping power
-+		 * resets the card to its default 3.3 V state before the
-+		 * mainline MMC host initializes it.
-+		 *
-+		 * The USB PHY rails are only enabled at their stock
-+		 * voltages; no power cycle is needed there.
++		 * so enable them here as well.  The boot chain left most of
++		 * them as they should be: only a change needs time to settle.
 +		 */
 +		if (of_property_read_bool(child, "regulator-always-on")) {
 +			unsigned int sel = (info->boot_uv - info->min_uv) /
 +					   info->step_uv;
-+			u8 val = 0, vout = 0;
-+			int err;
++			int old;
 +
-+			err = s2mpu09_read_reg(rail, rail->volt_reg, &vout);
-+			dev_info(dev, "%s vout before: %#04x (read=%d)\n",
-+				 child->name, vout, err);
-+			if (info->power_cycle) {
-+				s2mpu09_ldo_disable(rdev);
-+				msleep(1000);
-+				val = 0;
-+				err = s2mpu09_read(rail, &val);
-+				dev_info(dev, "%s after disable: %#04x (read=%d)\n",
-+					 child->name, val, err);
++			old = rail->desc.ops->get_voltage_sel(rdev);
++			if (old != sel) {
++				ret = rail->desc.ops->set_voltage_sel(rdev, sel);
++				if (ret)
++					dev_warn(dev, "failed to set %s to %d uV: %d\n",
++						 child->name, info->boot_uv, ret);
++				if (!info->power_cycle)
++					msleep(100);
 +			}
-+			if (info->type == S2MPU09_RAIL_BUCK)
-+				err = s2mpu09_buck_set_voltage_sel(rdev, sel);
-+			else
-+				err = s2mpu09_ldo_set_voltage_sel(rdev, sel);
-+			if (err)
-+				dev_warn(dev, "failed to set %s to %d uV: %d\n",
-+					 child->name, info->boot_uv, err);
-+			msleep(100);
++
 +			ret = s2mpu09_ldo_enable(rdev);
-+			vout = 0;
-+			err = s2mpu09_read_reg(rail, rail->volt_reg, &vout);
-+			dev_info(dev,
-+				 "%s vout after: %#04x (sel=%u %d uV enable=%d read=%d)\n",
-+				 child->name, vout, sel, info->boot_uv, ret, err);
 +			if (ret)
 +				dev_warn(dev, "failed to pre-enable %s: %d\n",
 +					 child->name, ret);
++			dev_info(dev, "%s: selector %d -> %u, %d uV\n",
++				 child->name, old, sel, info->boot_uv);
 +		}
 +
 +		dev_info(dev, "registered %s (ctrl %#04x)\n",
