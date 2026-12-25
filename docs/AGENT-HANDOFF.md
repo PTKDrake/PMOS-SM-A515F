@@ -35,8 +35,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   picks in the app Dòng sạc, now 2000 mA; goes once the driver reads the CC status itself) and
   `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
   remove it when its journal stays empty for some days).
-- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 0b7b8ca60, exported
-  into the aport (r17 = 22f894c4b, on ~test15; the one commit after it only changes a comment) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
+- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 6f134708a, exported
+  into the aport (r18, on ~test16) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
   on an image before ~test2: it panics.
 - **~test8 runs** since 2026-12-24 09:33 (`logs/test-runs/2026-12-24-test8-mfc/`): busy threads go to the A73.
 - **The video codec plays YouTube in Firefox** at 1080p60 on ~test10, as shipped
@@ -55,11 +55,13 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - **Videos do not drop frames** (same log, "Dropped frames, solved"): 3 to 5 of about 480 at 1080p60 on ~test15. The 200
   counted before came from the test, which started Firefox with a new profile each time: its first-run work holds
   its main thread. Measure with `dropab.py` (`warm`). Never swap exynos9610-cpuclk.ko live, it crashed the phone.
-- **Next: sleep** (same log, "Sleep"). The test stages freezer, devices and platform come back on ~test15. The real sleep is not
-  tried: nothing wakes the phone by itself, because the SoC's RTC alarm never fires (Android leaves that RTC to the sensor hub)
-  and the clock in the PMIC S2MPU09 has no driver. That driver is next; it also keeps the time without a network.
-  Before a sleep test load `/var/lib/a51-test/wdtkeep.ko` (source `build/work/wdtkeep`) and raise systemd's watchdog to 70 s:
-  the watchdog then goes on counting in the sleep and a hang resets the phone.
+- **The phone sleeps and wakes by itself** (same log, "Sleep"): 11 of 11 real sleeps of 15 s with C2 on ~test15, ended by the
+  alarm of the clock in the PMIC (new driver rtc-s2mpu09, loaded by hand: `rtc-s2mpu09.ko`, `rtcdev.ko` in
+  /var/lib/a51-test). It is in the kernel of ~test16 (6f134708a, aport r18), which also takes the system time from it at the start;
+  the SoC's own RTC is off there. Before a sleep test load `/var/lib/a51-test/wdtkeep.ko` (source `build/work/wdtkeep`)
+  and raise systemd's watchdog to 70 s: it then counts on in the sleep and a hang resets the phone.
+- **Next**: start ~test16 (clock right without a network, sensors still there), then sleep from the power button and
+  for longer.
 - **To watch**: one GPU job timeout and one codec lock message in Firefox on ~test12 (same log, "Heat").
 - **The touchscreen presses by itself** at the left edge, a third from the top, 4 times a second (same log):
   broken hardware, the owner knew and wants it left alone (2026-12-24). Do not work on it; tests in a browser
@@ -89,7 +91,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   "Exec format error". Builds run with a memory limit (systemd-run --scope
   -p MemoryMax=8G) and JOBS=8.
 - Next steps: PLAN.md, "Next three steps": publish, the half-done blocks (first
-  the PMIC clock and the sleep, above),
+  the sleep, above),
   GPS when the owner wants it.
 - Known, not fixed: callaudiod crashes at every start; the
   charge current is 500 mA from the boot chain until that service raises it.

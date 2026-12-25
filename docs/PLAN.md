@@ -27,7 +27,7 @@ is a reference for behaviour, not a base.
 | Charger driver | from Samsung's 4.14 driver, no datasheet. It re-armed charging without looking at a temperature; the gauge's TEMP is the gauge chip, not the pack. Since 2026-12-22 our branch charges only by the pack's thermistor (HARDWARE.md, Battery); not tried on a phone. linux-a51's development phone broke for a cause its README does not state | not in the bring-up image at all. Before the first charge under our kernel: compare the thermistor with Android's reading, then charge watched |
 | **DTBO trap** | S-Boot overlays the DTB in BOOT with the board's DTBO entry; a mainline DTB there may fail ("DT_LOAD fail", Download mode) (HARDWARE.md, Boot) | keep the stock `dt_table` in BOOT and leave `recovery_dtbo` empty; our DTB travels inside uniLoader |
 | Inherited display link | the working trees keep the bootloader's DSIM link; a cold start is rated L (mainline research) | loader, U-Boot and suspend must leave the link up |
-| CPU idle | a wrong per-core PMU setup before PSCI corrupts memory (mainline research); without bit 28 of its OPTION register a core may not wake | right sequence proven in RAM and on postmarketOS (2026-12-24, `logs/test-runs/2026-12-24-cpuidle/`); left: days of use, suspend |
+| CPU idle | a wrong per-core PMU setup before PSCI corrupts memory (mainline research); without bit 28 of its OPTION register a core may not wake | right sequence proven in RAM and on postmarketOS (2026-12-24, `logs/test-runs/2026-12-24-cpuidle/`), suspend included (2026-12-25, same log); left: days of use |
 | Bluetooth address | linux-a51 reads a file its README copies from EFS, which our rules never read | set the `bt_addr` parameter another way |
 | Hang without a way back | a rare halt in MMC init is reported (galaxy-a51-mainline README) | our uniLoader board arms both before Linux starts (reset within ~82 s), the kernel takes the watchdog over; to be proven on the first boot |
 | Upstreaming | postmarketOS refuses AI-generated contributions (trees research) | the port lives in this repo; do not submit agent-written aports |
@@ -88,6 +88,7 @@ sailfishos-a51 reports on this phone.
 | PMIC, regulators | none for S2MPU09 | [A] | M | ACPM | ✔ |
 | Display | none for DPU 2.0, EA8076 | [A], this panel | M | clocks | ✔ |
 | Backlight | - | [A], panel command | S | display | ✔ |
+| Real time clock | none for S2MPU09 | our rtc-s2mpu09, from the vendor driver | S | PMIC | ✔ |
 | GPU | **panfrost and Mesa know the G72** | [A] power domain, OPPs | S | PMIC | ✔ |
 | Touch | none | [A] MSS100 | S | - | ✔ |
 | Keys, hall | gpio-keys | [A]; hall not in its DT | S | - | ✔ |
@@ -130,9 +131,8 @@ Phases 1 to 7 are done: Duranium runs from userdata and took an A/B update
    Until then updates come from local files.
 2. Finish what is half done on Duranium: a wall charger, the current a USB-C
    port offers (the CC detection of the SM5713), a microSD card, suspend,
-   roaming, headset mic and buttons, grip sensors. First the clock in the PMIC
-   (S2MPU09 RTC: time without a network, an alarm that ends a sleep), then a real
-   sleep on Duranium (AGENT-HANDOFF.md).
+   roaming, headset mic and buttons, grip sensors. First a real sleep on Duranium
+   from the power button and with the clock in the image (~test16).
 3. When the owner wants it (they declined the outdoor test on 2026-12-23): GPS under open sky with the modem running (re/gnss.md). If it finds a
    position: start the modem and gpsd by themselves and feed geoclue. If not:
    look at what the receiver misses (time, clock, antenna path).
