@@ -4,12 +4,12 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## Mobian, 2026-12-25 14:55 +07 (Claude)
+## Mobian, 2026-12-25 14:55 +07
 
 The owner wants Mobian 13 (Debian stable) with full root instead of Duranium on the phone, and Duranium need not stay. That work is on the
 branch `debian` (directory `debian/`); this branch stays the postmarketOS port. The kernel and the device files are shared.
 
-## State 2026-12-25 14:42 +07 (Claude)
+## State 2026-12-25 14:42 +07
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
@@ -132,7 +132,7 @@ branch `debian` (directory `debian/`); this branch stays the postmarketOS port. 
 - Known, not fixed: callaudiod crashes at every start; the
   charge current is 500 mA from the boot chain until that service raises it.
 
-## Before: state 2026-12-23 08:08 +07 (Claude)
+## Before: state 2026-12-23 08:08 +07
 
 What still helps with the bring-up Linux; the storage and the BOOT entries
 below are older than the section above.
