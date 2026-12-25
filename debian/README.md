@@ -20,16 +20,17 @@ SSH is installed but off. While USB is attached to a PC, a root console without 
 
 The program for the PC in `remote/` uses two more ports on the cable.
 
-Five builds of ours come first, each done once:
+Six builds of ours come first, each done once:
 
 - `debian/ffmpeg/build`: Debian's ffmpeg with the V4L2 patches that let Firefox and ffmpeg use the phone's video codec
   (origins in `debian/ffmpeg/patches/README`). A newer ffmpeg from Debian replaces it: set `version` there and build again
 - `debian/neard/build`: the NFC daemon, which Debian 13 does not have, from the next release's source
 - `debian/phosh/build`: Debian's phosh with a home bar that stays high enough for a finger at a low display scale
 - `debian/gnome-control-center/build`: Debian's Settings with a Wi-Fi list that notices the end of connecting
+- `debian/btop/build`: Debian's btop with the load, clock and temperature of the Mali GPU
 - `remote/phone/build`: the phone's side of the remote control (`remote/README.md`)
 
-The two rebuilds of Debian packages go through `debian/rebuild`. An update from Debian replaces them: set the version and build again.
+The rebuilds of Debian packages go through `debian/rebuild`. An update from Debian replaces them: set the version and build again.
 
 `debian/theme/apply` gives the desktop the look of Orchis (Material); `apply undo` takes it back.
 

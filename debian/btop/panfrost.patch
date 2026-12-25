@@ -1,0 +1,132 @@
+diff --color -ruN a/Makefile b/Makefile
+--- a/Makefile	2026-12-25 23:19:26.834341514 +0700
++++ b/Makefile	2026-12-25 23:19:27.193282612 +0700
+@@ -42,6 +42,12 @@
+ 		GPU_SUPPORT := true
+ 	endif
+ endif
++#? The Mali backend only reads sysfs
++ifeq ($(PLATFORM_LC)$(ARCH),linuxaarch64)
++	ifneq ($(STATIC),true)
++		GPU_SUPPORT := true
++	endif
++endif
+ ifneq ($(GPU_SUPPORT),true)
+ 	GPU_SUPPORT := false
+ endif
+diff --color -ruN a/src/linux/btop_collect.cpp b/src/linux/btop_collect.cpp
+--- a/src/linux/btop_collect.cpp	2026-12-25 23:19:26.835602874 +0700
++++ b/src/linux/btop_collect.cpp	2026-12-25 23:19:27.192278282 +0700
+@@ -156,6 +156,17 @@
+ 		unsigned int device_count = 0;
+ 	}
+ 
++	//? Arm Mali data collection, from the panfrost driver's sysfs files
++	namespace Mali {
++		fs::path busy_path, freq_path, temp_path;
++		long long old_busy = 0;
++		uint64_t old_time = 0;
++		bool initialized = false;
++		unsigned int device_count = 0;
++		bool init();
++		template <bool is_init> bool collect(gpu_info* gpus_slice);
++	}
++
+ 	//? AMD data collection
+ 	namespace Rsmi {
+ 	#if !defined(RSMI_STATIC)
+@@ -273,6 +284,7 @@
+ 	#ifdef GPU_SUPPORT
+ 		Gpu::Nvml::init();
+ 		Gpu::Rsmi::init();
++		Gpu::Mali::init();
+ 		if (not Gpu::gpu_names.empty()) {
+ 			for (auto const& [key, _] : Gpu::gpus[0].gpu_percent)
+ 				Cpu::available_fields.push_back(key);
+@@ -1564,6 +1576,78 @@
+ 		}
+ 	}
+ 
++	namespace Mali {
++		bool init() {
++			if (initialized) return false;
++			std::error_code ec;
++
++			for (const auto& dev : fs::directory_iterator("/sys/bus/platform/drivers/panfrost", ec)) {
++				if (access((dev.path() / "busy_time_ns").c_str(), R_OK) != 0) continue;
++				busy_path = dev.path() / "busy_time_ns";
++				for (const auto& freq : fs::directory_iterator(dev.path() / "devfreq", ec))
++					freq_path = freq.path() / "cur_freq";
++				break;
++			}
++			if (busy_path.empty()) {
++				Logger::info("No panfrost device with busy_time_ns, Mali GPUs will not be detected");
++				return false;
++			}
++			for (const auto& zone : fs::directory_iterator("/sys/class/thermal", ec)) {
++				if (readfile(zone.path() / "type").starts_with("gpu")) {
++					temp_path = zone.path() / "temp";
++					break;
++				}
++			}
++
++			device_count = 1;
++			gpus.resize(gpus.size() + device_count);
++			gpu_names.resize(gpus.size());
++			gpu_names.back() = "Mali";
++			initialized = true;
++			Mali::collect<1>(&gpus.back());
++			return true;
++		}
++
++		template <bool is_init>
++		bool collect(gpu_info* gpu) {
++			if (!initialized) return false;
++
++			if constexpr(is_init) {
++				gpu->supported_functions = {
++					.gpu_utilization = true,
++					.mem_utilization = false,
++					.gpu_clock = not freq_path.empty(),
++					.mem_clock = false,
++					.pwr_usage = false,
++					.pwr_state = false,
++					.temp_info = not temp_path.empty(),
++					.mem_total = false,
++					.mem_used = false,
++					.pcie_txrx = false
++				};
++				gpu->temp_max = 100;
++			}
++
++			//? Utilization, over the time since the last collection
++			const long long busy = stoll(readfile(busy_path, "0"));
++			const uint64_t now = time_micros();
++			long long percent = 0;
++			if (old_time != 0 and now > old_time)
++				percent = clamp((busy - old_busy) / 10 / (long long)(now - old_time), 0ll, 100ll);
++			old_busy = busy;
++			old_time = now;
++			gpu->gpu_percent.at("gpu-totals").push_back(percent);
++
++			if (gpu->supported_functions.gpu_clock)
++				gpu->gpu_clock_speed = stoll(readfile(freq_path, "0")) / 1000000; // Hz to MHz
++
++			if (gpu->supported_functions.temp_info and (is_init or Config::getB("check_temp")))
++				gpu->temp.push_back(stoll(readfile(temp_path, "0")) / 1000);
++
++			return true;
++		}
++	}
++
+ 	// TODO: Intel
+ 
+ 	//? Collect data from GPU-specific libraries
+@@ -1575,6 +1659,7 @@
+ 		//* Collect data
+ 		Nvml::collect<0>(gpus.data()); // raw pointer to vector data, size == Nvml::device_count
+ 		Rsmi::collect<0>(gpus.data() + Nvml::device_count); // size = Rsmi::device_count
++		Mali::collect<0>(gpus.data() + Nvml::device_count + Rsmi::device_count); // size = Mali::device_count
+ 
+ 		//* Calculate average usage
+ 		long long avg = 0;

@@ -4,6 +4,16 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-25 23:50 +07
+
+- **The load of the GPU can be seen** (the owner missed it in btop and in the panel). Kernel r33 (`a51-7.3` at 9224d704c) has a counter
+  `/sys/bus/platform/drivers/panfrost/11500000.gpu/busy_time_ns`. Phosh a51.5 shows it in the panel's bar (`debian/phosh/usage-gpu.patch`), and
+  btop a51.1 has a Mali backend (`debian/btop/panfrost.patch`; Debian builds btop without GPU support on arm64). In btop the GPU is in the
+  processor's box, key 5 gives it its own.
+- Both were checked with a made-up counter on r32 (panel on a virtual screen at scale 2 and 3, btop in a terminal), **not yet with the real one**.
+- **Installed, not started**: r33 (r32 runs, is confirmed and is the way back) and phosh a51.5.
+- **Next**: 1. after the restart: the GPU in the panel and btop, a sound; 2. the owner's swipes on the new home screen; 3. compass field strength.
+
 ## Mobian, 2026-12-25 23:10 +07
 
 - **Firefox was slow for two reasons** (log `logs/test-runs/2026-12-25-firefox-speed/`, measured on r30):

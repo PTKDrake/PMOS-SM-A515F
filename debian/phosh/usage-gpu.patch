@@ -1,0 +1,162 @@
+diff --color -ruN a/src/resource-bar.c b/src/resource-bar.c
+--- a/src/resource-bar.c	2026-12-25 23:19:47.888086105 +0700
++++ b/src/resource-bar.c	2026-12-25 23:37:14.566941026 +0700
+@@ -16,6 +16,8 @@
+ #include <sys/statvfs.h>
+ 
+ #define THERMAL_DIR "/sys/class/thermal"
++/* Its devices have the time the GPU was busy, in nanoseconds */
++#define GPU_DRIVER_DIR "/sys/bus/platform/drivers/panfrost"
+ /* The temperatures at the ends of the bar */
+ #define TEMP_MIN 20.0
+ #define TEMP_MAX 90.0
+@@ -28,14 +30,15 @@
+ /**
+  * PhoshResourceBar:
+  *
+- * Shows how much of the processor, memory and storage is in use and how
+- * warm the device is.
++ * Shows how much of the processor, graphics processor, memory and storage
++ * is in use and how warm the device is.
+  *
+  * It only reads these while it is on the screen.
+  */
+ 
+ enum {
+   ITEM_CPU,
++  ITEM_GPU,
+   ITEM_MEMORY,
+   ITEM_TEMPERATURE,
+   ITEM_STORAGE,
+@@ -51,6 +54,9 @@
+ 
+   guint64    cpu_total;
+   guint64    cpu_idle;
++  char      *gpu_path;
++  guint64    gpu_busy;
++  gint64     gpu_time;
+   guint      timeout_id;
+ };
+ 
+@@ -115,6 +121,49 @@
+ }
+ 
+ 
++static char *
++find_gpu (void)
++{
++  g_autoptr (GDir) dir = g_dir_open (GPU_DRIVER_DIR, 0, NULL);
++  const char *name;
++
++  while (dir && (name = g_dir_read_name (dir))) {
++    g_autofree char *path = g_build_filename (GPU_DRIVER_DIR, name, "busy_time_ns", NULL);
++
++    if (g_file_test (path, G_FILE_TEST_EXISTS))
++      return g_steal_pointer (&path);
++  }
++
++  return NULL;
++}
++
++
++static void
++update_gpu (PhoshResourceBar *self)
++{
++  g_autofree char *contents = NULL;
++  g_autofree char *text = NULL;
++  guint64 busy;
++  gint64 now;
++  double load;
++
++  if (!self->gpu_path || !g_file_get_contents (self->gpu_path, &contents, NULL, NULL))
++    return;
++
++  busy = g_ascii_strtoull (contents, NULL, 10);
++  now = g_get_monotonic_time ();
++
++  if (self->gpu_time && now > self->gpu_time) {
++    load = CLAMP ((busy - self->gpu_busy) / 1000.0 / (now - self->gpu_time), 0.0, 1.0);
++    text = g_strdup_printf ("%.0f %%", load * 100.0);
++    set_item (self, ITEM_GPU, text, load);
++  }
++
++  self->gpu_busy = busy;
++  self->gpu_time = now;
++}
++
++
+ static void
+ update_memory (PhoshResourceBar *self)
+ {
+@@ -179,6 +228,7 @@
+ update (PhoshResourceBar *self)
+ {
+   update_cpu (self);
++  update_gpu (self);
+   update_memory (self);
+   update_temperature (self);
+   update_storage (self);
+@@ -228,8 +278,9 @@
+   if (self->timeout_id)
+     return;
+ 
+-  /* The processor's load is the difference of two readings */
++  /* The load of the processors is the difference of two readings */
+   self->cpu_total = 0;
++  self->gpu_time = 0;
+   update (self);
+   self->timeout_id = g_timeout_add (FIRST_UPDATE_MS, on_first_timeout, self);
+   g_source_set_name_by_id (self->timeout_id, "[phosh] resource_bar_first_update");
+@@ -246,9 +297,19 @@
+ 
+ 
+ static void
++phosh_resource_bar_finalize (GObject *object)
++{
++  g_free (PHOSH_RESOURCE_BAR (object)->gpu_path);
++
++  G_OBJECT_CLASS (phosh_resource_bar_parent_class)->finalize (object);
++}
++
++
++static void
+ phosh_resource_bar_class_init (PhoshResourceBarClass *klass)
+ {
+   G_OBJECT_CLASS (klass)->dispose = phosh_resource_bar_dispose;
++  G_OBJECT_CLASS (klass)->finalize = phosh_resource_bar_finalize;
+ 
+   gtk_widget_class_set_css_name (GTK_WIDGET_CLASS (klass), "phosh-resource-bar");
+ }
+@@ -259,12 +320,13 @@
+ {
+   const char *names[N_ITEMS] = {
+     [ITEM_CPU] = _("CPU"),
++    [ITEM_GPU] = _("GPU"),
+     [ITEM_MEMORY] = _("RAM"),
+-    [ITEM_TEMPERATURE] = _("Temperature"),
++    [ITEM_TEMPERATURE] = _("Temp."),
+     [ITEM_STORAGE] = _("Storage"),
+   };
+ 
+-  gtk_box_set_homogeneous (GTK_BOX (self), TRUE);
++  /* Not homogeneous: on a narrow display the long values need the room */
+   gtk_box_set_spacing (GTK_BOX (self), 12);
+ 
+   for (int i = 0; i < N_ITEMS; i++) {
+@@ -284,10 +346,15 @@
+     gtk_container_add (GTK_CONTAINER (self->items[i]), name);
+     gtk_container_add (GTK_CONTAINER (self->items[i]), self->values[i]);
+     gtk_container_add (GTK_CONTAINER (self->items[i]), self->bars[i]);
+-    gtk_container_add (GTK_CONTAINER (self), self->items[i]);
++    /* So that the bars keep their place while the values change */
++    gtk_label_set_width_chars (GTK_LABEL (self->values[i]), 5);
++    gtk_box_pack_start (GTK_BOX (self), self->items[i], TRUE, TRUE, 0);
+     gtk_widget_show_all (self->items[i]);
+   }
+ 
++  self->gpu_path = find_gpu ();
++  gtk_widget_set_visible (self->items[ITEM_GPU], self->gpu_path != NULL);
++
+   g_signal_connect_object (phosh_shell_get_default (), "notify::shell-state",
+                            G_CALLBACK (on_panel_state_changed), self, G_CONNECT_SWAPPED);
+ }

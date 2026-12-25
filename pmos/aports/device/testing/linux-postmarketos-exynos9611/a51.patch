@@ -1,3 +1,17 @@
+diff --git a/Documentation/ABI/testing/sysfs-driver-panfrost-busy-time b/Documentation/ABI/testing/sysfs-driver-panfrost-busy-time
+new file mode 100644
+index 000000000..00ea47b93
+--- /dev/null
++++ b/Documentation/ABI/testing/sysfs-driver-panfrost-busy-time
+@@ -0,0 +1,8 @@
++What:		/sys/bus/platform/drivers/panfrost/.../busy_time_ns
++Date:		December 2026
++KernelVersion:	7.3
++Contact:	dri-devel@lists.freedesktop.org
++Description:
++		(RO) Nanoseconds the GPU had at least one job on the hardware
++		since the driver was loaded. The load over an interval is the
++		difference of two readings divided by its length.
 diff --git a/Documentation/devicetree/bindings/arm/samsung/samsung-boards.yaml b/Documentation/devicetree/bindings/arm/samsung/samsung-boards.yaml
 index 273464400..8b6c3be85 100644
 --- a/Documentation/devicetree/bindings/arm/samsung/samsung-boards.yaml
@@ -14901,6 +14915,107 @@ index 000000000..0df08bc37
 +MODULE_AUTHOR("Exynos 9611 mainline port");
 +MODULE_DESCRIPTION("Samsung EA8076 AMOLED panel (Galaxy A51)");
 +MODULE_LICENSE("GPL");
+diff --git a/drivers/gpu/drm/panfrost/panfrost_devfreq.c b/drivers/gpu/drm/panfrost/panfrost_devfreq.c
+index 0fe81d259..eeb3c4d6b 100644
+--- a/drivers/gpu/drm/panfrost/panfrost_devfreq.c
++++ b/drivers/gpu/drm/panfrost/panfrost_devfreq.c
+@@ -20,10 +20,12 @@ static void panfrost_devfreq_update_utilization(struct panfrost_devfreq *pfdevfr
+ 	now = ktime_get();
+ 	last = pfdevfreq->time_last_update;
+ 
+-	if (pfdevfreq->busy_count > 0)
++	if (pfdevfreq->busy_count > 0) {
+ 		pfdevfreq->busy_time += ktime_sub(now, last);
+-	else
++		pfdevfreq->busy_time_total += ktime_sub(now, last);
++	} else {
+ 		pfdevfreq->idle_time += ktime_sub(now, last);
++	}
+ 
+ 	pfdevfreq->time_last_update = now;
+ }
+@@ -286,3 +288,26 @@ void panfrost_devfreq_record_idle(struct panfrost_devfreq *pfdevfreq)
+ 
+ 	spin_unlock_irqrestore(&pfdevfreq->lock, irqflags);
+ }
++
++/**
++ * panfrost_devfreq_busy_time() - time the GPU has been working since probe
++ * @pfdevfreq: the devfreq state
++ *
++ * Unlike the counters devfreq samples this one is never reset, so any number
++ * of readers can each compute the load over their own interval. It does not
++ * touch the hardware and works while the GPU is suspended.
++ *
++ * Return: nanoseconds with at least one job on the hardware
++ */
++u64 panfrost_devfreq_busy_time(struct panfrost_devfreq *pfdevfreq)
++{
++	unsigned long irqflags;
++	u64 busy;
++
++	spin_lock_irqsave(&pfdevfreq->lock, irqflags);
++	panfrost_devfreq_update_utilization(pfdevfreq);
++	busy = ktime_to_ns(pfdevfreq->busy_time_total);
++	spin_unlock_irqrestore(&pfdevfreq->lock, irqflags);
++
++	return busy;
++}
+diff --git a/drivers/gpu/drm/panfrost/panfrost_devfreq.h b/drivers/gpu/drm/panfrost/panfrost_devfreq.h
+index 48dbe185f..719f9a6d6 100644
+--- a/drivers/gpu/drm/panfrost/panfrost_devfreq.h
++++ b/drivers/gpu/drm/panfrost/panfrost_devfreq.h
+@@ -24,11 +24,13 @@ struct panfrost_devfreq {
+ 
+ 	ktime_t busy_time;
+ 	ktime_t idle_time;
++	ktime_t busy_time_total;
+ 	ktime_t time_last_update;
+ 	int busy_count;
+ 	/*
+-	 * Protect busy_time, idle_time, time_last_update and busy_count
+-	 * because these can be updated concurrently between multiple jobs.
++	 * Protect busy_time, idle_time, busy_time_total, time_last_update and
++	 * busy_count because these can be updated concurrently between
++	 * multiple jobs.
+ 	 */
+ 	spinlock_t lock;
+ };
+@@ -42,4 +44,6 @@ void panfrost_devfreq_suspend(struct panfrost_device *pfdev);
+ void panfrost_devfreq_record_busy(struct panfrost_devfreq *devfreq);
+ void panfrost_devfreq_record_idle(struct panfrost_devfreq *devfreq);
+ 
++u64 panfrost_devfreq_busy_time(struct panfrost_devfreq *pfdevfreq);
++
+ #endif /* __PANFROST_DEVFREQ_H__ */
+diff --git a/drivers/gpu/drm/panfrost/panfrost_drv.c b/drivers/gpu/drm/panfrost/panfrost_drv.c
+index 3eb5ca75d..46bbe33ca 100644
+--- a/drivers/gpu/drm/panfrost/panfrost_drv.c
++++ b/drivers/gpu/drm/panfrost/panfrost_drv.c
+@@ -1058,8 +1058,23 @@ static ssize_t profiling_store(struct device *dev,
+ 
+ static DEVICE_ATTR_RW(profiling);
+ 
++static ssize_t busy_time_ns_show(struct device *dev,
++				 struct device_attribute *attr, char *buf)
++{
++	struct panfrost_device *pfdev = dev_get_drvdata(dev);
++
++	if (!pfdev->pfdevfreq.devfreq)
++		return -EOPNOTSUPP;
++
++	return sysfs_emit(buf, "%llu\n",
++			  panfrost_devfreq_busy_time(&pfdev->pfdevfreq));
++}
++
++static DEVICE_ATTR_RO(busy_time_ns);
++
+ static struct attribute *panfrost_attrs[] = {
+ 	&dev_attr_profiling.attr,
++	&dev_attr_busy_time_ns.attr,
+ 	NULL,
+ };
+ 
 diff --git a/drivers/i2c/busses/Kconfig b/drivers/i2c/busses/Kconfig
 index d7b895083..32841f839 100644
 --- a/drivers/i2c/busses/Kconfig

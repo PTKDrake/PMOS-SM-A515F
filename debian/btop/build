@@ -1,0 +1,4 @@
+#!/bin/bash
+# Debian's btop with the load, clock and temperature of the Mali GPU. The load is
+# busy_time_ns of our kernel (r33 and newer).
+exec "$(dirname "$0")/../rebuild" btop 1.3.2-0.1 "The load of the Mali GPU, from the panfrost driver." 1

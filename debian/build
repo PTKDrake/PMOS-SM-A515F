@@ -176,7 +176,7 @@ for x in ffmpeg libavcodec61 libavutil59 libavformat61 libavfilter10 libavdevice
 	cp "$1" "$work/debs/"
 done
 for x in phosh/phosh_ phosh/phosh-common_ phosh/libphosh-0.45-0_ phosh/phosh-mobile-tweaks_ \
-	gnome-control-center/gnome-control-center_ gnome-control-center/gnome-control-center-data_; do
+	gnome-control-center/gnome-control-center_ gnome-control-center/gnome-control-center-data_ btop/btop_; do
 	set -- "$repo/build/work/debian-${x%%/*}/out/${x#*/}"*.deb
 	[ -e "$1" ] || { echo "no $x package (debian/README.md)" >&2; exit 1; }
 	cp "$1" "$work/debs/"
