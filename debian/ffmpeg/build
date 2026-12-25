@@ -1,0 +1,92 @@
+#!/bin/bash
+# Cross-build Debian 13's ffmpeg for arm64 with patches/ on top, in a chroot
+# of its own. Run as root. Needs mmdebstrap, an arm64 binfmt entry (for the
+# maintainer scripts of the arm64 build dependencies) and about 6 GB.
+#
+#   debian/ffmpeg/build            packages end up in build/work/debian-ffmpeg/out
+#   JOBS=6 debian/ffmpeg/build     with more compilers
+#
+# To keep the PC usable, run it with a memory limit:
+#   systemd-run --scope -q -p MemoryMax=3G -p MemorySwapMax=512M debian/ffmpeg/build
+#
+# When Debian publishes a newer ffmpeg, set version to it and run again.
+set -eu
+
+version=7:7.1.6-0+deb13u1
+suffix=+a51.1
+jobs=${JOBS:-3}
+mirror=${MIRROR:-http://deb.debian.org/debian}
+security=${SECURITY:-http://security.debian.org/debian-security}
+
+here=$(cd "$(dirname "$0")" && pwd)
+work=$(cd "$here/../.." && pwd)/build/work/debian-ffmpeg
+mkdir -p "$work/tmp"
+export TMPDIR=$work/tmp
+root=$work/chroot
+PATH=$PATH:$work/../debian/tools/usr/bin
+noepoch=${version#*:}
+profiles=cross,nocheck,pkg.ffmpeg.noextra
+
+if [ ! -e "$work/chroot.done" ]; then
+	# what is there without the mark is half a chroot, or somebody else's
+	[ ! -e "$root" ] || { echo "$root is there but not finished: remove it" >&2; exit 1; }
+	mmdebstrap --mode=root --variant=buildd --architectures=amd64,arm64 \
+		--include=crossbuild-essential-arm64,ca-certificates,fakeroot \
+		--keyring=/usr/share/keyrings/debian-archive-keyring.gpg \
+		trixie "$root" \
+		"deb $mirror trixie main" \
+		"deb $security trixie-security main" \
+		"deb-src $mirror trixie main" \
+		"deb-src $security trixie-security main"
+	touch "$work/chroot.done"
+fi
+
+rm -rf "$root/build"
+mkdir -p "$root/build/a51" "$work/out"
+cp -r "$here/patches/." "$root/build/a51/"
+
+cat >"$root/build/run.sh" <<EOF
+#!/bin/sh
+set -eu
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+cd /build
+apt-get update
+# apt checks the signed index, and the source against it
+apt-get source --only-source --download-only ffmpeg=$version
+dpkg-source --no-check -x ffmpeg_$noepoch.dsc src
+cd src
+
+mkdir -p debian/patches
+cp -r ../a51/v4l2 debian/patches/
+cat ../a51/series >>debian/patches/series
+# only a tool here: compiles the CUDA filters
+sed -i 's/clang \\[amd64 arm64/clang:native [amd64 arm64/' debian/control
+{
+	cat <<-CHANGELOG
+	ffmpeg ($version$suffix) trixie; urgency=medium
+
+	  * V4L2 decoders: DRM PRIME frames, the H.264 profile check, and drain
+	    and seek fixes, for hardware video decoding on the Galaxy A51
+
+	 -- exynos-linux port <noreply@invalid>  \$(date -R -d "@\$(dpkg-parsechangelog -S Timestamp)")
+
+	CHANGELOG
+	cat debian/changelog
+} >../changelog
+cp ../changelog debian/changelog
+
+apt-get -y --no-install-recommends --host-architecture=arm64 -P $profiles \\
+	--arch-only build-dep .
+export DEB_BUILD_OPTIONS="nocheck noautodbgsym parallel=$jobs"
+nice -n 10 dpkg-buildpackage --host-arch arm64 -P$profiles -B -us -uc
+EOF
+
+unshare --mount --pid --fork sh -c '
+	mount --make-rprivate / &&
+	mount -t proc proc "$1/proc" &&
+	exec chroot "$1" sh /build/run.sh' sh "$root"
+
+rm -f "$work"/out/*
+cp "$root"/build/*.deb "$root"/build/*.buildinfo "$root"/build/*.changes "$work/out/"
+(cd "$work/out" && sha256sum ./*.deb >SHA256SUMS)
+ls -l "$work/out"

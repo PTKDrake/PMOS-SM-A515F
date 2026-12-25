@@ -17,5 +17,10 @@ Login: the user named at installation, PIN 1234 until changed (`passwd`), `sudo`
 SSH is installed but off. While USB is attached to a PC, a root console without a password listens on the cable
 (port 2323); turn it off with `systemctl disable --now a51-usb-console.socket`.
 
-Missing against the postmarketOS images: hardware video decoding (their patched ffmpeg).
-Debian 13 has no neard; ours is the source package of the next Debian release (0.20-3), rebuilt for 13.
+Two packages of ours come first, each built once:
+
+- `debian/ffmpeg/build`: Debian's ffmpeg with the V4L2 patches that let Firefox and ffmpeg use the phone's video codec
+  (origins in `debian/ffmpeg/patches/README`). A newer ffmpeg from Debian replaces it: set `version` there and build again
+- `debian/neard/build`: the NFC daemon, which Debian 13 does not have, from the next release's source
+
+What runs on the phone: docs/AGENT-HANDOFF.md, section Mobian.

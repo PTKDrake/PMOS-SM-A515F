@@ -92,6 +92,7 @@ put 644 "$dev/wireplumber.conf" "$d/usr/share/wireplumber/wireplumber.conf.d/50-
 put 644 "$dev/feedbackd.json" "$d/usr/share/feedbackd/themes/samsung,a51.json"
 put 644 "$dev/display-panel.json" "$d/usr/share/samsung-a51/display-panels/samsung,a51.json"
 put 644 "$dev/display-panel.conf" "$d/usr/lib/systemd/user/mobi.phosh.Shell.service.d/50-samsung-a51-panel.conf"
+put 644 "$dev/firefox-prefs.js" "$d/usr/lib/firefox-esr/defaults/pref/samsung-a51-prefs.js"
 # tags as notifications (neard: debian/README.md)
 put 644 "$dev/nfc.rules" "$d/usr/lib/udev/rules.d/75-samsung-a51-nfc.rules"
 put 644 "$dev/nfc-dbus.conf" "$d/usr/share/dbus-1/system.d/samsung-a51-nfc.conf"
@@ -140,6 +141,12 @@ chmod 755 "$d/DEBIAN/postinst"
 neard=$(find "$repo/build/work/debian-neard/out" -name 'neard_*_arm64.deb' 2> /dev/null | sort -V | tail -n 1)
 [ -n "$neard" ] || { echo "no neard package (debian/README.md)" >&2; exit 1; }
 cp "$neard" "$work/debs/"
+ff=$repo/build/work/debian-ffmpeg/out
+for x in ffmpeg libavcodec61 libavutil59 libavformat61 libavfilter10 libavdevice61 libswscale8 libswresample5 libpostproc58; do
+	set -- "$ff/${x}_"*_arm64.deb
+	[ -e "$1" ] || { echo "no $x package (debian/README.md)" >&2; exit 1; }
+	cp "$1" "$work/debs/"
+done
 for x in kernel device; do dpkg-deb --root-owner-group -Zxz -z1 -b "$work/pkg/$x" "$work/debs/"; done
 
 ### root file system
@@ -194,7 +201,7 @@ EOF
 pkgs=(mobian-phosh-phone mobian-phosh phrog greetd phosh-mobile-settings phosh-osk-stub
 	apt ca-certificates firefox-esr gnome-console gnome-text-editor gnome-calculator gnome-clocks gnome-contacts
 	gnome-calendar gnome-weather gnome-software gnome-software-plugin-deb gnome-software-plugin-flatpak flatpak
-	nautilus loupe papers chatty geoclue-2.0 power-profiles-daemon upower hunspell-vi
+	nautilus loupe papers chatty geoclue-2.0 power-profiles-daemon upower hunspell-vi grim
 	mesa-vulkan-drivers libgl1-mesa-dri mesa-utils glmark2-es2-wayland v4l-utils alsa-utils evtest i2c-tools
 	openssh-server nano vim-tiny htop less locales-all systemd-zram-generator systemd-timesyncd systemd-resolved
 	systemd-sysv systemd-boot-efi systemd-ukify initramfs-tools busybox cryptsetup-bin e2fsprogs procps dbus-user-session libpam-systemd dosfstools fdisk)

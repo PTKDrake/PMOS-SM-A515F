@@ -1,0 +1,14 @@
+Patches for Debian 13's ffmpeg 7.1, quilt format, applied in the order of "series".
+
+v4l2/0001 to 0008: LibreELEC, unchanged, from the last version for FFmpeg 7.1.1:
+  https://github.com/LibreELEC/LibreELEC.tv
+  commit 533c84ea28ade4bd7147168efae1fc149ad5ceee
+  packages/multimedia/ffmpeg/patches/v4l2-drmprime/ffmpeg-001-v4l2-drmprime.patch
+v4l2/0009 and 0010: LibreELEC's patches for FFmpeg 9, refreshed. 0009 only
+  changes an include (refstruct.h is in libavcodec here). One line of its
+  message no longer names the tool its author used.
+v4l2/0011 and 0012: this port's (pmos/aports/community/ffmpeg), refreshed.
+  0011 has lost a context line: 7.1 does not set the interlacing flags there.
+
+Left out: posix-ioctl.patch (musl only), vulkan-headers.patch (newer headers
+than Debian 13 has), add-av_stream_get_first_dts-for-chromium.patch.

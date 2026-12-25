@@ -4,10 +4,22 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## Mobian, 2026-12-25 14:55 +07
+## Mobian, 2026-12-25 16:25 +07
 
-The owner wants Mobian 13 (Debian stable) with full root instead of Duranium on the phone, and Duranium need not stay. That work is on the
-branch `debian` (directory `debian/`); this branch stays the postmarketOS port. The kernel and the device files are shared.
+- **The phone runs Mobian 13** (Debian 13, branch `debian`, directory `debian/`, how it works: `debian/README.md`) since 16:10. The first
+  start reached the desktop in 41 s and was confirmed to the boot loader. Same kernel as ~test21 (r24). The owner wants full root and Debian
+  stable; this branch is the one to work on, `main` stays the postmarketOS port.
+- **Seen working**: display and GPU (Mesa 26.1.6 from backports), touch, Wi-Fi, apt, Bluetooth (19 devices in a scan), speaker (a message
+  tone the owner heard), the four sensors, the charger's state, the USB console, the viewer on the PC (`a51-cast`, rebuilt for glibc). The
+  codec: H.264, HEVC, VP8 and VP9 give the same frames as the CPU (200 each), and Firefox decodes 1080p60 H.264 through it.
+- **Not tried on Mobian**: a card on NFC, microphone, headphones, sleep, the modem (its service is off, as before), playback in Firefox for
+  longer, a fallback after a failed start.
+- **postmarketOS is still beside it** (its root around `/mobian`, ~test19 and ~test21). The owner does not need it: delete it after a second good
+  start. The old home directory goes with it.
+- Fixed on the way: the torch lit as a notification light, the on-screen keyboard hidden by the viewer's virtual one, the screen off
+  after a minute (now five).
+- **Next**: 1. the second start (it also tries the entry `a51-uki` wrote), then delete postmarketOS; 2. sleep on battery; 3. compass calibration, then
+  USB-PD. Put off by the owner: USB accessories, the SIM.
 
 ## State 2026-12-25 14:42 +07
 

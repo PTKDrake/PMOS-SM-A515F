@@ -1,0 +1,44 @@
+#!/bin/bash
+# Rebuilds neard, which Debian 13 does not have, from the next Debian release's
+# source package, in an arm64 Debian 13 chroot. Run as root. Needs mmdebstrap
+# and an arm64 binfmt entry with the F flag. The package ends up in
+# build/work/debian-neard/out.
+set -eu
+version=0.20-3
+mirror=${MIRROR:-http://deb.debian.org/debian}
+work=$(cd "$(dirname "$0")/../.." && pwd)/build/work/debian-neard
+root=$work/chroot
+key=/usr/share/keyrings/debian-archive-keyring.gpg
+PATH=$PATH:$work/../debian/tools/usr/bin
+mkdir -p "$work/tmp" "$work/out"
+export TMPDIR=$work/tmp
+if [ ! -e "$work/chroot.done" ]; then
+	[ ! -e "$root" ] || { echo "$root is there but not finished: remove it" >&2; exit 1; }
+	mmdebstrap --mode=root --skip=check/qemu --variant=buildd --architectures=arm64 \
+		--include=ca-certificates,devscripts trixie "$root" \
+		"deb [signed-by=$key] $mirror trixie main" \
+		"deb-src [signed-by=$key] $mirror forky main"
+	touch "$work/chroot.done"
+fi
+rm -rf "$root/build"
+mkdir -p "$root/build"
+cat > "$root/build/run.sh" <<EOF
+set -eu
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+cd /build
+apt-get update
+# apt checks the signed index, and the source against it
+apt-get source neard=$version
+cd neard-*/
+apt-get -y --no-install-recommends build-dep ./
+DEBFULLNAME="exynos-linux port" DEBEMAIL=noreply@invalid dch -b -v $version~a51+13.1 -D trixie --force-distribution "Rebuild for trixie."
+DEB_BUILD_OPTIONS=parallel=${JOBS:-3} nice -n 10 dpkg-buildpackage -us -uc -b
+EOF
+# shellcheck disable=SC2016
+unshare --mount --pid --fork sh -c '
+	mount --make-rprivate / &&
+	mount -t proc proc "$1/proc" &&
+	mount --rbind /dev "$1/dev" &&
+	exec env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root chroot "$1" sh /build/run.sh' sh "$root"
+cp "$root"/build/neard_*.deb "$work/out/"
+ls -l "$work/out"
