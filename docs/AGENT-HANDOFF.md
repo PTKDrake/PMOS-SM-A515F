@@ -9,7 +9,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
   device: never rewrite the root, deliver A/B updates. It runs ~test17 in the Balanced power mode (the owner set it);
-  ~test16 is in the other slot as the way back (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
+  ~test18 is in the other slot, not started yet (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
 - **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
   --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
   copy /usr/lib/sysupdate.d/{10,11,20}*.transfer to a directory in /run with
@@ -39,8 +39,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   picks in the app Dòng sạc, now 2000 mA; from ~test17 on the driver follows the port and the service only sets the level) and
   `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
   remove it when its journal stays empty for some days).
-- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD ae30d5d68, exported
-  into the aport (r19, on ~test17) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
+- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 0d6c405a7, exported
+  into the aport (r20, on ~test18) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
   on an image before ~test2: it panics.
 - **~test8 runs** since 2026-12-24 09:33 (`logs/test-runs/2026-12-24-test8-mfc/`): busy threads go to the A73.
 - **The video codec plays YouTube in Firefox** at 1080p60 on ~test10, as shipped
@@ -66,6 +66,11 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   counts on in the sleep and a hang resets the phone.
 - **~test17 runs** (2026-12-25 10:25, same log): the charger driver reads 3 A from the USB-C port and sets 2400 mA at 3.7 s
   without the service, GPU ready at 5.0 s (6.8 s before), no failed unit, blessed.
+- **~test18** (2026-12-25, written to p4/p5 over ~test16 and checked with dm-verity, waits for a restart): microphone and
+  buttons of a wired headset (rt5665 reports "Headset Mic Jack" and play/voice/volume keys, thresholds from the stock
+  tree; sound profile entry "Headset"). Not tested; needs a headset with a microphone.
+- **Automatic brightness works** in Phosh (checked 2026-12-25 at about 100 lux: 9 to 29 of 255). The setting
+  `org.gnome.settings-daemon.plugins.power ambient-enabled` is off, as the owner had it.
 - **Next**: a long sleep on battery (what it costs per hour). `a51-battlog` (transient) writes /var/lib/a51-test/battlog.txt
   every minute while awake; the owner was asked to unplug the phone for 1 to 2 hours. The picture after the sleeps is normal (owner).
 - **To watch**: one GPU job timeout and one codec lock message in Firefox on ~test12 (same log, "Heat").
