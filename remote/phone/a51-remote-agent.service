@@ -1,0 +1,13 @@
+[Unit]
+Description=Files, sound and settings of this phone for a PC on the USB cable
+StartLimitIntervalSec=0
+
+[Service]
+User=1000
+Environment=XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-0 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+ExecStart=/usr/libexec/samsung-a51/remote-agent usb0
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

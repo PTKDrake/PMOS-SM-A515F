@@ -1,0 +1,13 @@
+[Unit]
+Description=Screen, touch and keys of this phone for a PC on the USB cable
+# without a desktop it ends and tries again
+StartLimitIntervalSec=0
+
+[Service]
+Environment=XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-0 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+ExecStart=/usr/libexec/samsung-a51/remote-screen usb0 1000
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

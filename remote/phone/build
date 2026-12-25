@@ -1,0 +1,18 @@
+#!/bin/bash
+# Compiles a51-remote-screen for the phone in an arm64 Debian 13 chroot (the one
+# of debian/neard/build, by default). Run as root. The result is
+# build/work/remote/remote-screen, which debian/build puts into the device package.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+work=$here/../../build/work
+root=${1:-$work/debian-neard/chroot}
+[ -e "$root/usr/include/x264.h" ] || {
+	cp /etc/resolv.conf "$root/etc/resolv.conf"
+	chroot "$root" apt-get install -y --no-install-recommends gcc libc6-dev libwayland-dev libegl-dev libgles-dev libgbm-dev libx264-dev
+}
+rm -rf "$root/remote"
+mkdir -p "$root/remote" "$work/remote"
+cp "$here"/*.c "$here"/*.h "$root/remote/"
+chroot "$root" sh -c 'cd /remote && gcc -O2 -Wall -mcpu=cortex-a73 -I. ./*.c -o remote-screen \
+	-lwayland-client -lEGL -lGLESv2 -lgbm -l:libx264.a -lm -lpthread -s'
+cp "$root/remote/remote-screen" "$work/remote/"

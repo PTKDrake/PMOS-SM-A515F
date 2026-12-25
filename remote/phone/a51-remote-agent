@@ -1,0 +1,202 @@
+#!/usr/bin/python3 -I
+# What the PC program needs besides the screen: files, sound, screenshots,
+# volume, brightness, rotation. One TCP connection per request: a line of JSON
+# in, a line of JSON out, then raw data either way where the request has some.
+# No password, like the root console on the same cable, so only usb0 may talk.
+import json, os, re, socket, subprocess, sys, threading
+
+IFACE, PORT = sys.argv[1] if len(sys.argv) > 1 else 'usb0', 5912
+HOME = os.path.realpath(os.path.expanduser('~'))
+POWER = ['org.gnome.SettingsDaemon.Power', '/org/gnome/SettingsDaemon/Power', 'org.gnome.SettingsDaemon.Power.Screen', 'Brightness']
+OSK = ['sm.puri.OSK0', '/sm/puri/OSK0', 'sm.puri.OSK0']
+SINK = '@DEFAULT_AUDIO_SINK@'
+
+
+def run(*cmd, data=None):
+    return subprocess.run(cmd, input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10).stdout
+
+
+def bus(*args):
+    return run('busctl', '--user', *args).decode().split()
+
+
+def output():
+    """name and transform of the panel"""
+    name, turn = None, 'normal'
+    for line in run('wlr-randr').decode().splitlines():
+        if line and not line[0].isspace():
+            if name:
+                break
+            name = line.split()[0]
+        elif 'Transform:' in line:
+            turn = line.split()[-1]
+    return name, turn
+
+
+def battery():
+    for d in sorted(os.listdir('/sys/class/power_supply')):
+        p = '/sys/class/power_supply/%s/' % d
+        try:
+            if open(p + 'type').read().strip() == 'Battery':
+                return int(open(p + 'capacity').read()), open(p + 'status').read().strip()
+        except (OSError, ValueError):
+            pass
+    return None, None
+
+
+def info(q):
+    vol = run('wpctl', 'get-volume', SINK).decode()
+    level = re.search(r'[\d.]+', vol)
+    cap, state = battery()
+    light, osk, free = bus('get-property', *POWER), bus('get-property', *OSK, 'Visible'), os.statvfs(HOME)
+    return {'battery': cap, 'charging': state in ('Charging', 'Full'),
+            'volume': round(float(level[0]) * 100) if level else None, 'mute': 'MUTED' in vol,
+            'brightness': int(light[1]) if len(light) == 2 else None, 'osk': osk == ['b', 'true'],
+            'rotation': output()[1], 'free': free.f_bavail * free.f_frsize, 'host': socket.gethostname()}
+
+
+def set_(q):
+    if 'volume' in q:
+        run('wpctl', 'set-volume', SINK, '%d%%' % max(0, min(100, int(q['volume']))))
+    if 'mute' in q:
+        run('wpctl', 'set-mute', SINK, '1' if q['mute'] else '0')
+    if 'brightness' in q:
+        bus('set-property', *POWER, 'i', str(max(1, min(100, int(q['brightness'])))))
+    if 'osk' in q:
+        bus('call', *OSK, 'SetVisible', 'b', 'true' if q['osk'] else 'false')
+    if 'rotation' in q and q['rotation'] in ('normal', '90', '180', '270'):
+        run('wlr-randr', '--output', output()[0], '--transform', q['rotation'])
+    return info(q)
+
+
+def inside(path):
+    p = os.path.realpath(os.path.join(HOME, path or ''))
+    if p != HOME and not p.startswith(HOME + os.sep):
+        raise ValueError('outside the home directory')
+    return p
+
+
+def ls(q):
+    d, out = inside(q.get('path')), []
+    for e in os.scandir(d):
+        if e.name.startswith('.'):
+            continue
+        try:
+            s = e.stat()
+            out.append({'name': e.name, 'dir': e.is_dir(), 'size': s.st_size, 'time': int(s.st_mtime)})
+        except OSError:
+            pass
+    out.sort(key=lambda e: (not e['dir'], e['name'].lower()))
+    return {'path': os.path.relpath(d, HOME) if d != HOME else '', 'files': out}
+
+
+def put(q, f):
+    d = inside(q.get('path') or 'Downloads')
+    os.makedirs(d, exist_ok=True)
+    base = os.path.basename(str(q['name']).replace('\\', '/')).strip().lstrip('.') or 'file'
+    stem, ext = os.path.splitext(base)
+    size, n = int(q['size']), 1
+    while True:
+        p = os.path.join(d, base if n == 1 else '%s (%d)%s' % (stem, n, ext))
+        try:
+            fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+            break
+        except FileExistsError:
+            n += 1
+    try:
+        with os.fdopen(fd, 'wb') as o:
+            while size:
+                b = f.read(min(size, 1 << 20))
+                if not b:
+                    raise OSError('the connection ended early')
+                o.write(b)
+                size -= len(b)
+    except OSError:
+        os.unlink(p)
+        raise
+    return {'path': os.path.relpath(p, HOME)}
+
+
+def sound(c):
+    p = subprocess.Popen(['pw-record', '-P', '{ stream.capture.sink = true, node.name = "a51-remote" }', '--rate', '48000',
+                          '--channels', '2', '--format', 's16', '--latency', '20ms', '-'],
+                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    # the reader leaves: end the recording even when nothing is written
+    threading.Thread(target=lambda: (c.recv(1), p.terminate()), daemon=True).start()
+    try:
+        while b := p.stdout.read1(7680):
+            c.sendall(b)
+    finally:
+        p.kill()
+        p.wait()
+
+
+def serve(c):
+    try:
+        c.settimeout(60)
+        f = c.makefile('rb')
+        q = json.loads(f.readline(65536))
+        op, tail = q.get('op'), None
+
+        def answer(o):
+            c.sendall(json.dumps(o).encode() + b'\n')
+        try:
+            if op == 'info':
+                r = info(q)
+            elif op == 'set':
+                r = set_(q)
+            elif op == 'type':
+                run('wtype', '-', data=str(q['text']).encode())
+                r = {}
+            elif op == 'app':
+                run('systemd-run', '--user', '-q', '--collect', 'gtk-launch', re.sub(r'[^\w.-]', '', str(q['id'])))
+                r = {}
+            elif op == 'ls':
+                r = ls(q)
+            elif op == 'put':
+                r = put(q, f)
+            elif op == 'get':
+                tail = open(inside(q['path']), 'rb')
+                r = {'size': os.fstat(tail.fileno()).st_size, 'name': os.path.basename(tail.name)}
+            elif op == 'shot':
+                png = run('grim', '-')
+                if not png:
+                    raise OSError('the screen is off')
+                r = {'size': len(png)}
+            elif op == 'sound':
+                r = {'rate': 48000, 'channels': 2}
+            else:
+                raise ValueError('unknown request')
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as e:
+            return answer({'error': str(e)})
+        answer(r)
+        if op == 'get':
+            c.settimeout(None)
+            with tail:
+                c.sendfile(tail)
+        elif op == 'shot':
+            c.sendall(png)
+        elif op == 'sound':
+            c.settimeout(None)
+            sound(c)
+    except (OSError, ValueError):
+        pass
+    finally:
+        c.close()
+
+
+s = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(('::', PORT))
+s.listen(16)
+while True:
+    c, a = s.accept()
+    # bound to no address, because usb0 comes and goes
+    try:
+        ok = a[0].startswith('fe80:') and socket.if_indextoname(a[3]) == IFACE
+    except OSError:
+        ok = False
+    if ok:
+        threading.Thread(target=serve, args=(c,), daemon=True).start()
+    else:
+        c.close()
