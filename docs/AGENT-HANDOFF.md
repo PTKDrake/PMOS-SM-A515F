@@ -4,6 +4,19 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-25 21:15 +07
+
+- **Swipes failed because of a second finger that is not there**: the touch chip reports a contact at rest at x 1065 to 1069 (11 pixels from the side,
+  y about 2100), for minutes. The filter of r26 only took the outer 4 pixels. Kernel r29 (`a51-7.3` at af937e8f1) holds back what starts within 20
+  pixels until it moves 12 inwards. Measured with its module on the running r28: 84 interrupts a second, no contact on the desktop. A hand that holds
+  the phone is not ruled out as the source. Taps in the outer 1.2 mm no longer count.
+- **r29 is installed, not started** (`mobian-a51_20261225140731+3`); its touch module already runs. r28 is the way back.
+- **A switch for the touch in the panel** (`debian/phosh/touch-switch.patch`, udev rule in device package 1.7). Checked: off, on, and back on by itself
+  when the display goes off (power key).
+- phosh a51.4 is installed; the session runs a build of the same source but for one icon.
+- The new home screen, dock and resource bar run on the phone (session restarted 21:07).
+- **Next**: 1. the owner's swipes on the new home screen; 2. keyboard and mouse on the port; 3. compass field strength.
+
 ## Mobian, 2026-12-25 20:50 +07
 
 - **Phosh a51.3 is installed, not started** (needs a session restart; a Rust build of the owner may run in their terminal). New in
