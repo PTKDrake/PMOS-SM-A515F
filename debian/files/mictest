@@ -1,0 +1,8 @@
+#!/bin/sh
+# records five seconds, then plays them back; the recording is deleted
+f=$(mktemp --suffix=.wav)
+trap 'rm -f "$f"' EXIT
+echo "Speak, recording for 5 seconds..."
+timeout 5 pw-record --channels 1 "$f"
+echo "Playing it back"
+pw-play "$f"
