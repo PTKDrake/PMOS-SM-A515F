@@ -9,7 +9,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
   device: never rewrite the root, deliver A/B updates. It runs ~test16 in the Balanced power mode (the owner set it);
-  ~test15 is in the other slot as the way back (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
+  ~test17 is in the other slot, not started yet (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
 - **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
   --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
   copy /usr/lib/sysupdate.d/{10,11,20}*.transfer to a directory in /run with
@@ -64,7 +64,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   system time from that clock 4 s after the start; the SoC's own RTC is off there. Before a sleep test load
   `/var/lib/a51-test/wdtkeep.ko` (source `build/work/wdtkeep`) and raise systemd's watchdog to 70 s: it then
   counts on in the sleep and a hang resets the phone.
-- **~test17** (built 2026-12-25, waits for a restart): the charger reads the USB-C port's offer itself (sm5713_typec, read 3 A
+- **~test17** (built 2026-12-25, written to p2/p3 over ~test15 and checked with dm-verity, waits for a restart; ~test16 in p4/p5 is the way back): the charger reads the USB-C port's offer itself (sm5713_typec, read 3 A
   as a module on ~test16), the PMIC rails are set in 1 s instead of 2.9 s, so the GPU comes up earlier. To check: input limit
   2400 mA on the PC port, the rail lines in dmesg.
 - **Next**: a long sleep on battery (what it costs per hour). `a51-battlog` (transient) writes /var/lib/a51-test/battlog.txt
