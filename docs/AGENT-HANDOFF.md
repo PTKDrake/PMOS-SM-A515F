@@ -4,6 +4,27 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-25 17:25 +07
+
+- **Kernel r25 runs** since 17:00 (`a51-7.3` at e077911d9, pushed to `ptkdrake`; confirmed to the boot loader; the way back is
+  `mobian-a51_20261225092154`, r24). The IOMMU warning of the second start is gone: the IOMMU driver registered before the
+  IOMMU core, so the codec got its IOMMU only when its driver bound. Video was not played again on r25.
+- **Compass calibration: in the driver, not proven.** The hub's calibration is kept over a restart
+  (`in_magn_calibration`, `a51-compass.service`, `in_magn_accuracy` 0 to 3). So far the hub reports accuracy 0 and no calibration:
+  the phone has to be turned in figure-eights. `magwatch` (a transient unit, two hours from 17:06) logs changes.
+  iio-sensor-proxy offers no compass, so no app uses it yet.
+- **One unit failed at this start**, `NetworkManager-wait-online`: the office's DHCP server offered two addresses that other
+  devices hold (they answer ARP), and the phone declined them, correctly. Wi-Fi then hung in "connecting" until the connection
+  was started again by hand; why it did not try again itself is open.
+- **The home bar is three times as high** at a scale of 100 % (Debian's phosh 0.46 rebuilt with `debian/phosh/home-bar-height.patch`,
+  installed 17:18): 48 device pixels at any scale instead of 15 logical ones. Tried with injected touches: holding its upper edge
+  opens and closes the keyboard; right at 100 % and 300 %. With a finger: ask the owner. An update of phosh from Debian replaces it.
+- **The viewer on the PC follows a turned screen**, picture and touch, both landscape ways (17:00 at the latest; `build/work/a51cast`, not in git).
+- The display scale is the owner's: they set 100 %. It was 200 % after this start; ask whether 100 % should be the default.
+- **Fast charging, not started**: the facts are in HARDWARE.md. AFC or PD first depends on the owner's charger (asked).
+- **Next**: 1. compass: figure-eights, then accuracy, field strength and a restart; 2. fast charging, once the charger is known;
+  3. sleep on battery.
+
 ## Mobian, 2026-12-25 16:30 +07
 
 - **The phone runs Mobian 13** (Debian 13, branch `debian`, directory `debian/`, how it works: `debian/README.md`) since 16:10. The first
@@ -26,7 +47,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   the same root: a broken root file system has no second system any more.
 - Fixed on the way: the torch lit as a notification light, the on-screen keyboard hidden by the viewer's virtual one, the screen off
   after a minute (now five).
-- **Next**: 1. the order of the codec and its IOMMU at boot; 2. sleep on battery; 3. compass calibration, then USB-PD. Put off by the owner: USB accessories, the SIM.
+- Put off by the owner: USB accessories, the SIM.
 
 ## State 2026-12-25 14:42 +07
 

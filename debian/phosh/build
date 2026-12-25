@@ -37,10 +37,11 @@ cd phosh-*/
 cp ../home-bar-height.patch debian/patches/
 echo home-bar-height.patch >> debian/patches/series
 QUILT_PATCHES=debian/patches quilt push -a
-export DEB_BUILD_PROFILES="nocheck nodoc"
-apt-get -y --no-install-recommends -P nocheck,nodoc build-dep ./
+# not nodoc: the build wants the introspection headers anyway
+export DEB_BUILD_PROFILES=nocheck
+apt-get -y --no-install-recommends -P nocheck build-dep ./
 DEBFULLNAME="exynos-linux port" DEBEMAIL=noreply@invalid dch -b -v $version$suffix -D trixie --force-distribution "A taller home bar at low scales."
-DEB_BUILD_OPTIONS="nocheck nodoc noautodbgsym parallel=${JOBS:-6}" nice -n 10 dpkg-buildpackage -us -uc -b
+DEB_BUILD_OPTIONS="nocheck noautodbgsym parallel=${JOBS:-6}" nice -n 10 dpkg-buildpackage -us -uc -b
 EOF
 # shellcheck disable=SC2016
 unshare --mount --pid --fork sh -c '

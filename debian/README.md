@@ -17,10 +17,11 @@ Login: the user named at installation, PIN 1234 until changed (`passwd`), `sudo`
 SSH is installed but off. While USB is attached to a PC, a root console without a password listens on the cable
 (port 2323); turn it off with `systemctl disable --now a51-usb-console.socket`.
 
-Two packages of ours come first, each built once:
+Three packages of ours come first, each built once:
 
 - `debian/ffmpeg/build`: Debian's ffmpeg with the V4L2 patches that let Firefox and ffmpeg use the phone's video codec
   (origins in `debian/ffmpeg/patches/README`). A newer ffmpeg from Debian replaces it: set `version` there and build again
 - `debian/neard/build`: the NFC daemon, which Debian 13 does not have, from the next release's source
+- `debian/phosh/build`: Debian's phosh with a home bar that stays high enough for a finger at a low display scale
 
 What runs on the phone: docs/AGENT-HANDOFF.md, section Mobian.
