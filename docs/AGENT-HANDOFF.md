@@ -4,12 +4,12 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-25 09:55 +07 (Claude)
+## State 2026-12-25 10:05 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
-  device: never rewrite the root, deliver A/B updates. It runs ~test15 in the Balanced power mode (the owner set it);
-  ~test16 is in the other slot, verified, and starts at the next restart (falls back to ~test15 after two tries) (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
+  device: never rewrite the root, deliver A/B updates. It runs ~test16 in the Balanced power mode (the owner set it);
+  ~test15 is in the other slot as the way back (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
 - **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
   --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
   copy /usr/lib/sysupdate.d/{10,11,20}*.transfer to a directory in /run with
@@ -55,13 +55,12 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - **Videos do not drop frames** (same log, "Dropped frames, solved"): 3 to 5 of about 480 at 1080p60 on ~test15. The 200
   counted before came from the test, which started Firefox with a new profile each time: its first-run work holds
   its main thread. Measure with `dropab.py` (`warm`). Never swap exynos9610-cpuclk.ko live, it crashed the phone.
-- **The phone sleeps and wakes by itself** (same log, "Sleep"): 11 of 11 real sleeps of 15 s with C2 on ~test15, ended by the
-  alarm of the clock in the PMIC (new driver rtc-s2mpu09, loaded by hand: `rtc-s2mpu09.ko`, `rtcdev.ko` in
-  /var/lib/a51-test). It is in the kernel of ~test16 (6f134708a, aport r18), which also takes the system time from it at the start;
-  the SoC's own RTC is off there. Before a sleep test load `/var/lib/a51-test/wdtkeep.ko` (source `build/work/wdtkeep`)
-  and raise systemd's watchdog to 70 s: it then counts on in the sleep and a hang resets the phone.
-- **Next**: start ~test16 (clock right without a network, sensors still there), then sleep from the power button and
-  for longer.
+- **The phone sleeps and wakes by itself** (same log, "Sleep"): 11 of 11 real sleeps of 15 s on ~test15, then 3 of 3 through
+  `systemctl suspend` on ~test16, ended by the alarm of the clock in the PMIC (rtc-s2mpu09). ~test16 takes the
+  system time from that clock 4 s after the start; the SoC's own RTC is off there. Before a sleep test load
+  `/var/lib/a51-test/wdtkeep.ko` (source `build/work/wdtkeep`) and raise systemd's watchdog to 70 s: it then
+  counts on in the sleep and a hang resets the phone.
+- **Next**: the owner looks at the picture after a sleep; then a long sleep on battery (what it costs per hour).
 - **To watch**: one GPU job timeout and one codec lock message in Firefox on ~test12 (same log, "Heat").
 - **The touchscreen presses by itself** at the left edge, a third from the top, 4 times a second (same log):
   broken hardware, the owner knew and wants it left alone (2026-12-24). Do not work on it; tests in a browser
