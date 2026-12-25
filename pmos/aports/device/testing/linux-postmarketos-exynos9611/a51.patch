@@ -1443,10 +1443,10 @@ index 8c48ce2e0..0371d2dd5 100644
  	exynos990-r8s.dtb               \
 diff --git a/arch/arm64/boot/dts/exynos/exynos9611-a51.dts b/arch/arm64/boot/dts/exynos/exynos9611-a51.dts
 new file mode 100644
-index 000000000..bb6f7bc90
+index 000000000..f69d76eeb
 --- /dev/null
 +++ b/arch/arm64/boot/dts/exynos/exynos9611-a51.dts
-@@ -0,0 +1,1284 @@
+@@ -0,0 +1,1295 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Samsung Galaxy A51 device tree source
@@ -1534,10 +1534,9 @@ index 000000000..bb6f7bc90
 +	};
 +
 +	/*
-+	 * USB2 peripheral-only bring-up. The PHY and controller rails are
-+	 * fixed always-on placeholders for this test; no GPIO or VBUS source
-+	 * is controlled here. dr_mode is fixed to peripheral and SuperSpeed
-+	 * is not enabled.
++	 * USB 2.0, as the port is wired. The PHY and controller rails are
++	 * fixed always-on placeholders; the 5 V for an accessory comes from
++	 * the charger and the Type-C part decides about the role.
 +	 */
 +	usb_vbus: regulator-usb-vbus {
 +		compatible = "regulator-fixed";
@@ -1610,7 +1609,9 @@ index 000000000..bb6f7bc90
 +			interrupts = <GIC_SPI 186 IRQ_TYPE_LEVEL_HIGH>;
 +			phys = <&usb_phy 0>;
 +			phy-names = "usb2-phy";
-+			dr_mode = "peripheral";
++			dr_mode = "otg";
++			usb-role-switch;
++			role-switch-default-mode = "peripheral";
 +			maximum-speed = "high-speed";
 +			snps,dis-u2-freeclk-exists-quirk;
 +			snps,dis_enblslpm_quirk;
@@ -1963,6 +1964,9 @@ index 000000000..bb6f7bc90
 +	typec@33 {
 +		compatible = "samsung,sm5713-typec";
 +		reg = <0x33>;
++		mux-controls = <&muic>;
++		usb-role-switch = <&usb_dwc3>;
++		vbus-supply = <&otg_vbus>;
 +	};
 +};
 +
@@ -2233,11 +2237,18 @@ index 000000000..bb6f7bc90
 +			<2309 200>, <2502 150>, <2636 120>, <2725 100>,
 +			<2818 80>, <2923 50>, <3112 0>, <3257 (-50)>,
 +			<3400 (-100)>, <3515 (-150)>, <3612 (-200)>;
++
++		otg_vbus: usb-otg-vbus {
++			regulator-name = "otg-vbus";
++			regulator-min-microvolt = <5100000>;
++			regulator-max-microvolt = <5100000>;
++		};
 +	};
 +
 +	muic: muic@25 {
 +		compatible = "samsung,sm5713-muic";
 +		reg = <0x25>;
++		#mux-control-cells = <0>;
 +	};
 +};
 +
@@ -19991,16 +20002,17 @@ index 000000000..515710af3
 +MODULE_DESCRIPTION("Exynos 9610/9611 power off");
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/power/supply/Kconfig b/drivers/power/supply/Kconfig
-index b89ef40df..e73b30efc 100644
+index b89ef40df..215f4cc35 100644
 --- a/drivers/power/supply/Kconfig
 +++ b/drivers/power/supply/Kconfig
-@@ -283,6 +283,47 @@ config BATTERY_WM97XX
+@@ -283,6 +283,53 @@ config BATTERY_WM97XX
  	help
  	  Say Y to enable support for battery measured by WM97xx aux port.
  
 +config MUIC_SM5713
 +	tristate "Silicon Mitus SM5713 MUIC"
 +	depends on I2C
++	select MUX_CORE
 +	select REGMAP_I2C
 +	help
 +	  Say Y to enable the MUIC found in the Silicon Mitus SM5713.  It
@@ -20008,19 +20020,24 @@ index b89ef40df..e73b30efc 100644
 +	  so that charging current can follow the attached source.
 +
 +config TYPEC_CURRENT_SM5713
-+	tristate "Silicon Mitus SM5713 Type-C current detection"
++	tristate "Silicon Mitus SM5713 Type-C port"
 +	depends on I2C
++	depends on REGULATOR
++	depends on USB_ROLE_SWITCH
++	select MUX_CORE
 +	help
 +	  Say Y to read what current the source on the USB Type-C port offers
 +	  from the Silicon Mitus SM5713, so that the charger can draw more
-+	  than the USB default from a 1.5 A or 3 A port.  Power delivery is
-+	  not handled.
++	  than the USB default from a 1.5 A or 3 A port, and to supply an
++	  accessory on it and make the USB controller its host.  Power
++	  delivery is not handled.
 +
 +config CHARGER_SM5713
 +	tristate "Silicon Mitus SM5713 charger"
 +	depends on I2C
 +	depends on IIO
 +	depends on LEDS_CLASS || LEDS_CLASS=n
++	depends on REGULATOR
 +	select REGMAP_I2C
 +	help
 +	  Say Y to enable the switch-mode charger found in the Silicon Mitus
@@ -20059,10 +20076,10 @@ index f3c0d1006..dc74e276f 100644
  obj-$(CONFIG_BATTERY_BQ27XXX)	+= bq27xxx_battery.o
 diff --git a/drivers/power/supply/sm5713_charger.c b/drivers/power/supply/sm5713_charger.c
 new file mode 100644
-index 000000000..44c547c37
+index 000000000..fb9cc801a
 --- /dev/null
 +++ b/drivers/power/supply/sm5713_charger.c
-@@ -0,0 +1,1311 @@
+@@ -0,0 +1,1356 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Silicon Mitus SM5713 switch-mode charger
@@ -20099,6 +20116,7 @@ index 000000000..44c547c37
 +#include <linux/power_supply.h>
 +#include <linux/property.h>
 +#include <linux/regmap.h>
++#include <linux/regulator/driver.h>
 +#include <linux/workqueue.h>
 +
 +/* Charger registers (SM5713_CHG_REG_* in the vendor header) */
@@ -20341,7 +20359,8 @@ index 000000000..44c547c37
 +	if (sm5713_chg_read(chg, SM5713_CHG_STATUS2, &st2))
 +		return -EIO;
 +
-+	chg->vbus = st1 & SM5713_CHG_STATUS1_VBUS_POK;
++	/* While boosting, the voltage on VBUS is our own: nothing to charge from */
++	chg->vbus = !chg->otg && (st1 & SM5713_CHG_STATUS1_VBUS_POK);
 +	chg->charging = st2 & SM5713_CHG_STATUS2_CHARGING;
 +	chg->wdt_expired = st2 & SM5713_CHG_STATUS2_WDT_EXPIRED;
 +	if (!chg->wdt_expired)
@@ -20820,16 +20839,6 @@ index 000000000..44c547c37
 +	return min(val.intval / 1000U, SM5713_CHG_LIMIT_TYPEC);
 +}
 +
-+/**
-+ * sm5713_chg_cable_work() - follow the cable type detected by the MUIC
-+ * @work: work item
-+ *
-+ * A standard downstream port (a PC) may only supply 500 mA, a charging
-+ * downstream port 1.5 A and a dedicated charger 1.8 A.  Programming one
-+ * conservative limit for every source either draws too much from a PC or
-+ * leaves a real charger unused.  A Type-C source may offer more than its data
-+ * lines tell, a PC port included.
-+ */
 +/*
 + * Tell user space about the cable and the charging.  Nothing interrupts us
 + * here, and nobody asks again without being told: UPower would believe in mains
@@ -20860,6 +20869,16 @@ index 000000000..44c547c37
 +		power_supply_changed(chg->typec);
 +}
 +
++/**
++ * sm5713_chg_cable_work() - follow the cable type detected by the MUIC
++ * @work: work item
++ *
++ * A standard downstream port (a PC) may only supply 500 mA, a charging
++ * downstream port 1.5 A and a dedicated charger 1.8 A.  Programming one
++ * conservative limit for every source either draws too much from a PC or
++ * leaves a real charger unused.  A Type-C source may offer more than its data
++ * lines tell, a PC port included.
++ */
 +static void sm5713_chg_cable_work(struct work_struct *work)
 +{
 +	struct sm5713_charger *chg =
@@ -20989,6 +21008,39 @@ index 000000000..44c547c37
 +
 +	return count;
 +}
++
++static int sm5713_chg_vbus_enable(struct regulator_dev *rdev)
++{
++	return sm5713_chg_set_otg_boost(rdev_get_drvdata(rdev), true);
++}
++
++static int sm5713_chg_vbus_disable(struct regulator_dev *rdev)
++{
++	return sm5713_chg_set_otg_boost(rdev_get_drvdata(rdev), false);
++}
++
++static int sm5713_chg_vbus_is_enabled(struct regulator_dev *rdev)
++{
++	struct sm5713_charger *chg = rdev_get_drvdata(rdev);
++
++	return chg->otg;
++}
++
++static const struct regulator_ops sm5713_chg_vbus_ops = {
++	.enable		= sm5713_chg_vbus_enable,
++	.disable	= sm5713_chg_vbus_disable,
++	.is_enabled	= sm5713_chg_vbus_is_enabled,
++};
++
++static const struct regulator_desc sm5713_chg_vbus_desc = {
++	.name		= "sm5713-otg-vbus",
++	.of_match	= "usb-otg-vbus",
++	.ops		= &sm5713_chg_vbus_ops,
++	.type		= REGULATOR_VOLTAGE,
++	.owner		= THIS_MODULE,
++	.fixed_uV	= 5100000,
++	.n_voltages	= 1,
++};
 +
 +static int sm5713_chg_otg_show(struct seq_file *s, void *unused)
 +{
@@ -21233,6 +21285,8 @@ index 000000000..44c547c37
 +static int sm5713_chg_probe(struct i2c_client *client)
 +{
 +	struct power_supply_config psy_cfg = {};
++	struct regulator_config reg_cfg = {};
++	struct regulator_dev *rdev;
 +	struct sm5713_charger *chg;
 +	u32 id;
 +	int ret;
@@ -21288,6 +21342,14 @@ index 000000000..44c547c37
 +			return dev_err_probe(&client->dev, ret,
 +					     "Failed to register the torch\n");
 +	}
++
++	reg_cfg.dev = &client->dev;
++	reg_cfg.driver_data = chg;
++	rdev = devm_regulator_register(&client->dev, &sm5713_chg_vbus_desc,
++				       &reg_cfg);
++	if (IS_ERR(rdev))
++		return dev_err_probe(&client->dev, PTR_ERR(rdev),
++				     "Failed to register the OTG supply\n");
 +
 +	debugfs_create_file("otg_boost", 0644, NULL, chg,
 +			    &sm5713_chg_otg_fops);
@@ -21609,10 +21671,10 @@ index 000000000..05f8c6b19
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/power/supply/sm5713_muic.c b/drivers/power/supply/sm5713_muic.c
 new file mode 100644
-index 000000000..86c159942
+index 000000000..41ee5cff1
 --- /dev/null
 +++ b/drivers/power/supply/sm5713_muic.c
-@@ -0,0 +1,408 @@
+@@ -0,0 +1,446 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Silicon Mitus SM5713 MUIC (micro USB interface controller)
@@ -21633,6 +21695,7 @@ index 000000000..86c159942
 +#include <linux/debugfs.h>
 +#include <linux/i2c.h>
 +#include <linux/module.h>
++#include <linux/mux/driver.h>
 +#include <linux/mutex.h>
 +#include <linux/power_supply.h>
 +#include <linux/regmap.h>
@@ -21682,6 +21745,8 @@ index 000000000..86c159942
 + * @work:	periodic device type poll
 + * @online:	cached VBUS/charger detection
 + * @otg:	cached OTG accessory detection
++ * @host:	the data pair is held on the USB controller for an accessory
++ * @suspended:	system sleep: the I2C bus is gone, no work may run
 + * @usb_type:	cached power supply USB type
 + * @devtype1:	last DEVICETYPE1 value, for diagnostics
 + * @devtype2:	last DEVICETYPE2 value, for diagnostics
@@ -21697,6 +21762,7 @@ index 000000000..86c159942
 +	bool suspended;
 +	bool online;
 +	bool otg;
++	bool host;
 +	int usb_type;
 +	u32 devtype1;
 +	u32 devtype2;
@@ -21760,7 +21826,9 @@ index 000000000..86c159942
 +		muic->devtype2 = dt2;
 +		muic->otg = otg;
 +		muic->usb_type = usb_type;
-+		muic->online = usb_type != POWER_SUPPLY_USB_TYPE_UNKNOWN;
++		/* VBUS is our own while an accessory is on the port */
++		muic->online = !muic->host &&
++			       usb_type != POWER_SUPPLY_USB_TYPE_UNKNOWN;
 +		muic->adc = adc;
 +		muic->cntl = cntl;
 +	}
@@ -21800,6 +21868,8 @@ index 000000000..86c159942
 +		ret = regmap_update_bits(muic->regmap, SM5713_MUIC_CNTL,
 +					 SM5713_MUIC_CNTL_MANUAL,
 +					 on ? SM5713_MUIC_CNTL_MANUAL : 0);
++	if (!ret)
++		muic->host = on;
 +
 +	mutex_unlock(&muic->lock);
 +
@@ -21916,9 +21986,26 @@ index 000000000..86c159942
 +	.max_register	= SM5713_MUIC_ADC,
 +};
 +
++/*
++ * The data switch as a multiplexer: state 0 leaves it to the detection, state 1
++ * holds D+ and D- on the USB controller.  The detection connects them only when
++ * it finds a charger or a PC, which an accessory is not.
++ */
++static int sm5713_muic_mux_set(struct mux_control *mux, int state)
++{
++	struct sm5713_muic **muic = mux_chip_priv(mux->chip);
++
++	return sm5713_muic_set_otg(*muic, state);
++}
++
++static const struct mux_control_ops sm5713_muic_mux_ops = {
++	.set = sm5713_muic_mux_set,
++};
++
 +static int sm5713_muic_probe(struct i2c_client *client)
 +{
 +	struct power_supply_config psy_cfg = {};
++	struct mux_chip *mux_chip;
 +	struct sm5713_muic *muic;
 +	u32 id;
 +	int ret;
@@ -21953,6 +22040,19 @@ index 000000000..86c159942
 +				     "Failed to register power supply\n");
 +
 +	i2c_set_clientdata(client, muic);
++
++	mux_chip = devm_mux_chip_alloc(&client->dev, 1, sizeof(muic));
++	if (IS_ERR(mux_chip))
++		return PTR_ERR(mux_chip);
++
++	*(struct sm5713_muic **)mux_chip_priv(mux_chip) = muic;
++	mux_chip->ops = &sm5713_muic_mux_ops;
++	mux_chip->mux->states = 2;
++	mux_chip->mux->idle_state = 0;
++	ret = devm_mux_chip_register(&client->dev, mux_chip);
++	if (ret)
++		return dev_err_probe(&client->dev, ret,
++				     "Failed to register the data switch\n");
 +
 +	debugfs_create_file("otg", 0644, NULL, muic, &sm5713_muic_otg_fops);
 +
@@ -22023,18 +22123,20 @@ index 000000000..86c159942
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/power/supply/sm5713_typec.c b/drivers/power/supply/sm5713_typec.c
 new file mode 100644
-index 000000000..3cf94c92c
+index 000000000..fa342ecfc
 --- /dev/null
 +++ b/drivers/power/supply/sm5713_typec.c
-@@ -0,0 +1,126 @@
+@@ -0,0 +1,307 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
-+ * Silicon Mitus SM5713 USB Type-C port: the current the other end offers
++ * Silicon Mitus SM5713 USB Type-C port: chargers and accessories
 + *
 + * A Type-C source says with a resistor on the CC pin whether it supplies the
-+ * USB default current, 1.5 A or 3 A.  The SM5713 decodes it by itself; this
-+ * driver only reads the result, and writes no register: the boot chain has
-+ * set the port up, and power delivery is not handled.
++ * USB default current, 1.5 A or 3 A; an accessory shows a pull-down there and
++ * waits for 5 V.  The SM5713 looks for both by itself, as the boot chain set it
++ * up.  This driver only reads the result and writes no register.  For an
++ * accessory it turns the 5 V on, connects the data pair and makes the USB
++ * controller the host.  Power delivery is not handled.
 + *
 + * Register layout from drivers/usb/typec/sm5713/sm5713_typec.c and .h of
 + * map220v/kernel_samsung_a51-linux at 9941c7a0f25c:
@@ -22044,26 +22146,174 @@ index 000000000..3cf94c92c
 +
 +#include <linux/bitfield.h>
 +#include <linux/i2c.h>
++#include <linux/jiffies.h>
 +#include <linux/mod_devicetable.h>
 +#include <linux/module.h>
++#include <linux/mux/consumer.h>
 +#include <linux/power_supply.h>
++#include <linux/property.h>
++#include <linux/regulator/consumer.h>
++#include <linux/usb/role.h>
++#include <linux/workqueue.h>
 +
 +#define SM5713_TYPEC_CC_STATUS		0x28
 +#define SM5713_TYPEC_ATTACH_TYPE	GENMASK(2, 0)
 +#define SM5713_TYPEC_ATTACH_SOURCE	1
++#define SM5713_TYPEC_ATTACH_SINK	2
 +#define SM5713_TYPEC_ADV_CURR		GENMASK(4, 3)
 +#define SM5713_TYPEC_ADV_CURR_1A5	1
 +#define SM5713_TYPEC_ADV_CURR_3A	2
++
++/* A person plugs the accessory in: nobody notices half a second */
++#define SM5713_TYPEC_POLL_PERIOD	msecs_to_jiffies(500)
++
++/**
++ * struct sm5713_typec - state of the port
++ * @client:	I2C client
++ * @work:	looks for an accessory
++ * @vbus:	5 V for the accessory
++ * @data:	switch of the data pair, state 1 is the USB controller
++ * @role:	role switch of the USB controller, NULL without host support
++ * @host:	an accessory is being served
++ * @failed:	it could not be served; wait until it is unplugged
++ */
++struct sm5713_typec {
++	struct i2c_client *client;
++	struct delayed_work work;
++	struct regulator *vbus;
++	struct mux_control *data;
++	struct usb_role_switch *role;
++	bool host;
++	bool failed;
++};
++
++static int sm5713_typec_host_on(struct sm5713_typec *port)
++{
++	int ret;
++
++	ret = mux_control_select(port->data, 1);
++	if (ret)
++		return ret;
++
++	ret = regulator_enable(port->vbus);
++	if (ret)
++		goto err_data;
++
++	ret = usb_role_switch_set_role(port->role, USB_ROLE_HOST);
++	if (ret)
++		goto err_vbus;
++
++	port->host = true;
++	return 0;
++
++err_vbus:
++	regulator_disable(port->vbus);
++err_data:
++	mux_control_deselect(port->data);
++	return ret;
++}
++
++static void sm5713_typec_host_off(struct sm5713_typec *port)
++{
++	int ret;
++
++	ret = usb_role_switch_set_role(port->role, USB_ROLE_DEVICE);
++	if (ret)
++		dev_err(&port->client->dev,
++			"failed to leave the host role: %d\n", ret);
++
++	regulator_disable(port->vbus);
++	mux_control_deselect(port->data);
++	port->host = false;
++}
++
++static void sm5713_typec_work(struct work_struct *work)
++{
++	struct sm5713_typec *port = container_of(to_delayed_work(work),
++						 struct sm5713_typec, work);
++	struct device *dev = &port->client->dev;
++	bool accessory;
++	int status, ret;
++
++	status = i2c_smbus_read_byte_data(port->client, SM5713_TYPEC_CC_STATUS);
++	if (status < 0)
++		goto again;
++
++	accessory = FIELD_GET(SM5713_TYPEC_ATTACH_TYPE, status) ==
++		    SM5713_TYPEC_ATTACH_SINK;
++
++	if (!accessory)
++		port->failed = false;
++
++	if (accessory && !port->host && !port->failed) {
++		ret = sm5713_typec_host_on(port);
++		port->failed = ret;
++		if (ret)
++			dev_err(dev, "failed to serve the accessory: %d\n", ret);
++		else
++			dev_info(dev, "accessory attached, USB host\n");
++	} else if (!accessory && port->host) {
++		sm5713_typec_host_off(port);
++		dev_info(dev, "accessory gone, USB device\n");
++	}
++
++again:
++	schedule_delayed_work(&port->work, SM5713_TYPEC_POLL_PERIOD);
++}
++
++static void sm5713_typec_stop(void *data)
++{
++	struct sm5713_typec *port = data;
++
++	cancel_delayed_work_sync(&port->work);
++	if (port->host)
++		sm5713_typec_host_off(port);
++	usb_role_switch_put(port->role);
++}
++
++static int sm5713_typec_start(struct sm5713_typec *port)
++{
++	struct device *dev = &port->client->dev;
++	int ret;
++
++	/* Boards that only charge through the port do not name a switch */
++	if (!device_property_present(dev, "usb-role-switch"))
++		return 0;
++
++	port->data = devm_mux_control_get(dev, NULL);
++	if (IS_ERR(port->data))
++		return dev_err_probe(dev, PTR_ERR(port->data),
++				     "failed to get the data switch\n");
++
++	port->vbus = devm_regulator_get(dev, "vbus");
++	if (IS_ERR(port->vbus))
++		return dev_err_probe(dev, PTR_ERR(port->vbus),
++				     "failed to get the 5 V supply\n");
++
++	port->role = usb_role_switch_get(dev);
++	if (IS_ERR_OR_NULL(port->role)) {
++		ret = port->role ? PTR_ERR(port->role) : -ENODEV;
++		port->role = NULL;
++		return dev_err_probe(dev, ret, "failed to get the role switch\n");
++	}
++
++	ret = devm_add_action_or_reset(dev, sm5713_typec_stop, port);
++	if (ret)
++		return ret;
++
++	schedule_delayed_work(&port->work, 0);
++	return 0;
++}
 +
 +static int sm5713_typec_get_property(struct power_supply *psy,
 +				     enum power_supply_property psp,
 +				     union power_supply_propval *val)
 +{
-+	struct i2c_client *client = power_supply_get_drvdata(psy);
++	struct sm5713_typec *port = power_supply_get_drvdata(psy);
 +	bool attached;
 +	int status;
 +
-+	status = i2c_smbus_read_byte_data(client, SM5713_TYPEC_CC_STATUS);
++	status = i2c_smbus_read_byte_data(port->client, SM5713_TYPEC_CC_STATUS);
 +	if (status < 0)
 +		return status;
 +
@@ -22109,9 +22359,9 @@ index 000000000..3cf94c92c
 +static int sm5713_typec_probe(struct i2c_client *client)
 +{
 +	struct power_supply_config cfg = {
-+		.drv_data = client,
 +		.fwnode = dev_fwnode(&client->dev),
 +	};
++	struct sm5713_typec *port;
 +	struct power_supply *psy;
 +	int ret;
 +
@@ -22120,14 +22370,44 @@ index 000000000..3cf94c92c
 +		return dev_err_probe(&client->dev, ret,
 +				     "failed to read the CC status\n");
 +
++	port = devm_kzalloc(&client->dev, sizeof(*port), GFP_KERNEL);
++	if (!port)
++		return -ENOMEM;
++
++	port->client = client;
++	INIT_DELAYED_WORK(&port->work, sm5713_typec_work);
++	i2c_set_clientdata(client, port);
++	cfg.drv_data = port;
++
 +	psy = devm_power_supply_register(&client->dev, &sm5713_typec_desc, &cfg);
 +
 +	if (IS_ERR(psy))
 +		return dev_err_probe(&client->dev, PTR_ERR(psy),
 +				     "failed to register the power supply\n");
 +
++	return sm5713_typec_start(port);
++}
++
++/* The I2C bus is gone while suspended.  An accessory keeps its 5 V. */
++static int sm5713_typec_suspend(struct device *dev)
++{
++	struct sm5713_typec *port = dev_get_drvdata(dev);
++
++	cancel_delayed_work_sync(&port->work);
 +	return 0;
 +}
++
++static int sm5713_typec_resume(struct device *dev)
++{
++	struct sm5713_typec *port = dev_get_drvdata(dev);
++
++	if (port->role)
++		schedule_delayed_work(&port->work, 0);
++	return 0;
++}
++
++static DEFINE_SIMPLE_DEV_PM_OPS(sm5713_typec_pm_ops, sm5713_typec_suspend,
++				sm5713_typec_resume);
 +
 +static const struct of_device_id sm5713_typec_of_match[] = {
 +	{ .compatible = "samsung,sm5713-typec" },
@@ -22145,13 +22425,14 @@ index 000000000..3cf94c92c
 +	.driver = {
 +		.name = "sm5713-typec",
 +		.of_match_table = sm5713_typec_of_match,
++		.pm = pm_sleep_ptr(&sm5713_typec_pm_ops),
 +	},
 +	.probe = sm5713_typec_probe,
 +	.id_table = sm5713_typec_i2c_id,
 +};
 +module_i2c_driver(sm5713_typec_driver);
 +
-+MODULE_DESCRIPTION("Silicon Mitus SM5713 USB Type-C current detection");
++MODULE_DESCRIPTION("Silicon Mitus SM5713 USB Type-C port");
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/regulator/Kconfig b/drivers/regulator/Kconfig
 index 9e4d3b859..f7934ab53 100644
