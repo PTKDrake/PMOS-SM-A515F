@@ -4,6 +4,11 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-25 14:55 +07 (Claude)
+
+The owner wants Mobian 13 (Debian stable) with full root instead of Duranium on the phone, and Duranium need not stay. That work is on the
+branch `debian` (directory `debian/`); this branch stays the postmarketOS port. The kernel and the device files are shared.
+
 ## State 2026-12-25 14:42 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
