@@ -109,5 +109,9 @@ Slot 1, radio on for 60 s with the owner's yes, slot 2 in flight mode:
 - 0x0107 EXEC 0x0202 switches the radio on, 0x0001 off again; an answer comes at once.
 - 2 s later only emergency service (0x0805 status 4); 35 s after the start registered in the home network (status 2) for calls
   and SMS (domain 2) over UMTS (technology 4). No registration for data (domain 3, status 1). 0x0808 already reads 1, calls and
-  data (a SET is refused with 0x8003), and 0x080A (network mode) reads 0x0b; 0x0D14, the attach profile, is still to be tried.
+  data (a SET is refused with 0x8003), and 0x080A (network mode) reads 0x0b; The attach profile 0x0D14 is accepted.
+- Four more runs on 2026-12-25 (13:50 to 13:58): calls registered each time, after 2 to 39 s, no ACPM error. Data stays refused by the network:
+  2.5 s after the start the modem tries LTE and reports domain 3 status 7, then emergency service, and byte 10 of 0x0805, the reject cause, is 7
+  (3GPP TS 24.008 and 24.301: GPRS or EPS services not allowed), on UMTS too. 0x0D03 SET 01 00 00 is the order to register for data; the cause was
+  seen in the one run that sent it. So this SIM's subscription is the first suspect, not the driver; to tell: another SIM, or this one in another phone.
 - 0x0701 reports the signal by itself; the bars are in its second byte, 4 to 1 during the test.

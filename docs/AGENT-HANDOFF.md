@@ -84,8 +84,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - **~test20 is being built** since 13:47 (kernel 2b4f612da, r23), log `build/work/test20.log`. Its driver attaches the
   plugins and loads the NV data. On ~test19 the modem must not be started without the test modules
   `acpm_attach.ko` (id=2, then id=4, after each restart) and `modem-nv.ko` in `/var/lib/a51-test`; the script is `flightprobe.py` there.
-- **Second radio test** (11:33): the modem allows data already (0x0808 reads 1, 0x080A reads 0x0b), so that was not what LTE lacks. It
-  had emergency service only when it was stopped after 41 s. Next: 90 s and more, then with the attach profile (variant `lte-apn`).
+- **LTE and data: the network refuses them to this SIM** (reject cause 7, re/modem.md); calls and SMS register over 3G in every run.
+  Waits for the owner: has this SIM a data plan, does 4G work with it in another phone?
 - **Next for the modem**: a user space on libsamsung-ipc: registration, SMS, calls, data. Order flight mode for **both** slots at
   their first message. The owner agreed (2026-12-25) to registration tests on slot 1 without
   asking each time, radio off afterwards; ask before a call, an SMS or mobile data.
