@@ -4,6 +4,16 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-25 20:50 +07
+
+- **Phosh a51.3 is installed, not started** (needs a session restart; a Rust build of the owner may run in their terminal). New in
+  `debian/phosh/switcher-home-resources.patch`: the running apps and the app grid are two pages (large cards with name and round corners; "close all";
+  a button and a swipe on the dock change the page), favorites in a dock below both, and a bar in the panel with processor, memory, temperature and
+  storage, read only while the panel is out.
+- Checked on a virtual screen on the phone (headless phoc, upright and turned): both pages, the page button, "close all", typing to search, the panel.
+  **Not checked: anything by touch** (swipe on the dock, pulling the page down, swiping a card away).
+- **Next**: 1. look at these by touch after the restart; 2. keyboard and mouse on the port (r28 runs); 3. compass field strength.
+
 ## Mobian, 2026-12-25 20:30 +07
 
 - **r28 runs and is confirmed**; r26 is the way back. Seen on the screen: the settings button opens Settings, Orchis in the panel, the overview and

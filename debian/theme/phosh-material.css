@@ -31,7 +31,7 @@ phosh-notification-content .actions-area button:first-child { border-bottom-left
 phosh-notification-content .actions-area button:last-child { border-bottom-right-radius: 24px; }
 
 /* overview */
-.phosh-search-bar { padding: 8px 20px; background-color: rgba(52, 52, 55, 0.92); }
+.phosh-search-bar { padding: 2px 16px; background-color: rgba(52, 52, 55, 0.92); }
 phosh-activity > widget > button, phosh-activity box button { border-radius: 20px; }
 phosh-app-grid-button button, phosh-app-grid-folder-button button { border-radius: 20px; }
 #phosh-filter-adaptive-btn { background-color: rgba(52, 52, 55, 0.92); }
