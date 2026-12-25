@@ -1,0 +1,30 @@
+[Unit]
+Description=Modem of the Galaxy A51 for ModemManager
+Documentation=https://github.com/PTKDrake/PMOS-SM-A515F
+# Off by default (samsung-a51.preset): it reads one file from EFS and lets
+# ModemManager turn on the radio. To use it:
+#   systemctl enable --now samsung-a51-modem.service
+After=samsung-a51-firmware-import.service ModemManager.service
+Requires=ModemManager.service
+# a new ModemManager has to be told about the modem again
+PartOf=ModemManager.service
+RequiresMountsFor=/var/lib
+ConditionPathExists=/var/lib/firmware/samsung/a51/modem.bin
+ConditionPathExists=/var/lib/firmware/exynos9610_acpm_fvp.fw
+ConditionPathExists=/var/lib/firmware/exynos9610_acpm_tmu.fw
+StartLimitIntervalSec=600
+StartLimitBurst=3
+
+[Service]
+ExecStart=/usr/libexec/samsung-a51/modemd
+ExecStopPost=/usr/libexec/samsung-a51/modem-nv drop
+StateDirectory=a51-modemd
+StateDirectoryMode=0700
+RuntimeDirectory=a51-modemd
+RuntimeDirectoryMode=0700
+TimeoutStopSec=20
+Restart=on-failure
+RestartSec=20
+
+[Install]
+WantedBy=multi-user.target

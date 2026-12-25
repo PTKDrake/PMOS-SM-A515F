@@ -5,3 +5,5 @@ enable samsung-a51-wlbt.service
 enable samsung-a51-sound.service
 enable samsung-a51-sensors.service
 enable samsung-a51-sdcard.service
+# reads EFS and lets ModemManager use the radio: the owner's decision
+disable samsung-a51-modem.service

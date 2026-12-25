@@ -9,7 +9,7 @@ maintainer=""
 pkgname=device-samsung-a51
 pkgdesc="Samsung Galaxy A51"
 pkgver=1
-pkgrel=10
+pkgrel=11
 url="https://github.com/PTKDrake/PMOS-SM-A515F"
 license="MIT"
 arch="aarch64"
@@ -56,6 +56,10 @@ source="
 	nfc-notify.py
 	nfc-notify.service
 	samsung-a51-user.preset
+	modemd.py
+	modem-nv.sh
+	modem.service
+	modemmanager.conf
 	"
 
 build() {
@@ -124,6 +128,15 @@ package() {
 		"$pkgdir"/usr/lib/systemd/user/samsung-a51-nfc-notify.service
 	install -Dm644 "$srcdir"/samsung-a51-user.preset \
 		"$pkgdir"/usr/lib/systemd/user-preset/80-samsung-a51.preset
+	# the modem, off unless the owner turns the service on
+	install -Dm755 "$srcdir"/modemd.py \
+		"$pkgdir"/usr/libexec/samsung-a51/modemd
+	install -Dm755 "$srcdir"/modem-nv.sh \
+		"$pkgdir"/usr/libexec/samsung-a51/modem-nv
+	install -Dm644 "$srcdir"/modem.service \
+		"$pkgdir"/usr/lib/systemd/system/samsung-a51-modem.service
+	install -Dm644 "$srcdir"/modemmanager.conf \
+		"$pkgdir"/usr/lib/systemd/system/ModemManager.service.d/samsung-a51.conf
 	# the camera's place, for Phosh and its greeter
 	install -Dm644 "$srcdir"/display-panel.json \
 		"$pkgdir"/usr/share/samsung-a51/display-panels/samsung,a51.json
@@ -156,7 +169,7 @@ f8abfd66c30ecf37abbc9a7872de8d7152ff0289e81b144787aea04443b36a2559176f7aa7e7c2f5
 0a1257830e299798eed25df8c1471f62bb48c0ece49daa652c0f98f98603b92cc842526aca6c8d98fe26595a5ee608b3c901b8434360505d355080bad6f4b40e  system-watchdog.conf
 17a1d78eb13a34f4d4ab793d3aecee4e7c42db3ade6acfea489d6cf7ef072a00636fcf8beb8b4293649dbde83737d3159aec5ed3cb896851b04b005193826030  modprobe.conf
 b54b72cc75e767969d8fe4ce3b9ce36d3964b4123fca3bf8ab6194b34a2efec5b50ce67df0520a29bedcedfb5d1cb42c6a916bc3ff90379e15d7bcb14b17e5f8  wlbt.service
-5f428888b695dc4b3d77e98212f582089fe9d46e0e07489796c238a5ffdb48790f2feb0640b0ddfc9a5ea1b28d4888f2cf8b5c0447f96909c151eb7ed11c32ca  samsung-a51.preset
+ccce3b0af26ab62bbdadde34f8d6fe29ab0d09c90cf512eaa9372f22936940a72d3339143f92f18d7367c54cae71b51953ce8e3f29d61c94e3544f1db73e1029  samsung-a51.preset
 ce0c69e6ec3a2c1840d6be2509d92824d3e3f227203340d51e0cf20b9eb3811a844a0017bcb6f1561410f0cbc3a65ec3c641fe91ce33446a0019657114f9f30c  load-drivers.sh
 053f439b087cbc958d56374c5c5ca009bf84f3fee7858b483286087eafec83f4b4cc3550da067a85846927e0caca688803999195456cbf2c8cdf1b88bd5a9654  sound.service
 85dc0e6a850bf653abd7d2ac3440557146a0802138fd9a676440ffce8950d8dc072b7b6d4e5fe99b2da56c11a39d4bd21d945a03e1a8d2136434ba1f78adae05  sdcard.service
@@ -175,4 +188,8 @@ b25001957c75fc55ed138c99d3865dd64474a13925fe41aa12a3916bacc105ac80b73aab125c6ef8
 fefe17a2431946057bd87906284d7e3e3fa2fa7c37466ab00d272ec3fff0801326129eb9c95771aed5961037b726d167cb7f5e0b104dc1758c66ebde6d5e2038  nfc-notify.py
 2b920aeecaa921b3c3cd3f8d59883ea963e406f74e8754251d2b58fb9807fa8561c6c685ab7eabcb32d91645ca686c9484ba087088b376bcc49d706f7a0bb353  nfc-notify.service
 6409e8bc9849fb4c438334055914a1cb044493594f320feba4148bcc2cfcda6de4b85012b0b3895e7197f54ff7205d2a65cd1644b411ee712831be8401309ea8  samsung-a51-user.preset
+aab819667a9096e2ae89be33c5a1c4e71fe4d96ee5105565f9936d70d91342b8b131b2c57f15cba7c35deb5a112ac11b40ff7f90318a2c85a54a555ce7830bb8  modemd.py
+590b707abea276b102923e50fd03d649daa658ecd0d2b4441d012c6d2dd6978aa4d54eb0e48b3166f2cc2decf2d2c20a3d77969854b8d1ca3d0339b2eb9dfeb2  modem-nv.sh
+d42b3d2c8ad06ad9a13931d58b43582c0d5b2ac6a1203ed08a0ef82df86df57f95f39bec79971fdef07da69bfcf8df0c0b10106ffc931da2126598f2e8960bca  modem.service
+a03ff4eaf42db7467b89146c25f64f12821e4c01e0e6dea0ff4327a670c472d6cc7c79ba715c4576e9f4c6fee1e8cb6d0960567b72174c665acd5aa7e1276c0d  modemmanager.conf
 "

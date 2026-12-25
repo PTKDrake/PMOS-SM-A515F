@@ -114,4 +114,20 @@ Slot 1, radio on for 60 s with the owner's yes, slot 2 in flight mode:
   2.5 s after the start the modem tries LTE and reports domain 3 status 7, then emergency service, and byte 10 of 0x0805, the reject cause, is 7
   (3GPP TS 24.008 and 24.301: GPRS or EPS services not allowed), on UMTS too. 0x0D03 SET 01 00 00 is the order to register for data; the cause was
   seen in the one run that sent it. So this SIM's subscription is the first suspect, not the driver; to tell: another SIM, or this one in another phone.
+
+## User space: ModemManager through an AT bridge (2026-12-25)
+
+`modemd.py` in the device package starts the modem, orders flight mode for both slots and answers AT commands on a socket; ModemManager's
+generic plugin does the rest (texts, calls, SIM, registration), so Phosh's own apps need nothing special. ModemManager takes such a socket through
+`org.freedesktop.ModemManager1.Test.SetProfile`, which needs `--test-enable`. It crashed once on an empty answer to `AT+CGEREP=?` (1.25.95):
+answer unknown commands with ERROR. Learnt from the modem's answers on the phone:
+
+- 0x8001 code 0x8000 is success, 0x8001 an unknown message or length, 0x8005 not in this state (hang up without a call).
+- SIM files: 0x0505 is refused in every form tried. 0x0506 GET takes a plain APDU: a zero byte, the length, the APDU (at most 255 bytes); the
+  answer is a zero byte, the length, then the data and the status word. A logical channel (00 70 00 00 01) keeps the modem's own selection untouched.
+- 0x0A01 GET 01 returns the software version from byte 1 on; other selectors return other fields.
+- 0x0803 (serving network) holds the operator number in bytes 3 to 8, as in the library.
+- Not tried: 0x0201 to 0x0207 (calls), 0x0401 to 0x0406 (texts); written after the library, the owner decides when. **No sound in calls yet**:
+  the modem's voice goes through the audio DSP (ABOX), which needs its own work.
+
 - 0x0701 reports the signal by itself; the bars are in its second byte, 4 to 1 during the test.

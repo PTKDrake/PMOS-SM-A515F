@@ -39,8 +39,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   picks in the app Dòng sạc, now 2000 mA; from ~test17 on the driver follows the port and the service only sets the level) and
   `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
   remove it when its journal stays empty for some days).
-- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD 2b4f612da, exported
-  into the aport (r23, in ~test20) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
+- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD d623145ff, exported
+  into the aport (r24, in ~test21) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
   on an image before ~test2: it panics.
 - **~test8 runs** since 2026-12-24 09:33 (`logs/test-runs/2026-12-24-test8-mfc/`): busy threads go to the A73.
 - **The video codec plays YouTube in Firefox** at 1080p60 on ~test10, as shipped
@@ -81,12 +81,16 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   told nobody that the cable was gone, so UPower kept "on mains" from the start and the 15 min timer for battery never ran. Fixed in
   2b4f612da; both modules run on ~test19 by hand until the next restart (`/var/lib/a51-test/sm5713_{muic,charger}.ko`). To repeat: cable out,
   screen off, 1 to 2 h; read `battlog.txt` and `upmon.txt` in `/var/lib/a51-test`. The battery use asleep is still not measured.
-- **~test20 is being built** since 13:47 (kernel 2b4f612da, r23), log `build/work/test20.log`. Its driver attaches the
+- **From ~test20 on** the driver attaches the
   plugins and loads the NV data. On ~test19 the modem must not be started without the test modules
   `acpm_attach.ko` (id=2, then id=4, after each restart) and `modem-nv.ko` in `/var/lib/a51-test`; the script is `flightprobe.py` there.
 - **LTE and data: the network refuses them to this SIM** (reject cause 7, re/modem.md); calls and SMS register over 3G in every run.
   Waits for the owner: has this SIM a data plan, does 4G work with it in another phone?
-- **Next for the modem**: a user space on libsamsung-ipc: registration, SMS, calls, data. Order flight mode for **both** slots at
+- **The modem works with ModemManager** through our bridge (device package r11: `modemd.py`, `modem-nv.sh`, `samsung-a51-modem.service`,
+  **off by default**; re/modem.md). Not in ~test21 yet. Waits for the owner: a real text and a call, and whether the service stays on for good.
+- **USB host (OTG) is in ~test21** (kernel d623145ff, r24), building since 14:03, `build/work/test21.log`. ~test20 is built and will be skipped.
+  To try: a stick or a mouse on a USB-C adapter; the USB console is gone meanwhile and comes back with the cable to the PC.
+- **Rules for the modem**: order flight mode for **both** slots at
   their first message. The owner agreed (2026-12-25) to registration tests on slot 1 without
   asking each time, radio off afterwards; ask before a call, an SMS or mobile data.
 - **Satellite GPS is dropped** by the owner (2026-12-25).
