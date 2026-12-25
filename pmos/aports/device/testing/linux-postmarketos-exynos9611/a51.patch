@@ -19004,7 +19004,7 @@ index 342682638..ce7bbea35 100644
  phy-exynos-ufs-y			+= phy-exynosautov920-ufs.o
  phy-exynos-ufs-y			+= phy-fsd-ufs.o
 diff --git a/drivers/phy/samsung/phy-exynos5-usbdrd.c b/drivers/phy/samsung/phy-exynos5-usbdrd.c
-index f10cf7b6e..e47a1351a 100644
+index f10cf7b6e..bf4dd3112 100644
 --- a/drivers/phy/samsung/phy-exynos5-usbdrd.c
 +++ b/drivers/phy/samsung/phy-exynos5-usbdrd.c
 @@ -532,6 +532,7 @@ struct exynos5_usbdrd_phy {
@@ -19052,7 +19052,67 @@ index f10cf7b6e..e47a1351a 100644
  	/* UTMI or PIPE3 specific init */
  	ret = 0;
  	scoped_guard(mutex, &phy_drd->phy_mutex)
-@@ -2131,6 +2151,83 @@ static const struct exynos5_usbdrd_phy_tuning *exynos990_tunes[PTS_MAX] = {
+@@ -1698,9 +1718,59 @@ static int exynos850_usbdrd_phy_exit(struct phy *phy)
+ 	return 0;
+ }
+ 
++/*
++ * A host finds a device by the pull-up the device puts on D+ or D-, which only
++ * shows against pull-downs on the host's side. A gadget wants neither, and its
++ * VBUS state is forced where no VBUS pad is wired to the PHY.
++ */
++static int exynos850_usbdrd_phy_set_mode(struct phy *phy, enum phy_mode mode,
++					 int submode)
++{
++	struct phy_usb_instance *inst = phy_get_drvdata(phy);
++	struct exynos5_usbdrd_phy *phy_drd = to_usbdrd_phy(inst);
++	void __iomem *regs_base = phy_drd->reg_phy;
++	bool host = mode == PHY_MODE_USB_HOST;
++	u32 reg;
++	int ret;
++
++	if (inst->phy_cfg->id != EXYNOS5_DRDPHY_UTMI)
++		return 0;
++	if (!host && mode != PHY_MODE_USB_DEVICE)
++		return 0;
++
++	ret = clk_bulk_prepare_enable(phy_drd->drv_data->n_clks, phy_drd->clks);
++	if (ret)
++		return ret;
++
++	scoped_guard(mutex, &phy_drd->phy_mutex) {
++		reg = readl(regs_base + EXYNOS850_DRD_UTMI);
++		if (host) {
++			reg |= UTMI_DP_PULLDOWN | UTMI_DM_PULLDOWN;
++			reg &= ~(UTMI_FORCE_BVALID | UTMI_FORCE_VBUSVALID);
++		} else {
++			reg &= ~(UTMI_DP_PULLDOWN | UTMI_DM_PULLDOWN);
++			if (!phy_drd->sw)
++				reg |= UTMI_FORCE_BVALID | UTMI_FORCE_VBUSVALID;
++		}
++		writel(reg, regs_base + EXYNOS850_DRD_UTMI);
++
++		reg = readl(regs_base + EXYNOS850_DRD_HSP);
++		if (host)
++			reg &= ~(HSP_VBUSVLDEXT | HSP_VBUSVLDEXTSEL);
++		else if (!phy_drd->sw)
++			reg |= HSP_VBUSVLDEXT | HSP_VBUSVLDEXTSEL;
++		writel(reg, regs_base + EXYNOS850_DRD_HSP);
++	}
++
++	clk_bulk_disable_unprepare(phy_drd->drv_data->n_clks, phy_drd->clks);
++
++	return 0;
++}
++
+ static const struct phy_ops exynos850_usbdrd_phy_ops = {
+ 	.init		= exynos850_usbdrd_phy_init,
+ 	.exit		= exynos850_usbdrd_phy_exit,
++	.set_mode	= exynos850_usbdrd_phy_set_mode,
+ 	.power_on	= exynos5_usbdrd_phy_power_on,
+ 	.power_off	= exynos5_usbdrd_phy_power_off,
+ 	.owner		= THIS_MODULE,
+@@ -2131,6 +2201,83 @@ static const struct exynos5_usbdrd_phy_tuning *exynos990_tunes[PTS_MAX] = {
  	[PTS_UTMI_POSTINIT] = exynos990_tunes_utmi_postinit,
  };
  
@@ -19136,7 +19196,7 @@ index f10cf7b6e..e47a1351a 100644
  static const struct exynos5_usbdrd_phy_drvdata exynos990_usbdrd_phy = {
  	.phy_cfg		= phy_cfg_exynos850,
  	.n_phy_cfg		= ARRAY_SIZE(phy_cfg_exynos850),
-@@ -2945,6 +3042,9 @@ static const struct of_device_id exynos5_usbdrd_phy_of_match[] = {
+@@ -2945,6 +3092,9 @@ static const struct of_device_id exynos5_usbdrd_phy_of_match[] = {
  	}, {
  		.compatible = "samsung,exynos850-usbdrd-phy",
  		.data = &exynos850_usbdrd_phy
@@ -19146,7 +19206,7 @@ index f10cf7b6e..e47a1351a 100644
  	}, {
  		.compatible = "samsung,exynos990-usbdrd-phy",
  		.data = &exynos990_usbdrd_phy
-@@ -2974,6 +3074,8 @@ static int exynos5_usbdrd_phy_probe(struct platform_device *pdev)
+@@ -2974,6 +3124,8 @@ static int exynos5_usbdrd_phy_probe(struct platform_device *pdev)
  	int i, ret;
  	int channel;
  
@@ -19155,7 +19215,7 @@ index f10cf7b6e..e47a1351a 100644
  	phy_drd = devm_kzalloc(dev, sizeof(*phy_drd), GFP_KERNEL);
  	if (!phy_drd)
  		return -ENOMEM;
-@@ -2985,6 +3087,8 @@ static int exynos5_usbdrd_phy_probe(struct platform_device *pdev)
+@@ -2985,6 +3137,8 @@ static int exynos5_usbdrd_phy_probe(struct platform_device *pdev)
  	if (!drv_data)
  		return -EINVAL;
  	phy_drd->drv_data = drv_data;
