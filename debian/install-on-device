@@ -1,0 +1,78 @@
+#!/bin/sh
+# Installs the root file system from debian/build beside the running system:
+#   install-on-device mobian-a51.tar.zst USER
+# Runs on the phone as root, from the postmarketOS image. It writes a new
+# directory on the root file system and one boot entry on the ESP, nothing else.
+set -eu
+tarball=$1
+user=$2
+dir=/mobian
+esp=/boot
+[ "$(id -u)" = 0 ] || { echo "root only" >&2; exit 1; }
+mountpoint -q "$esp" || ls "$esp/EFI" > /dev/null
+[ -d "$esp/EFI/Linux" ] || { echo "no EFI partition at $esp" >&2; exit 1; }
+[ ! -e "$dir" ] || { echo "$dir exists already" >&2; exit 1; }
+
+cleanup() {
+	for m in run boot/efi sys proc dev; do
+		mountpoint -q "$dir.new/$m" && umount -R -l "$dir.new/$m"
+	done
+	return 0
+}
+trap cleanup EXIT
+
+rm -rf --one-file-system "$dir.new"
+mkdir -m 755 "$dir.new"
+echo "unpacking"
+zstd -dc "$tarball" | tar -x --numeric-owner --xattrs --xattrs-include='*' -C "$dir.new"
+
+# the vendor firmware this phone already has, from its own stock firmware
+mkdir -p "$dir.new/var/lib/firmware"
+cp -a /var/lib/firmware/. "$dir.new/var/lib/firmware/"
+
+# an automount may have let go of it
+ls "$esp/EFI" > /dev/null
+uuid=$(blkid -s UUID -o value "$(findmnt -nvo SOURCE -t vfat "$esp" | tail -n 1)")
+[ -n "$uuid" ] || { echo "no UUID for the EFI partition" >&2; exit 1; }
+# / is mounted by the initramfs
+echo "UUID=$uuid /boot/efi vfat umask=0077,nofail 0 0" > "$dir.new/etc/fstab"
+
+mkdir -p "$dir.new/boot/efi"
+mount --rbind /dev "$dir.new/dev"
+# or taking them down below would take the running system's down as well
+mount --make-rslave "$dir.new/dev"
+mount -t proc proc "$dir.new/proc"
+mount --rbind /sys "$dir.new/sys"
+mount --make-rslave "$dir.new/sys"
+mount -t tmpfs tmpfs "$dir.new/run"
+mount --bind "$esp" "$dir.new/boot/efi"
+
+chroot "$dir.new" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin A51_USER="$user" sh -eu <<'EOF'
+groups=
+for g in sudo adm audio video render input netdev plugdev bluetooth feedbackd dialout; do
+	getent group $g > /dev/null && groups=$groups,$g
+done
+useradd -m -s /bin/bash -G "${groups#,}" "$A51_USER"
+# Mobian's usual first PIN; change it with passwd
+echo "$A51_USER:1234" | chpasswd
+ssh-keygen -A > /dev/null
+systemd-machine-id-setup > /dev/null
+# straight to the desktop
+cat >> /etc/greetd/phrog.toml <<EOT
+
+# No login screen at the start. To be asked for the PIN, delete from here to the end.
+[initial_session]
+command = "env XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_DESKTOP=phosh phosh-session"
+user = "$A51_USER"
+EOT
+mkdir -p /etc/systemd/user/mobi.phosh.Shell.service.d
+printf '# No lock at the start either; delete this file to undo.\n[Service]\nExecStart=\nExecStart=/usr/libexec/phosh --unlocked\n' \
+	> /etc/systemd/user/mobi.phosh.Shell.service.d/50-unlocked.conf
+# one try: if it does not reach the desktop, the previous system starts
+A51_TRIES=1 a51-uki
+EOF
+cleanup
+mv "$dir.new" "$dir"
+sync
+echo "installed in $dir"
+ls -l "$esp/EFI/Linux"

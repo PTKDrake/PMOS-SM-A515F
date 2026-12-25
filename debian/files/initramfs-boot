@@ -1,0 +1,52 @@
+# shellcheck shell=sh
+# boot=a51: the root is a directory (a51.dir=) on the encrypted partition of the
+# GPT disk that lives inside Android's userdata partition.
+
+a51_fail() {
+	echo "a51: $1" > /dev/kmsg
+	# readable afterwards from whatever starts next
+	mkdir -p /run/a51esp
+	if mount -t vfat "${loop}p1" /run/a51esp 2>/dev/null; then
+		{ echo "failed: $1"; dmesg; } > /run/a51esp/mobian-initrd.log
+		sync
+		umount /run/a51esp
+	fi
+	panic "a51: $1"
+}
+
+mountroot() {
+	loop= dir=/mobian part= root=
+	# shellcheck disable=SC2013
+	for x in $(cat /proc/cmdline); do
+		case $x in a51.dir=*) dir=${x#a51.dir=} ;; esac
+	done
+	n=0
+	while [ -z "$part" ] && [ $n -lt 100 ]; do
+		part=$(grep -lx PARTNAME=userdata /sys/class/block/sd*/uevent 2>/dev/null | head -n 1)
+		[ -n "$part" ] || sleep 0.1
+		n=$((n + 1))
+	done
+	[ -n "$part" ] || a51_fail "no userdata partition"
+	part=${part%/uevent}
+	loop=$(losetup -P -b 4096 --show -f "/dev/${part##*/}") || a51_fail "no loop device"
+	n=0
+	while [ ! -b "${loop}p1" ] && [ $n -lt 50 ]; do sleep 0.1; n=$((n + 1)); done
+	for x in "${loop}"p*; do
+		if cryptsetup isLuks "$x"; then root=$x; fi
+	done
+	[ -n "$root" ] || a51_fail "no encrypted partition"
+	# the empty passphrase, as the installer leaves it
+	echo | cryptsetup open "$root" root || a51_fail "cannot unlock $root"
+	e2fsck -p /dev/mapper/root || [ $? -lt 4 ] || a51_fail "file system errors"
+	mkdir -p /run/a51root
+	mount -t ext4 /dev/mapper/root /run/a51root || a51_fail "cannot mount the root"
+	# not sbin/init: its link may be absolute, which points into the initramfs
+	[ -x "/run/a51root$dir/usr/lib/systemd/systemd" ] || a51_fail "no system in $dir"
+	# shellcheck disable=SC2154
+	mount -o bind "/run/a51root$dir" "$rootmnt" || a51_fail "cannot enter $dir"
+	umount /run/a51root
+}
+
+mount_top() { :; }
+mount_premount() { :; }
+mount_bottom() { :; }

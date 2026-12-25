@@ -1,0 +1,21 @@
+# Mobian 13 (Debian stable) on the Galaxy A51
+
+An ordinary, writable Debian: `apt`, `sudo`, no A/B images. Packages come from Debian 13 and Mobian;
+ours are only the kernel and the device package. Mesa comes from trixie-backports, because
+Mesa 25.0's transaction elimination hangs this GPU.
+
+- `debian/build`: on the PC, makes `build/work/debian/out/mobian-a51.tar.zst` (root, Debian 13 host, arm64 binfmt)
+- `debian/install-on-device`: on the phone as root, unpacks it into a directory of the encrypted root file system,
+  takes the vendor firmware the phone already has, writes a boot entry with boot counting
+
+How it starts: S-Boot, U-Boot, systemd-boot, a unified kernel image named `mobian-a51_*.efi`, then
+`files/initramfs-boot`: it opens the GPT disk inside `userdata`, unlocks the root with the empty passphrase and
+uses the directory from `a51.dir=` as the root. A start that does not reach the desktop is never confirmed,
+and systemd-boot goes back to the previous entry.
+
+Login: the user named at installation, PIN 1234 until changed (`passwd`), `sudo` without a password.
+SSH is installed but off. While USB is attached to a PC, a root console without a password listens on the cable
+(port 2323); turn it off with `systemctl disable --now a51-usb-console.socket`.
+
+Missing against the postmarketOS images: hardware video decoding (their patched ffmpeg).
+Debian 13 has no neard; ours is the source package of the next Debian release (0.20-3), rebuilt for 13.

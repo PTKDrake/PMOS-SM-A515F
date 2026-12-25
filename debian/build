@@ -1,0 +1,250 @@
+#!/usr/bin/env bash
+# Builds the Mobian root file system for the phone:
+#   sudo debian/build [KERNEL.apk]
+# The packages from Debian and Mobian go into build/work/debian/base.tar once; delete
+# it for the newest ones. Ours go in every time.
+# Needs a Debian host with mmdebstrap (or MMDEBSTRAP=path), an arm64 binfmt
+# entry with the F flag, zstd, and the kernel package from scripts/build-image.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+repo=$(dirname "$here")
+dev=$repo/pmos/aports/device/testing/device-samsung-a51
+work=$repo/build/work/debian
+suite=trixie
+kapk=${1:-$(find "$repo/build/work/packages" -name 'linux-postmarketos-exynos9611-*.apk' | sort -V | tail -n 1)}
+mmdebstrap=${MMDEBSTRAP:-mmdebstrap}
+mobian_key=${MOBIAN_KEY:-/usr/share/keyrings/mobian-archive-keyring.gpg}
+debian_key=/usr/share/keyrings/debian-archive-keyring.gpg
+[ -f "$kapk" ] || { echo "no kernel package" >&2; exit 1; }
+[ -r "$mobian_key" ] || { echo "no $mobian_key (package mobian-archive-keyring)" >&2; exit 1; }
+out=$work/out
+rm -rf "$work/pkg"
+mkdir -p "$out" "$work/pkg" "$work/debs"
+rm -f "$work"/debs/*.deb
+
+control() { # DIR NAME VERSION DEPENDS DESCRIPTION
+	mkdir -p "$1/DEBIAN"
+	cat > "$1/DEBIAN/control" <<EOF
+Package: $2
+Version: $3
+Architecture: arm64
+Maintainer: exynos-linux port <noreply@invalid>
+Section: kernel
+Priority: optional
+Depends: $4
+Description: $5
+EOF
+}
+
+### kernel
+k=$work/pkg/kernel
+mkdir -p "$k"
+# apk files are concatenated gzip streams with checksum headers tar warns about
+tar -xzf "$kapk" -C "$k" --warning=no-unknown-keyword --exclude=.PKGINFO --exclude='.SIGN.*' --exclude='.post*'
+ver=$(basename "$k"/usr/lib/modules/*)
+kpkg=$(basename "$kapk" .apk)
+kpkg=${kpkg#linux-postmarketos-exynos9611-}
+rm -rf "${k:?}/usr/share"
+mv "$k/boot/vmlinux-$ver" "$k/boot/vmlinuz-$ver"
+mkdir -p "$k/usr/lib/linux-image-$ver"
+mv "$k/boot/dtbs/exynos/exynos9611-a51.dtb" "$k/usr/lib/linux-image-$ver/"
+rm -rf "$k/boot/dtbs"
+control "$k" "linux-image-$ver-a51" "${kpkg//_/+}" "kmod, initramfs-tools" "Linux $ver for the Samsung Galaxy A51"
+cat > "$k/DEBIAN/postinst" <<EOF
+#!/bin/sh
+set -e
+depmod $ver
+if [ "\$1" = configure ]; then
+	if [ -e /boot/initrd.img-$ver ]; then update-initramfs -u -k $ver; else update-initramfs -c -k $ver; fi
+fi
+EOF
+cat > "$k/DEBIAN/postrm" <<EOF
+#!/bin/sh
+set -e
+case "\$1" in remove | purge) rm -f /boot/initrd.img-$ver ;; esac
+EOF
+chmod 755 "$k/DEBIAN/postinst" "$k/DEBIAN/postrm"
+
+### device package: the postmarketOS port's own files where Debian takes them
+d=$work/pkg/device
+u=$d/usr/lib/systemd/system
+libexec=$d/usr/libexec/samsung-a51
+put() { install -Dm"$1" "$2" "$3"; }
+put 644 "$dev/wlbt.service" "$u/samsung-a51-wlbt.service"
+put 644 "$dev/sound.service" "$u/samsung-a51-sound.service"
+put 644 "$dev/sensors.service" "$u/samsung-a51-sensors.service"
+put 644 "$dev/sdcard.service" "$u/samsung-a51-sdcard.service"
+put 644 "$dev/modem.service" "$u/samsung-a51-modem.service"
+put 644 "$dev/modemmanager.conf" "$u/ModemManager.service.d/samsung-a51.conf"
+put 644 "$dev/system-watchdog.conf" "$d/usr/lib/systemd/system.conf.d/50-samsung-a51-watchdog.conf"
+put 755 "$dev/load-drivers.sh" "$libexec/load-drivers"
+put 755 "$dev/modemd.py" "$libexec/modemd"
+put 755 "$dev/modem-nv.sh" "$libexec/modem-nv"
+put 644 "$dev/firmware-path.tmpfiles" "$d/usr/lib/tmpfiles.d/00-samsung-a51-firmware-path.conf"
+put 644 "$dev/modprobe.conf" "$d/usr/lib/modprobe.d/samsung-a51.conf"
+put 644 "$dev/torch.rules" "$d/usr/lib/udev/rules.d/75-samsung-a51-torch.rules"
+put 644 "$dev/ucm-card.conf" "$d/usr/share/alsa/ucm2/Samsung/a51/a51.conf"
+put 644 "$dev/ucm-hifi.conf" "$d/usr/share/alsa/ucm2/Samsung/a51/HiFi.conf"
+mkdir -p "$d/usr/share/alsa/ucm2/conf.d/simple-card"
+ln -s ../../Samsung/a51/a51.conf "$d/usr/share/alsa/ucm2/conf.d/simple-card/samsung-SamsungGalaxyA51SM_A515F.conf"
+put 644 "$dev/wireplumber.conf" "$d/usr/share/wireplumber/wireplumber.conf.d/50-samsung-a51.conf"
+put 644 "$dev/feedbackd.json" "$d/usr/share/feedbackd/themes/samsung,a51.json"
+put 644 "$dev/display-panel.json" "$d/usr/share/samsung-a51/display-panels/samsung,a51.json"
+put 644 "$dev/display-panel.conf" "$d/usr/lib/systemd/user/mobi.phosh.Shell.service.d/50-samsung-a51-panel.conf"
+# tags as notifications (neard: debian/README.md)
+put 644 "$dev/nfc.rules" "$d/usr/lib/udev/rules.d/75-samsung-a51-nfc.rules"
+put 644 "$dev/nfc-dbus.conf" "$d/usr/share/dbus-1/system.d/samsung-a51-nfc.conf"
+put 755 "$dev/nfc-notify.py" "$libexec/nfc-notify"
+put 644 "$dev/nfc-notify.service" "$d/usr/lib/systemd/user/samsung-a51-nfc-notify.service"
+f=$here/files
+put 644 "$f/phoc.ini" "$d/etc/phosh/phoc.ini"
+put 644 "$f/a51-usb-net.service" "$u/a51-usb-net.service"
+put 644 "$f/a51-usb-console.socket" "$u/a51-usb-console.socket"
+put 644 "$f/a51-usb-console@.service" "$u/a51-usb-console@.service"
+put 644 "$f/a51-boot-ok.service" "$u/a51-boot-ok.service"
+put 755 "$f/a51-boot-ok" "$libexec/boot-ok"
+put 755 "$f/a51-uki" "$d/usr/sbin/a51-uki"
+put 644 "$f/initramfs-conf" "$d/usr/share/initramfs-tools/conf.d/a51"
+put 755 "$f/initramfs-hook" "$d/usr/share/initramfs-tools/hooks/a51"
+put 644 "$f/initramfs-boot" "$d/usr/share/initramfs-tools/scripts/a51"
+put 755 "$f/initramfs-post-update" "$d/etc/initramfs/post-update.d/a51-uki"
+put 644 "$f/cmdline" "$d/etc/kernel/cmdline"
+put 644 "$f/mesa.pref" "$d/etc/apt/preferences.d/samsung-a51-mesa.pref"
+put 644 "$f/75-samsung-a51-usb.rules" "$d/usr/lib/udev/rules.d/75-samsung-a51-usb.rules"
+dbg=$repo/pmos/aports/main/duranium-usb-debug
+sed -e 's/duranium-usb-debug/a51-usb-net/g' -e 's/postmarketOS/Mobian/; s/Duranium Debug (Tab Active3)/Galaxy A51/' \
+	"$dbg/usb-debug-gadget-setup" > "$work/usb-net"
+put 755 "$work/usb-net" "$libexec/usb-net"
+put 644 "$dbg/10-duranium-usb-debug.link" "$d/usr/lib/systemd/network/10-a51-usb-net.link"
+put 644 "$dbg/50-duranium-usb-debug-nm.conf" "$d/usr/lib/NetworkManager/conf.d/50-a51-usb-net.conf"
+echo "/etc/kernel/cmdline" > "$work/conffiles"
+printf '%s\n' /etc/apt/preferences.d/samsung-a51-mesa.pref /etc/phosh/phoc.ini /etc/initramfs/post-update.d/a51-uki >> "$work/conffiles"
+control "$d" device-samsung-a51 "1.0" \
+	"cryptsetup-bin, e2fsprogs, initramfs-tools, kmod, neard, procps, python3, python3-gi, systemd-boot-efi, systemd-ukify, util-linux" \
+	"Samsung Galaxy A51 support for Mobian"
+cp "$work/conffiles" "$d/DEBIAN/conffiles"
+cat > "$d/DEBIAN/postinst" <<'EOF'
+#!/bin/sh
+set -e
+if [ "$1" = configure ] && [ -z "$2" ]; then
+	systemctl enable samsung-a51-wlbt.service samsung-a51-sound.service samsung-a51-sensors.service \
+		samsung-a51-sdcard.service a51-usb-net.service a51-usb-console.socket a51-boot-ok.service
+	systemctl --global enable samsung-a51-nfc-notify.service
+	# the udev rule starts it once there is an adapter
+	systemctl disable neard.service || true
+fi
+EOF
+chmod 755 "$d/DEBIAN/postinst"
+neard=$(find "$repo/build/work/debian-neard/out" -name 'neard_*_arm64.deb' 2> /dev/null | sort -V | tail -n 1)
+[ -n "$neard" ] || { echo "no neard package (debian/README.md)" >&2; exit 1; }
+cp "$neard" "$work/debs/"
+for x in kernel device; do dpkg-deb --root-owner-group -Zxz -z1 -b "$work/pkg/$x" "$work/debs/"; done
+
+### root file system
+cat > "$work/setup.sh" <<'EOF'
+#!/bin/sh
+set -eu
+export DEBIAN_FRONTEND=noninteractive
+echo mobian > /etc/hostname
+# the build's own settings
+rm -f /etc/apt/apt.conf.d/99mmdebstrap
+printf '127.0.0.1\tlocalhost\n127.0.1.1\tmobian\n::1\tlocalhost ip6-localhost ip6-loopback\n' > /etc/hosts
+echo 'LANG=en_US.UTF-8' > /etc/default/locale
+ln -sf /usr/share/zoneinfo/Asia/Ho_Chi_Minh /etc/localtime
+echo '%sudo ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/90-a51
+chmod 440 /etc/sudoers.d/90-a51
+printf '[zram0]\nzram-size = ram * 1.5\ncompression-algorithm = zstd\n' > /etc/systemd/zram-generator.conf
+mkdir -p /etc/systemd/journald.conf.d /var/log/journal /boot/efi
+printf '[Journal]\nSystemMaxUse=200M\n' > /etc/systemd/journald.conf.d/50-size.conf
+systemctl disable ssh.service ssh.socket 2>/dev/null || true
+systemctl set-default graphical.target
+rm -f /etc/ssh/ssh_host_* /etc/machine-id /var/lib/dbus/machine-id
+: > /etc/machine-id
+# the fastest mirror measured from Viet Nam (2026-12-25), with others behind it
+mkdir -p /etc/apt/mirrors
+printf '%s\tpriority:%s\n' https://mirror.sg.gs/debian/ 1 http://ftp.hk.debian.org/debian/ 2 https://deb.debian.org/debian/ 3 > /etc/apt/mirrors/debian.list
+rm -f /etc/apt/sources.list /etc/apt/sources.list.d/*
+cat > /etc/apt/sources.list.d/debian.sources <<EOT
+Types: deb
+URIs: mirror+file:/etc/apt/mirrors/debian.list
+Suites: trixie trixie-updates trixie-backports
+Components: main contrib non-free-firmware non-free
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: https://security.debian.org/debian-security
+Suites: trixie-security
+Components: main contrib non-free-firmware non-free
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOT
+cat > /etc/apt/sources.list.d/mobian.sources <<EOT
+Types: deb
+URIs: https://repo.mobian.org/
+Suites: trixie
+Components: main non-free-firmware
+Signed-By: /usr/share/keyrings/mobian-archive-keyring.gpg
+EOT
+apt-get update
+apt-get -y -o Dpkg::Options::=--force-confold install /root/debs/*.deb
+apt-get clean
+rm -rf /var/lib/apt/lists/* /root/debs
+EOF
+pkgs=(mobian-phosh-phone mobian-phosh phrog greetd phosh-mobile-settings phosh-osk-stub
+	apt ca-certificates firefox-esr gnome-console gnome-text-editor gnome-calculator gnome-clocks gnome-contacts
+	gnome-calendar gnome-weather gnome-software gnome-software-plugin-deb gnome-software-plugin-flatpak flatpak
+	nautilus loupe papers chatty geoclue-2.0 power-profiles-daemon upower hunspell-vi
+	mesa-vulkan-drivers libgl1-mesa-dri mesa-utils glmark2-es2-wayland v4l-utils alsa-utils evtest i2c-tools
+	openssh-server nano vim-tiny htop less locales-all systemd-zram-generator systemd-timesyncd systemd-resolved
+	systemd-sysv systemd-boot-efi systemd-ukify initramfs-tools busybox cryptsetup-bin e2fsprogs procps dbus-user-session libpam-systemd dosfstools fdisk)
+sources=$work/sources
+cat > "$sources" <<EOF
+deb [signed-by=$debian_key] https://deb.debian.org/debian $suite main contrib non-free-firmware non-free
+deb [signed-by=$debian_key] https://deb.debian.org/debian $suite-updates main contrib non-free-firmware non-free
+deb [signed-by=$debian_key] https://deb.debian.org/debian $suite-backports main contrib non-free-firmware non-free
+deb [signed-by=$debian_key] https://security.debian.org/debian-security $suite-security main contrib non-free-firmware non-free
+deb [signed-by=$mobian_key] https://repo.mobian.org/ $suite main non-free-firmware
+EOF
+base=$work/base.tar
+# on the disk: /tmp may be in memory, and this needs several GB
+mkdir -p "$work/tmp" "$work/cache"
+export TMPDIR=$work/tmp
+if [ ! -s "$base" ]; then
+	joined=$(IFS=,; echo "${pkgs[*]}")
+	rm -f "$base.new"
+	# the packages stay in cache for the next time
+	"$mmdebstrap" --mode=root --format=tar --architectures=arm64 --variant=important --skip=check/qemu \
+		--aptopt='APT::Install-Recommends "false"' --aptopt='Acquire::Retries "5"' \
+		--dpkgopt=force-unsafe-io --skip=download/empty,essential/unlink \
+		--setup-hook="mkdir -p \"\$1/var/cache/apt/archives/partial\" && cp -a '$work/cache/.' \"\$1/var/cache/apt/archives/\"" \
+		--setup-hook="mkdir -p \"\$1/etc/apt/preferences.d\" && cp '$f/mesa.pref' \"\$1/etc/apt/preferences.d/samsung-a51-mesa.pref\"" \
+		--essential-hook="mkdir -p \"\$1/usr/share/keyrings\" && cp '$mobian_key' \"\$1/usr/share/keyrings/mobian-archive-keyring.gpg\"" \
+		--include="$joined" \
+		--customize-hook="find \"\$1/var/cache/apt/archives\" -maxdepth 1 -name '*.deb' -exec cp -n -t '$work/cache' {} +" \
+		"$suite" "$base.new" "$sources"
+	mv "$base.new" "$base"
+fi
+
+root=$work/root
+rm -rf --one-file-system "$root"
+mkdir "$root"
+tar -xf "$base" --numeric-owner --xattrs --xattrs-include='*' -C "$root"
+mkdir -p "$root/root/debs"
+cp "$work"/debs/*.deb "$root/root/debs/"
+cp "$work/setup.sh" "$root/root/setup.sh"
+printf '#!/bin/sh\nexit 101\n' > "$root/usr/sbin/policy-rc.d"
+chmod 755 "$root/usr/sbin/policy-rc.d"
+# the mounts end with this process
+# shellcheck disable=SC2016
+unshare -m sh -euc '
+	mount --make-rprivate /
+	mount -t proc proc "$1/proc"
+	mount -t sysfs -o ro sys "$1/sys"
+	mount --rbind /dev "$1/dev"
+	mount -t tmpfs run "$1/run"
+	mkdir -p "$1/run/systemd/resolve"
+	cat /etc/resolv.conf > "$1/run/systemd/resolve/stub-resolv.conf"
+	exec env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root chroot "$1" sh /root/setup.sh
+' sh "$root"
+rm "$root/usr/sbin/policy-rc.d" "$root/root/setup.sh"
+tar -cf - --numeric-owner --xattrs --xattrs-include='*' -C "$root" . | zstd -q -f -T4 -6 -o "$out/mobian-a51.tar.zst"
+ls -l "$out"

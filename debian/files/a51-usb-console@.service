@@ -1,0 +1,12 @@
+[Unit]
+Description=Root console on the USB cable (one connection)
+CollectMode=inactive-or-failed
+
+[Service]
+Environment=HOME=/root TERM=dumb
+WorkingDirectory=/root
+# ends with the connection, or its shell would stay behind
+ExecStart=-/usr/bin/python3 -I -c 'import os, pty; pty.spawn(["/bin/sh", "-i"], stdin_read=lambda f: os.read(f, 1024) or os._exit(0))'
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal

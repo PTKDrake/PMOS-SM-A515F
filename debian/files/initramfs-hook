@@ -1,0 +1,10 @@
+#!/bin/sh
+# what initramfs-boot needs; every driver up to the storage is built in
+set -e
+[ "$1" = prereqs ] && exit 0
+. /usr/share/initramfs-tools/hook-functions
+copy_exec /usr/sbin/losetup /sbin
+copy_exec /usr/sbin/cryptsetup /sbin
+copy_exec /usr/sbin/e2fsck /sbin
+# argon2 threads
+for l in /usr/lib/*/libgcc_s.so.1; do copy_exec "$l"; done

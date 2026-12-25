@@ -1,0 +1,2 @@
+# the socket is bound to usb0 and stops when it goes (an accessory in the port)
+SUBSYSTEM=="net", ACTION=="add", KERNEL=="usb0", TAG+="systemd", ENV{SYSTEMD_WANTS}+="a51-usb-console.socket"

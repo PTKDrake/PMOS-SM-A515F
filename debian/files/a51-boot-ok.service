@@ -1,0 +1,9 @@
+[Unit]
+Description=Confirm this start to the boot loader
+RequiresMountsFor=/boot/efi
+
+[Service]
+ExecStart=/usr/libexec/samsung-a51/boot-ok
+
+[Install]
+WantedBy=multi-user.target

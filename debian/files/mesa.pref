@@ -1,0 +1,4 @@
+# Mesa 25.0's transaction elimination hangs the Mali-G72; fixed in 26
+Package: src:mesa src:libdrm
+Pin: release n=trixie-backports
+Pin-Priority: 600

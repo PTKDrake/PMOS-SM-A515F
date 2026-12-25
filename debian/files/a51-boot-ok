@@ -1,0 +1,37 @@
+#!/bin/sh
+# Confirms a start: takes the tries off the boot entry's name once the desktop
+# has run for a while. If it does not come up, restarts into the previous one.
+set -eu
+var=/sys/firmware/efi/efivars/LoaderBootCountPath-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
+[ -e "$var" ] || exit 0
+# cat: efivarfs files cannot be seeked, which tail would try
+# shellcheck disable=SC2002,SC1003
+path=$(cat "$var" | tail -c +5 | tr -d '\0' | tr '\\' /)
+case $path in
+	/EFI/Linux/*+*.efi) ;;
+	*) echo "cannot read the boot entry's name: $path" >&2; exit 1 ;;
+esac
+# phosh, not only phoc: the login screen runs in phoc too
+good() {
+	pgrep -x phoc > /dev/null && pgrep -x phosh > /dev/null &&
+		systemctl is-active -q greetd && systemctl is-active -q NetworkManager
+}
+n=0
+while [ $n -lt 24 ]; do
+	sleep 10
+	n=$((n + 1))
+	good || continue
+	sleep 20
+	good || continue
+	# the loader has already counted this try: NAME+LEFT-DONE.efi
+	base=${path%+*}
+	for f in "/boot/efi$base"+*.efi; do
+		if [ -e "$f" ]; then mv "$f" "/boot/efi$base.efi"; fi
+	done
+	sync
+	[ -e "/boot/efi$base.efi" ] || { echo "$base is gone" >&2; exit 1; }
+	echo "start confirmed: $base.efi"
+	exit 0
+done
+echo "no desktop after four minutes, restarting"
+systemctl reboot

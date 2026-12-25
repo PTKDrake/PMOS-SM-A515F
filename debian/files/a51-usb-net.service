@@ -1,0 +1,15 @@
+[Unit]
+Description=USB network to a PC
+DefaultDependencies=no
+After=sysinit.target sys-kernel-config.mount
+Wants=sys-kernel-config.mount
+Before=basic.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/samsung-a51/usb-net
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,3 @@
+# No modules: everything up to the root is built in, and drivers that ask for
+# vendor firmware must not load before the root is there.
+MODULES=list

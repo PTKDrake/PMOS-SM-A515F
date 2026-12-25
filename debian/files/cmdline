@@ -1,0 +1,1 @@
+boot=a51 a51.dir=/mobian rw console=tty0 loglevel=7 clk_ignore_unused pd_ignore_unused regulator_ignore_unused watchdog.open_timeout=120 oops=panic hung_task_panic=1 panic=10 firmware_class.path=/var/lib/firmware plymouth.enable=0

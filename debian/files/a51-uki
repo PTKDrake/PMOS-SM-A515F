@@ -1,0 +1,36 @@
+#!/bin/sh
+# a51-uki [VERSION]: a new boot entry from the installed kernel and initramfs.
+# Runs by itself after every initramfs update. The last good entry stays; a
+# new one has three tries to reach the desktop (a51-boot-ok confirms it).
+set -eu
+ver=${1:-}
+[ -n "$ver" ] || ver=$(find /usr/lib/modules -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -V | tail -n 1)
+dir=/boot/efi/EFI/Linux
+if [ ! -d "$dir" ]; then
+	echo "a51-uki: the EFI partition is not mounted, no new boot entry" >&2
+	exit 0
+fi
+stamp=$(date -u +%Y%m%d%H%M%S)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+. /etc/os-release
+cat > "$tmp/os-release" <<EOF
+ID=debian
+IMAGE_ID=mobian-a51
+IMAGE_VERSION=$stamp
+PRETTY_NAME="Mobian ($PRETTY_NAME), Linux $ver"
+EOF
+ukify build --linux="/boot/vmlinuz-$ver" --initrd="/boot/initrd.img-$ver" \
+	--devicetree="/usr/lib/linux-image-$ver/exynos9611-a51.dtb" \
+	--cmdline="@/etc/kernel/cmdline" --os-release="@$tmp/os-release" --uname="$ver" \
+	--output="$tmp/uki.efi" > /dev/null
+# room first: beside the new one stays the newest that has reached the desktop
+keep=$(find "$dir" -maxdepth 1 -name 'mobian-a51_*.efi' ! -name '*+*' | sort -r | head -n 1)
+[ -n "$keep" ] || keep=$(find "$dir" -maxdepth 1 -name 'mobian-a51_*.efi' | sort -r | head -n 1)
+find "$dir" -maxdepth 1 -name 'mobian-a51_*.efi*' ! -path "$keep" -delete
+new="$dir/mobian-a51_$stamp+${A51_TRIES:-3}.efi"
+cp "$tmp/uki.efi" "$new.tmp"
+sync
+mv "$new.tmp" "$new"
+sync
+echo "a51-uki: $new"

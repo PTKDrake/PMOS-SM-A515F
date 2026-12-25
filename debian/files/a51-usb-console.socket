@@ -1,0 +1,18 @@
+[Unit]
+Description=Root console on the USB cable, without a password
+After=a51-usb-net.service
+Wants=a51-usb-net.service
+# sockets.target must not wait for a usb0 that may never come
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Socket]
+ListenStream=2323
+BindToDevice=usb0
+BindIPv6Only=ipv6-only
+Accept=yes
+MaxConnections=8
+
+[Install]
+WantedBy=multi-user.target
