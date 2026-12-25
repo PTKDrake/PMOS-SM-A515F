@@ -1443,10 +1443,10 @@ index 8c48ce2e0..0371d2dd5 100644
  	exynos990-r8s.dtb               \
 diff --git a/arch/arm64/boot/dts/exynos/exynos9611-a51.dts b/arch/arm64/boot/dts/exynos/exynos9611-a51.dts
 new file mode 100644
-index 000000000..2ea365187
+index 000000000..bb6f7bc90
 --- /dev/null
 +++ b/arch/arm64/boot/dts/exynos/exynos9611-a51.dts
-@@ -0,0 +1,1283 @@
+@@ -0,0 +1,1284 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Samsung Galaxy A51 device tree source
@@ -2079,6 +2079,7 @@ index 000000000..2ea365187
 +&hsi2c_6 {
 +	pinctrl-names = "default";
 +	pinctrl-0 = <&hsi2c6_bus>;
++	samsung,usi-i2c-v2;
 +	status = "okay";
 +
 +	nfc@2b {

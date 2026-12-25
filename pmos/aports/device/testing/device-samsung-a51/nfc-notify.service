@@ -1,0 +1,14 @@
+[Unit]
+Description=Notifications for NFC tags
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionPathExists=/sys/class/nfc
+ConditionUser=!@system
+
+[Service]
+ExecStart=/usr/libexec/samsung-a51/nfc-notify
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=graphical-session.target

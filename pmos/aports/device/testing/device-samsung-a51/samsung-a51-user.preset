@@ -1,0 +1,2 @@
+# as in the system preset: name it, or the image build drops it
+enable samsung-a51-nfc-notify.service

@@ -9,7 +9,7 @@ maintainer=""
 pkgname=device-samsung-a51
 pkgdesc="Samsung Galaxy A51"
 pkgver=1
-pkgrel=9
+pkgrel=10
 url="https://github.com/PTKDrake/PMOS-SM-A515F"
 license="MIT"
 arch="aarch64"
@@ -17,7 +17,11 @@ options="!check !archcheck !strip !tracedeps"
 depends="
 	$pkgname-initramfs=$pkgver-r$pkgrel
 	linux-postmarketos-exynos9611
+	neard
+	neard-systemd
 	postmarketos-base
+	py3-gobject3
+	python3
 	systemd-boot
 	zstd
 	"
@@ -47,6 +51,11 @@ source="
 	greeter-exit.conf
 	display-panel.json
 	display-panel.conf
+	nfc.rules
+	nfc-dbus.conf
+	nfc-notify.py
+	nfc-notify.service
+	samsung-a51-user.preset
 	"
 
 build() {
@@ -104,6 +113,17 @@ package() {
 	# unused where the greeter is not phrog
 	install -Dm644 "$srcdir"/greeter-exit.conf \
 		"$pkgdir"/usr/lib/systemd/user/mobi.phosh.Phrog.service.d/50-samsung-a51.conf
+	# tags as notifications, in any desktop
+	install -Dm644 "$srcdir"/nfc.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/75-samsung-a51-nfc.rules
+	install -Dm644 "$srcdir"/nfc-dbus.conf \
+		"$pkgdir"/usr/share/dbus-1/system.d/samsung-a51-nfc.conf
+	install -Dm755 "$srcdir"/nfc-notify.py \
+		"$pkgdir"/usr/libexec/samsung-a51/nfc-notify
+	install -Dm644 "$srcdir"/nfc-notify.service \
+		"$pkgdir"/usr/lib/systemd/user/samsung-a51-nfc-notify.service
+	install -Dm644 "$srcdir"/samsung-a51-user.preset \
+		"$pkgdir"/usr/lib/systemd/user-preset/80-samsung-a51.preset
 	# the camera's place, for Phosh and its greeter
 	install -Dm644 "$srcdir"/display-panel.json \
 		"$pkgdir"/usr/share/samsung-a51/display-panels/samsung,a51.json
@@ -150,4 +170,9 @@ e93601653ae7665bf7f393d93784ffa8a3cb5fb8edf5378b074b166d534d1aca0e7474ad0ac93e30
 d906c0c0598f21c4c04c2dca92b1a30e5eacdf5f891c435ccf4dc9417a041cc2e79b1d82e078e2f18530ba1d99d760d0e0d9ebd169ed40b7d42b885e6b14abc4  greeter-exit.conf
 35ee515246d21099a06e4071516113fffe2c1b91d0242f85884eec7a7b5f26dee33878fd9121f2557e975f3ed5c228fba87606083122b6918ac4d0b2281c949f  display-panel.json
 e05769c599993f3c81f1c6a5dd117b6dcb256f313da66caa6004dd3fbdca4cea3172e4d6e0e7a0cea43a14d8b108a36e4a7f2a126630f628c19473cbd79739a4  display-panel.conf
+11cfbfa56e9e6c5e32c74c08bd8c8fb9b62383f9d2903fbdaa569500782f49c5f0726e15c277c929ee855d9e266e8b6a56112a85de912ee1467abf6625e821b6  nfc.rules
+b25001957c75fc55ed138c99d3865dd64474a13925fe41aa12a3916bacc105ac80b73aab125c6ef8ef8ea690c9a5f9d2157dc2330c825abf4c80a3b6b4313a75  nfc-dbus.conf
+fefe17a2431946057bd87906284d7e3e3fa2fa7c37466ab00d272ec3fff0801326129eb9c95771aed5961037b726d167cb7f5e0b104dc1758c66ebde6d5e2038  nfc-notify.py
+2b920aeecaa921b3c3cd3f8d59883ea963e406f74e8754251d2b58fb9807fa8561c6c685ab7eabcb32d91645ca686c9484ba087088b376bcc49d706f7a0bb353  nfc-notify.service
+6409e8bc9849fb4c438334055914a1cb044493594f320feba4148bcc2cfcda6de4b85012b0b3895e7197f54ff7205d2a65cd1644b411ee712831be8401309ea8  samsung-a51-user.preset
 "

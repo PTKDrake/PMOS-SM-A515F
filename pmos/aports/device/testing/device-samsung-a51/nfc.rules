@@ -1,0 +1,2 @@
+# neard has no start of its own: its unit can only be asked for
+SUBSYSTEM=="nfc", ACTION!="remove", TAG+="systemd", ENV{SYSTEMD_WANTS}+="neard.service"
