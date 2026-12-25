@@ -1,2 +1,4 @@
-# the socket is bound to usb0 and stops when it goes (an accessory in the port)
-SUBSYSTEM=="net", ACTION=="add", KERNEL=="usb0", TAG+="systemd", ENV{SYSTEMD_WANTS}+="a51-usb-console.socket"
+# The console's socket is bound to usb0 and stops when it goes. An accessory in
+# the port takes usb0 off the USB controller and later puts it back: that is a
+# "move" of the same interface, not an "add".
+SUBSYSTEM=="net", ACTION=="add|move", KERNEL=="usb0", TAG+="systemd", ENV{SYSTEMD_WANTS}+="a51-usb-console.socket"
