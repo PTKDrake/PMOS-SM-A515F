@@ -4,12 +4,12 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
-## State 2026-12-25 11:20 +07 (Claude)
+## State 2026-12-25 11:32 +07 (Claude)
 
 - **postmarketOS Duranium (Phosh) is the owner's running system**, in userdata
   (sda32: nested GPT, ESP, two verity slots, encrypted root). It is a set-up
-  device: never rewrite the root, deliver A/B updates. It runs ~test18 in the Balanced power mode (the owner set it);
-  ~test17 is in the other slot as the way back (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
+  device: never rewrite the root, deliver A/B updates. It runs ~test19 in the Balanced power mode (the owner set it);
+  ~test18 is in the other slot as the way back (STATUS.md, `logs/test-runs/2026-12-23-duranium/`).
 - **How to update it**: `LOCAL_VERSION='<version>~testN' scripts/build-image
   --ui phosh --channel dev`; copy usr, usr-verity (zstd) and .efi to the phone;
   copy /usr/lib/sysupdate.d/{10,11,20}*.transfer to a directory in /run with
@@ -39,8 +39,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   picks in the app Dòng sạc, now 2000 mA; from ~test17 on the driver follows the port and the service only sets the level) and
   `a51-sound-watch.service` (restarts the sound server on an interrupt storm;
   remove it when its journal stays empty for some days).
-- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD bda140368 (the modem's calibration data),
-  not exported yet; the aport (r21, in ~test19) is 453deb536, pushed to `ptkdrake`. Never write the GPU's devfreq settings
+- **Kernel**: `src/linux-a51-7.3`, branch `a51-7.3`, HEAD fa00a8e21, exported
+  into the aport (r22, in ~test20) and pushed to `ptkdrake`. Never write the GPU's devfreq settings
   on an image before ~test2: it panics.
 - **~test8 runs** since 2026-12-24 09:33 (`logs/test-runs/2026-12-24-test8-mfc/`): busy threads go to the A73.
 - **The video codec plays YouTube in Firefox** at 1080p60 on ~test10, as shipped
@@ -72,14 +72,16 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   still the default; with a headset untested, the owner does it later.
 - **Automatic brightness works** in Phosh (checked 2026-12-25 at about 100 lux: 9 to 29 of 255). The setting
   `org.gnome.settings-daemon.plugins.power ambient-enabled` is off, as the owner had it.
-- **~test19 is installed** in the other slot (2026-12-25 11:15, verity checked) and waits for the owner's restart. Then check NFC
-  as shipped (neard, `nfc-notify`). ~test18 stays as the way back.
-- **Modem** (re/modem.md; `logs/test-runs/2026-12-25-nfc-modem/`): the owner allowed the phone to read `nv_data.bin` from EFS
-  (2026-12-25): read-only mount, straight into the modem, no copy, nothing written. The new driver loads it and refuses to start
-  without it. Flight mode has to be ordered for **both** SIM slots; ask the owner before the radio goes on for the first time.
-  **Do not start the modem now**: when its radio went on by mistake (slot 2, about 23 s), the power controller (ACPM) stopped
-  answering, and the kernel panicked five minutes later. Next: load the ACPM's two plugins and answer its wish
-  for memory speed, as stock does.
+- **~test19 runs** (2026-12-25 11:20): no failed unit, blessed; NFC as shipped reads the owner's card. ~test18 is the way back.
+- **The modem registers in the network** (re/modem.md; `logs/test-runs/2026-12-25-nfc-modem/`): slot 1, calls and SMS over 3G, 60 s
+  with the owner's yes, then off. The owner allowed the phone to read `nv_data.bin` from EFS (2026-12-25): read-only mount,
+  straight into the modem, no copy, nothing written. The radio needs the ACPM's two plugins, or the phone crashes minutes later.
+  They are in `/var/lib/firmware` on the phone, cut from the owner's stock kernel (`firmware/re-work/`, offsets in the test log).
+- **~test20 is building** (since 11:30, `build/work/test20.log`, kernel fa00a8e21, r22): the driver attaches the plugins and loads the NV data.
+  Install it, then start the modem from it. On ~test19 the modem must not be started without the test modules
+  `acpm_attach.ko` and `modem-nv.ko` in `/var/lib/a51-test`.
+- **Next for the modem**: a user space on libsamsung-ipc: registration, SMS, calls, data. Order flight mode for **both** slots at
+  their first message. **The owner's yes covered one time of 60 s**: ask before the radio goes on again.
 - **Satellite GPS is dropped** by the owner (2026-12-25).
 - **Next**: a long sleep on battery (what it costs per hour). `a51-battlog` (transient) writes /var/lib/a51-test/battlog.txt
   every minute while awake; the owner was asked to unplug the phone for 1 to 2 hours. The picture after the sleeps is normal (owner).

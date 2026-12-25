@@ -106,7 +106,7 @@ sailfishos-a51 reports on this phone.
 | Video codec | s5p-mfc has v12 (Tesla FSD); ours is v12.2 and takes the stock firmware. Works, Firefox included through our FFmpeg copy. Left: clocks and power domain (always on), drop the VP9 setting when Firefox ESR is newer than 153 | vendor driver; omnipha/linux-samsung-s10-exynos9820 at 9eced5dd6 (v13, works) | S | - | ? |
 | NFC | nxp-nci, with a supply and a clock added in our tree | [snap] device tree, map220v | S | user space: neard | ✔ |
 | Fingerprint | none | TrustZone-owned | XL | - | ✘ |
-| Modem | none; exynos9610_modem (remoteproc) in our tree | map220v drivers/misc/modem_v1, mcu_ipc ([re/modem.md](re/modem.md)) | XL | firmware from the owner's stock package; the NV data is in EFS: the owner allowed the phone to read that one file (2026-12-25) | ✔ starts with its NV data; the radio stops the power controller: its two plugins next, then user space |
+| Modem | none; exynos9610_modem (remoteproc) in our tree | map220v drivers/misc/modem_v1, mcu_ipc ([re/modem.md](re/modem.md)) | XL | firmware from the owner's stock package; the NV data is in EFS: the owner allowed the phone to read that one file (2026-12-25) | ✔ registers in the network (3G, calls and SMS); user space next |
 | GNSS | none; exynos9610-gnss in our tree | map220v drivers/gnss_if; the firmware only with Samsung's gpsd and a few Android libraries from the owner's stock files | L | the modem: the GNSS radio is in its RF chip ([re/gnss.md](re/gnss.md)) | searches once the modem runs; a position is still to be seen |
 
 **What to expect against Sailfish.** Wi-Fi, Bluetooth, display, touch,
@@ -135,5 +135,5 @@ Phases 1 to 7 are done: Duranium runs from userdata and took an A/B update
 2. Finish what is half done on Duranium: a wall charger, a microSD card, suspend,
    roaming, headset mic and buttons, grip sensors. First a long sleep on battery
    (what it costs per hour).
-3. Modem: load the ACPM's plugins (re/modem.md, "Power controller"), then a user space on libsamsung-ipc; USB host
+3. Modem: a user space on libsamsung-ipc (re/modem.md); the installer has to bring the ACPM plugins from the stock kernel; USB host
    and power delivery. Satellite GPS is dropped: the owner does not use it (2026-12-25).

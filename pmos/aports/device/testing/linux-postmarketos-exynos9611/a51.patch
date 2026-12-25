@@ -2733,10 +2733,10 @@ index 000000000..bb6f7bc90
 +};
 diff --git a/arch/arm64/boot/dts/exynos/exynos9611.dtsi b/arch/arm64/boot/dts/exynos/exynos9611.dtsi
 new file mode 100644
-index 000000000..1653e0143
+index 000000000..d9e0a5c4a
 --- /dev/null
 +++ b/arch/arm64/boot/dts/exynos/exynos9611.dtsi
-@@ -0,0 +1,1704 @@
+@@ -0,0 +1,1705 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Samsung Exynos9611 SoC device tree source
@@ -4266,6 +4266,7 @@ index 000000000..1653e0143
 +		interrupts = <GIC_SPI 40 IRQ_TYPE_LEVEL_HIGH>,
 +			     <GIC_SPI 75 IRQ_TYPE_EDGE_RISING>;
 +		interrupt-names = "mailbox", "watchdog";
++		samsung,acpm-ipc = <&acpm_ipc>;
 +		status = "disabled";
 +	};
 +
@@ -9566,10 +9567,10 @@ index 000000000..59819bb6d
 +}
 +device_initcall(exynos9610_idle_init);
 diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
-index 942a2e9f0..433dcc609 100644
+index 942a2e9f0..de18024e6 100644
 --- a/drivers/firmware/samsung/exynos-acpm.c
 +++ b/drivers/firmware/samsung/exynos-acpm.c
-@@ -10,6 +10,7 @@
+@@ -10,15 +10,18 @@
  #include <linux/bitops.h>
  #include <linux/cleanup.h>
  #include <linux/container_of.h>
@@ -9577,7 +9578,10 @@ index 942a2e9f0..433dcc609 100644
  #include <linux/delay.h>
  #include <linux/device.h>
  #include <linux/find.h>
-@@ -19,6 +20,7 @@
++#include <linux/firmware.h>
+ #include <linux/firmware/samsung/exynos-acpm-protocol.h>
+ #include <linux/io.h>
+ #include <linux/iopoll.h>
  #include <linux/ktime.h>
  #include <linux/mailbox/exynos-message.h>
  #include <linux/mailbox_client.h>
@@ -9585,7 +9589,7 @@ index 942a2e9f0..433dcc609 100644
  #include <linux/module.h>
  #include <linux/mutex.h>
  #include <linux/math.h>
-@@ -29,13 +31,33 @@
+@@ -29,13 +32,33 @@
  #include <linux/slab.h>
  #include <linux/types.h>
  
@@ -9619,7 +9623,7 @@ index 942a2e9f0..433dcc609 100644
  #define ACPM_POLL_TIMEOUT_US		(100 * USEC_PER_MSEC)
  #define ACPM_TX_TIMEOUT_US		500000
  
-@@ -74,7 +96,9 @@ struct acpm_shmem {
+@@ -74,7 +97,9 @@ struct acpm_shmem {
   */
  struct acpm_chan_shmem {
  	u32 id;
@@ -9630,7 +9634,7 @@ index 942a2e9f0..433dcc609 100644
  	u32 rx_rear;
  	u32 rx_front;
  	u32 rx_base;
-@@ -119,6 +143,9 @@ struct acpm_rx_data {
+@@ -119,6 +144,9 @@ struct acpm_rx_data {
  
  #define ACPM_SEQNUM_MAX    64
  
@@ -9640,7 +9644,7 @@ index 942a2e9f0..433dcc609 100644
  /**
   * struct acpm_chan - driver internal representation of a channel.
   * @cl:		mailbox client.
-@@ -137,8 +164,10 @@ struct acpm_rx_data {
+@@ -137,8 +165,10 @@ struct acpm_rx_data {
   * @mlen:	message length. Applies to both TX/RX queues.
   * @seqnum:	sequence number of the last message enqueued on TX queue.
   * @id:		channel ID.
@@ -9651,7 +9655,7 @@ index 942a2e9f0..433dcc609 100644
   * @bitmap_seqnum: bitmap that tracks the messages on the TX/RX queues.
   * @rx_data:	internal buffer used to drain the RX queue.
   */
-@@ -153,9 +182,18 @@ struct acpm_chan {
+@@ -153,9 +183,18 @@ struct acpm_chan {
  
  	unsigned int qlen;
  	unsigned int mlen;
@@ -9670,7 +9674,7 @@ index 942a2e9f0..433dcc609 100644
  
  	DECLARE_BITMAP(bitmap_seqnum, ACPM_SEQNUM_MAX - 1);
  	struct acpm_rx_data rx_data[ACPM_SEQNUM_MAX];
-@@ -173,10 +211,14 @@ struct acpm_chan {
+@@ -173,10 +212,14 @@ struct acpm_chan {
  struct acpm_info {
  	struct acpm_shmem __iomem *shmem;
  	void __iomem *sram_base;
@@ -9685,7 +9689,7 @@ index 942a2e9f0..433dcc609 100644
  };
  
  /**
-@@ -187,8 +229,11 @@ struct acpm_info {
+@@ -187,8 +230,11 @@ struct acpm_info {
  struct acpm_match_data {
  	loff_t initdata_base;
  	const char *acpm_clk_dev_name;
@@ -9697,7 +9701,7 @@ index 942a2e9f0..433dcc609 100644
  #define client_to_acpm_chan(c) container_of(c, struct acpm_chan, cl)
  #define handle_to_acpm_info(h) container_of(h, struct acpm_info, handle)
  
-@@ -229,6 +274,7 @@ static int acpm_get_rx(struct acpm_chan *achan, const struct acpm_xfer *xfer,
+@@ -229,6 +275,7 @@ static int acpm_get_rx(struct acpm_chan *achan, const struct acpm_xfer *xfer,
  	const void __iomem *base, *addr;
  	struct acpm_rx_data *rx_data;
  	u32 i, val, mlen;
@@ -9705,7 +9709,7 @@ index 942a2e9f0..433dcc609 100644
  
  	*native_match = false;
  
-@@ -245,6 +291,24 @@ static int acpm_get_rx(struct acpm_chan *achan, const struct acpm_xfer *xfer,
+@@ -245,6 +292,24 @@ static int acpm_get_rx(struct acpm_chan *achan, const struct acpm_xfer *xfer,
  	base = achan->rx.base;
  	mlen = achan->mlen;
  
@@ -9730,7 +9734,7 @@ index 942a2e9f0..433dcc609 100644
  	/* Drain RX queue. */
  	do {
  		/* Read RX seqnum. */
-@@ -264,6 +328,7 @@ static int acpm_get_rx(struct acpm_chan *achan, const struct acpm_xfer *xfer,
+@@ -264,6 +329,7 @@ static int acpm_get_rx(struct acpm_chan *achan, const struct acpm_xfer *xfer,
  		if (rx_data->rxcnt) {
  			if (rx_seqnum == tx_seqnum) {
  				__ioread32_copy(xfer->rxd, addr, xfer->rxcnt);
@@ -9738,7 +9742,7 @@ index 942a2e9f0..433dcc609 100644
  				/*
  				 * Signal completion to the polling thread.
  				 * Pairs with smp_load_acquire() in polling
-@@ -303,6 +368,14 @@ static int acpm_get_rx(struct acpm_chan *achan, const struct acpm_xfer *xfer,
+@@ -303,6 +369,14 @@ static int acpm_get_rx(struct acpm_chan *achan, const struct acpm_xfer *xfer,
  	/* We saved all responses, mark RX empty. */
  	writel(rx_front, achan->rx.rear);
  
@@ -9753,7 +9757,7 @@ index 942a2e9f0..433dcc609 100644
  	return 0;
  }
  
-@@ -313,6 +386,41 @@ static int acpm_get_rx(struct acpm_chan *achan, const struct acpm_xfer *xfer,
+@@ -313,6 +387,41 @@ static int acpm_get_rx(struct acpm_chan *achan, const struct acpm_xfer *xfer,
   *
   * Return: 0 on success, -errno otherwise.
   */
@@ -9795,7 +9799,7 @@ index 942a2e9f0..433dcc609 100644
  static int acpm_dequeue_by_polling(struct acpm_chan *achan,
  				   const struct acpm_xfer *xfer)
  {
-@@ -350,8 +458,10 @@ static int acpm_dequeue_by_polling(struct acpm_chan *achan,
+@@ -350,8 +459,10 @@ static int acpm_dequeue_by_polling(struct acpm_chan *achan,
  		udelay(20);
  	} while (ktime_before(ktime_get(), timeout));
  
@@ -9808,7 +9812,7 @@ index 942a2e9f0..433dcc609 100644
  
  	return -ETIME;
  }
-@@ -445,10 +555,31 @@ static int acpm_prepare_xfer(struct acpm_chan *achan,
+@@ -445,10 +556,31 @@ static int acpm_prepare_xfer(struct acpm_chan *achan,
   *
   * Return: 0 on success, -errno otherwise.
   */
@@ -9841,7 +9845,7 @@ index 942a2e9f0..433dcc609 100644
  	return acpm_dequeue_by_polling(achan, xfer);
  }
  
-@@ -459,6 +590,26 @@ static int acpm_wait_for_message_response(struct acpm_chan *achan,
+@@ -459,6 +591,26 @@ static int acpm_wait_for_message_response(struct acpm_chan *achan,
   *
   * Return: 0 on success, -errno otherwise.
   */
@@ -9868,7 +9872,7 @@ index 942a2e9f0..433dcc609 100644
  int acpm_do_xfer(struct acpm_handle *handle, const struct acpm_xfer *xfer)
  {
  	struct acpm_info *acpm = handle_to_acpm_info(handle);
-@@ -477,21 +628,36 @@ int acpm_do_xfer(struct acpm_handle *handle, const struct acpm_xfer *xfer)
+@@ -477,21 +629,36 @@ int acpm_do_xfer(struct acpm_handle *handle, const struct acpm_xfer *xfer)
  	    (xfer->rxcnt * sizeof(*xfer->rxd) > achan->mlen))
  		return -EINVAL;
  
@@ -9915,7 +9919,7 @@ index 942a2e9f0..433dcc609 100644
  
  		ret = acpm_prepare_xfer(achan, xfer);
  		if (ret)
-@@ -501,18 +667,48 @@ int acpm_do_xfer(struct acpm_handle *handle, const struct acpm_xfer *xfer)
+@@ -501,18 +668,48 @@ int acpm_do_xfer(struct acpm_handle *handle, const struct acpm_xfer *xfer)
  		__iowrite32_copy(achan->tx.base + achan->mlen * tx_front,
  				 xfer->txd, xfer->txcnt);
  
@@ -9966,7 +9970,7 @@ index 942a2e9f0..433dcc609 100644
  
  /**
   * acpm_set_xfer() - initialize an ACPM IPC transfer structure.
-@@ -527,7 +723,8 @@ int acpm_do_xfer(struct acpm_handle *handle, const struct acpm_xfer *xfer)
+@@ -527,7 +724,8 @@ int acpm_do_xfer(struct acpm_handle *handle, const struct acpm_xfer *xfer)
  void acpm_set_xfer(struct acpm_xfer *xfer, u32 *cmd, size_t cmdcnt,
  		   unsigned int acpm_chan_id, bool response)
  {
@@ -9976,7 +9980,7 @@ index 942a2e9f0..433dcc609 100644
  	xfer->txcnt = cmdcnt;
  	xfer->txd = cmd;
  
-@@ -553,11 +750,17 @@ static void acpm_chan_shmem_get_params(struct acpm_chan *achan,
+@@ -553,11 +751,17 @@ static void acpm_chan_shmem_get_params(struct acpm_chan *achan,
  	struct acpm_queue *rx = &achan->rx;
  	struct acpm_queue *tx = &achan->tx;
  
@@ -9994,7 +9998,7 @@ index 942a2e9f0..433dcc609 100644
  	tx->base = base + readl(&chan_shmem->rx_base);
  	tx->rear = base + readl(&chan_shmem->rx_rear);
  	tx->front = base + readl(&chan_shmem->rx_front);
-@@ -622,6 +825,156 @@ static void acpm_free_mbox_chans(void *data)
+@@ -622,6 +826,156 @@ static void acpm_free_mbox_chans(void *data)
   *
   * Return: 0 on success, -errno otherwise.
   */
@@ -10151,7 +10155,7 @@ index 942a2e9f0..433dcc609 100644
  static int acpm_channels_init(struct acpm_info *acpm)
  {
  	struct acpm_shmem __iomem *shmem = acpm->shmem;
-@@ -629,7 +982,10 @@ static int acpm_channels_init(struct acpm_info *acpm)
+@@ -629,7 +983,10 @@ static int acpm_channels_init(struct acpm_info *acpm)
  	struct device *dev = acpm->dev;
  	int i, ret;
  
@@ -10163,7 +10167,7 @@ index 942a2e9f0..433dcc609 100644
  	acpm->chans = devm_kcalloc(dev, acpm->num_chans, sizeof(*acpm->chans),
  				   GFP_KERNEL);
  	if (!acpm->chans)
-@@ -650,15 +1006,41 @@ static int acpm_channels_init(struct acpm_info *acpm)
+@@ -650,15 +1007,41 @@ static int acpm_channels_init(struct acpm_info *acpm)
  
  		acpm_chan_shmem_get_params(achan, chan_shmem);
  
@@ -10205,7 +10209,120 @@ index 942a2e9f0..433dcc609 100644
  		achan->chan = mbox_request_channel(cl, 0);
  		if (IS_ERR(achan->chan))
  			return PTR_ERR(achan->chan);
-@@ -721,6 +1103,7 @@ static int acpm_probe(struct platform_device *pdev)
+@@ -667,6 +1050,112 @@ static int acpm_channels_init(struct acpm_info *acpm)
+ 	return 0;
+ }
+ 
++/*
++ * Plugins the firmware wants attached, but which the boot chain left out.
++ *
++ * Based on drivers/soc/samsung/acpm/acpm.c from
++ * github.com/map220v/kernel_samsung_a51-linux at 9941c7a0f25c.
++ * Copyright (C) 2015 Samsung Electronics.
++ */
++#define ACPM_PLUGIN_CHAN	4
++#define ACPM_PLUGIN_ID		GENMASK(28, 26)
++#define ACPM_PLUGIN_ATTACH	BIT(25)
++#define ACPM_PLUGIN_NAME_WORDS	8
++
++struct acpm_plugin_entry {
++	u32 id;
++	u32 base;		/* bit 0: it is Thumb code */
++	u32 reserved[6];
++	u32 attached;
++	u32 size;
++	u32 wanted;
++	u32 name;
++};
++
++static int acpm_attach_plugin(struct acpm_info *acpm, void __iomem *entry)
++{
++	u32 name[ACPM_PLUGIN_NAME_WORDS + 1] = {}, cmd[4] = {}, base;
++	const struct firmware *fw;
++	struct acpm_plugin_entry p;
++	void *check;
++	int ret;
++
++	__ioread32_copy(&p, entry, sizeof(p) / sizeof(u32));
++	if ((p.attached & 0xff) || !(p.wanted & 0xff))
++		return 0;
++
++	base = p.base & ~1;
++	if (!base || !p.size || !IS_ALIGNED(base | p.size | p.name, 4) || !p.name ||
++	    p.id > FIELD_MAX(ACPM_PLUGIN_ID) || p.size > acpm->sram_size ||
++	    base > acpm->sram_size - p.size ||
++	    p.name > acpm->sram_size - ACPM_PLUGIN_NAME_WORDS * sizeof(u32)) {
++		dev_err(acpm->dev, "plugin %u: bad entry\n", p.id);
++		return -EINVAL;
++	}
++	__ioread32_copy(name, acpm->sram_base + p.name, ACPM_PLUGIN_NAME_WORDS);
++
++	ret = request_firmware(&fw, (const char *)name, acpm->dev);
++	if (ret)
++		return ret;
++	if (fw->size != p.size) {
++		dev_err(acpm->dev, "%s: %zu bytes, not %u\n", (const char *)name,
++			fw->size, p.size);
++		ret = -EINVAL;
++		goto release;
++	}
++
++	check = kmalloc(p.size, GFP_KERNEL);
++	if (!check) {
++		ret = -ENOMEM;
++		goto release;
++	}
++	__iowrite32_copy(acpm->sram_base + base, fw->data, p.size / sizeof(u32));
++	mb();	/* all of the code is there before it runs */
++	__ioread32_copy(check, acpm->sram_base + base, p.size / sizeof(u32));
++	ret = memcmp(check, fw->data, p.size) ? -EIO : 0;
++	kfree(check);
++	if (ret)
++		goto release;
++
++	cmd[0] = ACPM_PLUGIN_ATTACH | FIELD_PREP(ACPM_PLUGIN_ID, p.id);
++	ret = acpm_do_cmd(&acpm->handle, ACPM_PLUGIN_CHAN, cmd, ARRAY_SIZE(cmd));
++	if (!ret && !(readl(entry + offsetof(struct acpm_plugin_entry, attached)) & 0xff))
++		ret = -EIO;
++	if (!ret)
++		dev_info(acpm->dev, "%s attached\n", (const char *)name);
++release:
++	release_firmware(fw);
++	return ret;
++}
++
++int acpm_attach_plugins(struct acpm_handle *handle)
++{
++	struct acpm_info *acpm = handle_to_acpm_info(handle);
++	void __iomem *initdata = acpm->sram_base + acpm->initdata_base;
++	static DEFINE_MUTEX(lock);
++	u32 table, count, i;
++	int ret;
++
++	guard(mutex)(&lock);
++
++	table = readl(initdata);
++	count = readl(initdata + 4);
++	if (!table || !IS_ALIGNED(table, 4) || count > 16 || table > acpm->sram_size ||
++	    count * sizeof(struct acpm_plugin_entry) > acpm->sram_size - table)
++		return -EINVAL;
++
++	for (i = 0; i < count; i++) {
++		ret = acpm_attach_plugin(acpm, acpm->sram_base + table +
++					 i * sizeof(struct acpm_plugin_entry));
++		if (ret) {
++			dev_err(acpm->dev, "plugin %u not attached: %d\n", i, ret);
++			return ret;
++		}
++	}
++	return 0;
++}
++EXPORT_SYMBOL_GPL(acpm_attach_plugins);
++
+ static void acpm_clk_pdev_unregister(void *data)
+ {
+ 	platform_device_unregister(data);
+@@ -721,6 +1210,7 @@ static int acpm_probe(struct platform_device *pdev)
  				     "Failed to get shared memory.\n");
  
  	size = resource_size(&res);
@@ -10213,7 +10330,7 @@ index 942a2e9f0..433dcc609 100644
  	acpm->sram_base = devm_ioremap(dev, res.start, size);
  	if (!acpm->sram_base)
  		return dev_err_probe(dev, -ENOMEM,
-@@ -731,7 +1114,9 @@ static int acpm_probe(struct platform_device *pdev)
+@@ -731,7 +1221,9 @@ static int acpm_probe(struct platform_device *pdev)
  		return dev_err_probe(dev, -EINVAL,
  				     "Failed to get match data.\n");
  
@@ -10223,7 +10340,7 @@ index 942a2e9f0..433dcc609 100644
  	acpm->dev = dev;
  
  	ret = acpm_channels_init(acpm);
-@@ -740,19 +1125,35 @@ static int acpm_probe(struct platform_device *pdev)
+@@ -740,19 +1232,35 @@ static int acpm_probe(struct platform_device *pdev)
  
  	acpm->handle.ops = &exynos_acpm_driver_ops;
  
@@ -10267,7 +10384,7 @@ index 942a2e9f0..433dcc609 100644
  
  	return devm_of_platform_populate(dev);
  }
-@@ -876,9 +1277,458 @@ struct acpm_handle *devm_acpm_get_by_phandle(struct device *dev)
+@@ -876,9 +1384,458 @@ struct acpm_handle *devm_acpm_get_by_phandle(struct device *dev)
  }
  EXPORT_SYMBOL_GPL(devm_acpm_get_by_phandle);
  
@@ -10726,7 +10843,7 @@ index 942a2e9f0..433dcc609 100644
  };
  
  static const struct of_device_id acpm_match[] = {
-@@ -886,6 +1736,10 @@ static const struct of_device_id acpm_match[] = {
+@@ -886,6 +1843,10 @@ static const struct of_device_id acpm_match[] = {
  		.compatible = "google,gs101-acpm-ipc",
  		.data = &acpm_gs101,
  	},
@@ -22482,10 +22599,10 @@ index 000000000..cea39133b
 +MODULE_DESCRIPTION("Samsung S2MPU09 regulators over Exynos ACPM");
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/remoteproc/Kconfig b/drivers/remoteproc/Kconfig
-index 5b56b2dcc..3b2749e42 100644
+index 5b56b2dcc..fc6fd676d 100644
 --- a/drivers/remoteproc/Kconfig
 +++ b/drivers/remoteproc/Kconfig
-@@ -32,6 +32,20 @@ config AMD_MBV_BRAM_REMOTEPROC
+@@ -32,6 +32,21 @@ config AMD_MBV_BRAM_REMOTEPROC
  
  	  If unsure, say N.
  
@@ -22493,6 +22610,7 @@ index 5b56b2dcc..3b2749e42 100644
 +	tristate "Exynos 9610 cellular modem"
 +	depends on ARCH_EXYNOS || COMPILE_TEST
 +	depends on ARM64 && NET && OF
++	depends on EXYNOS_ACPM_PROTOCOL
 +	select MFD_SYSCON
 +	help
 +	  Load and start the cellular modem inside the Exynos 9610 and 9611
@@ -22520,10 +22638,10 @@ index 689686de0..d10a58874 100644
  obj-$(CONFIG_INGENIC_VPU_RPROC)		+= ingenic_rproc.o
 diff --git a/drivers/remoteproc/exynos9610_modem.c b/drivers/remoteproc/exynos9610_modem.c
 new file mode 100644
-index 000000000..357c1648a
+index 000000000..5236ae4ac
 --- /dev/null
 +++ b/drivers/remoteproc/exynos9610_modem.c
-@@ -0,0 +1,1227 @@
+@@ -0,0 +1,1298 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Exynos 9610 cellular modem ("Shannon 337"): load, start and message link.
@@ -22542,8 +22660,10 @@ index 000000000..357c1648a
 + * Changed from the original: the image is loaded here and not by a daemon, on
 + * the remoteproc framework, and one driver does the work of four layers.
 + *
-+ * The settings and calibration of the radio (NV) are not loaded: their
-+ * place in memory is zeroed, and the modem is started only on request, through
++ * The settings and calibration of the radio (NV) belong to the one phone they
++ * were made on. They are read from nv_data.bin next to the image, which user
++ * space points at the phone's own copy. Without them the modem would transmit
++ * uncalibrated, so then it is not started. It starts only on request, through
 + * the state file of remoteproc.
 + */
 +#include <linux/arm-smccc.h>
@@ -22552,6 +22672,7 @@ index 000000000..357c1648a
 +#include <linux/debugfs.h>
 +#include <linux/delay.h>
 +#include <linux/firmware.h>
++#include <linux/firmware/samsung/exynos-acpm-protocol.h>
 +#include <linux/interrupt.h>
 +#include <linux/io.h>
 +#include <linux/iopoll.h>
@@ -22761,6 +22882,7 @@ index 000000000..357c1648a
 +	struct device *dev;
 +	struct rproc *rproc;
 +	struct regmap *pmu;
++	struct acpm_handle *acpm;
 +	void __iomem *mbox, *start_reg, *otp;
 +	phys_addr_t mem;
 +	void *ipc;
@@ -22985,39 +23107,101 @@ index 000000000..357c1648a
 +	return 0;
 +}
 +
++/* The radio's data, from the directory of the image; to be freed by the caller */
++static void *modem_get_nv(struct rproc *rproc, const struct toc_entry *e, size_t *len)
++{
++	struct exynos9610_modem *modem = rproc->priv;
++	const char *base = strrchr(rproc->firmware, '/');
++	const struct firmware *fw;
++	u32 mem, size;
++	char *name;
++	void *buf;
++	int ret;
++
++	mem = le32_to_cpu(e->mem_offset);
++	size = le32_to_cpu(e->size);
++	if (!size || mem < MODEM_VIEW || mem - MODEM_VIEW > IPC_OFFSET ||
++	    size > IPC_OFFSET - (mem - MODEM_VIEW))
++		return ERR_PTR(-EINVAL);
++
++	name = kasprintf(GFP_KERNEL, "%.*snv_data.bin",
++			 base ? (int)(base + 1 - rproc->firmware) : 0, rproc->firmware);
++	if (!name)
++		return ERR_PTR(-ENOMEM);
++	buf = kvzalloc(size, GFP_KERNEL);
++	if (!buf) {
++		kfree(name);
++		return ERR_PTR(-ENOMEM);
++	}
++
++	/* into our own buffer: such a request is not cached for suspend */
++	ret = request_firmware_into_buf(&fw, name, modem->dev, buf, size);
++	kfree(name);
++	if (!ret) {
++		*len = fw->size;
++		release_firmware(fw);
++		if (!*len)
++			ret = -ENODATA;
++	}
++	if (ret) {
++		kvfree_sensitive(buf, size);
++		return ERR_PTR(ret);
++	}
++	return buf;
++}
++
 +static int modem_load(struct rproc *rproc, const struct firmware *fw)
 +{
 +	struct exynos9610_modem *modem = rproc->priv;
-+	const struct toc_entry *e;
-+	void *mem;
++	const struct toc_entry *e, *nv_entry;
++	size_t nv_len;
++	void *mem, *nv;
 +	int i, ret;
++
++	/* the power controller works for the modem too, and has to be complete */
++	ret = acpm_attach_plugins(modem->acpm);
++	if (ret)
++		return ret;
++
++	nv_entry = modem_find(fw, "NV");
++	if (!nv_entry)
++		return -EINVAL;
++	nv = modem_get_nv(rproc, nv_entry, &nv_len);
++	if (IS_ERR(nv)) {
++		dev_err(modem->dev, "no calibration data, not starting: %pe\n", nv);
++		return PTR_ERR(nv);
++	}
 +
 +	if (modem->ran) {
 +		ret = modem_reset(modem);
 +		if (ret)
-+			return ret;
++			goto out;
 +	}
 +	ret = modem_power_on(modem);
 +	if (ret)
-+		return ret;
++		goto out;
 +
 +	/* give the memory back to us; there is nothing to give the first time */
 +	ret = modem_smc_boot(CP_REINIT, 0, 0);
 +	if (ret && ret != CP_NOT_WORKING) {
 +		dev_err(modem->dev, "secure world keeps the memory: %d\n", ret);
-+		return -EIO;
++		ret = -EIO;
++		goto out;
 +	}
 +
 +	/* mapped only for the copy: once locked, any access to it is an error */
 +	mem = memremap(modem->mem, IPC_OFFSET, MEMREMAP_WC);
-+	if (!mem)
-+		return -ENOMEM;
++	if (!mem) {
++		ret = -ENOMEM;
++		goto out;
++	}
 +	memset(mem, 0, IPC_OFFSET);
 +	for (i = 0; i < ARRAY_SIZE(modem_parts); i++) {
 +		e = modem_find(fw, modem_parts[i]);
 +		memcpy(mem + le32_to_cpu(e->mem_offset) - MODEM_VIEW,
 +		       fw->data + le32_to_cpu(e->file_offset), le32_to_cpu(e->size));
 +	}
++	memcpy(mem + le32_to_cpu(nv_entry->mem_offset) - MODEM_VIEW, nv, nv_len);
 +	wmb();		/* all of it in memory before the secure world reads it */
 +	memunmap(mem);
 +	memset(modem->ipc, 0, IPC_SIZE);
@@ -23026,9 +23210,11 @@ index 000000000..357c1648a
 +			     le32_to_cpu(modem_find(fw, "MAIN")->size));
 +	if (ret) {
 +		dev_err(modem->dev, "secure world refused the image: %d\n", ret);
-+		return -EIO;
++		ret = -EIO;
 +	}
-+	return 0;
++out:
++	kvfree_sensitive(nv, le32_to_cpu(nv_entry->size));
++	return ret;
 +}
 +
 +/* Link while booting */
@@ -23655,6 +23841,9 @@ index 000000000..357c1648a
 +	modem->pmu = syscon_regmap_lookup_by_compatible("samsung,exynos9610-pmu");
 +	if (IS_ERR(modem->pmu))
 +		return dev_err_probe(dev, PTR_ERR(modem->pmu), "no PMU\n");
++	modem->acpm = devm_acpm_get_by_phandle(dev);
++	if (IS_ERR(modem->acpm))
++		return dev_err_probe(dev, PTR_ERR(modem->acpm), "no ACPM\n");
 +	of_property_read_u32(dev->of_node, "samsung,board-revision", &modem->board_rev);
 +	modem->sims = 1;
 +	of_property_read_u32(dev->of_node, "samsung,sim-slots", &modem->sims);
@@ -39544,10 +39733,10 @@ index 000000000..a8c7eafe9
 +
 +#endif /* _DT_BINDINGS_CLOCK_EXYNOS9610_CMU_H */
 diff --git a/include/linux/firmware/samsung/exynos-acpm-protocol.h b/include/linux/firmware/samsung/exynos-acpm-protocol.h
-index c6b35c0ff..187cfe0dc 100644
+index c6b35c0ff..889a94c45 100644
 --- a/include/linux/firmware/samsung/exynos-acpm-protocol.h
 +++ b/include/linux/firmware/samsung/exynos-acpm-protocol.h
-@@ -71,4 +71,56 @@ struct acpm_handle *devm_acpm_get_by_node(struct device *dev,
+@@ -71,4 +71,68 @@ struct acpm_handle *devm_acpm_get_by_node(struct device *dev,
  					  struct device_node *np);
  struct acpm_handle *devm_acpm_get_by_phandle(struct device *dev);
  
@@ -39602,6 +39791,18 @@ index c6b35c0ff..187cfe0dc 100644
 + */
 +int acpm_do_cmd(struct acpm_handle *handle, unsigned int acpm_chan_id,
 +		u32 *cmd, unsigned int words);
++
++/**
++ * acpm_attach_plugins() - give the firmware the code that is still missing
++ * @handle: ACPM handle
++ *
++ * Some parts of the firmware are not loaded by the boot chain.  The modem uses
++ * them: without, the ACPM stops for good once the modem's radio is on.  Needs
++ * the files, so call it once the root file system is there.  May be repeated.
++ *
++ * Return: 0 when nothing is missing any more, -errno otherwise.
++ */
++int acpm_attach_plugins(struct acpm_handle *handle);
 +
  #endif /* __EXYNOS_ACPM_PROTOCOL_H */
 diff --git a/include/linux/mailbox/exynos-message.h b/include/linux/mailbox/exynos-message.h

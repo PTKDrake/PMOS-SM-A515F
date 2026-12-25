@@ -83,16 +83,31 @@ https://github.com/manoedinata/libsamsung-ipc at bba6a0d adds what LTE data need
 
 ## Power controller (ACPM)
 
-With the NV data loaded and slot 2 in its normal state, messages about a network came (0x0805, 0x0803), and 2.2 s after the
-modem was told to begin the ACPM firmware stopped answering Linux (~test18, 2026-12-25, kernel log 1177.6 s). Every later start of
-the modem then hung after command 2, CPU and GPU voltages could not change any more, and a GPU reset ended in a panic.
+The boot chain leaves two parts of the ACPM firmware out. Its table of plugins (6 entries of 12 words, at the address in
+the first word of the initdata) marks them as wanted but not attached (read on the phone, 2026-12-25):
 
-Stock does two things we do not [K, snap]:
+| Id | File | Address in its memory | Size |
+|---|---|---|---|
+| 2 | `exynos9610_acpm_fvp.fw` (rates and voltages) | 0x9000 | 0x1400 |
+| 4 | `exynos9610_acpm_tmu.fw` (temperature) | 0xa400 | 0x1400 |
 
-- `drivers/soc/samsung/acpm/acpm.c` loads two plugins into the ACPM's memory and attaches them: `exynos9610_acpm_fvp.fw`
-  (id 2, rates and voltages) and `exynos9610_acpm_tmu.fw` (id 4, temperature) [snap 0.92 s]. The ACPM's table of plugins names
-  the file and the address. This would also explain why it does not answer DVFS requests for us.
-- `cal-if/acpm_dvfs.c` listens on a channel on which the ACPM asks for a memory rate; on the phone it asked for 1352 MHz
-  and went back to 419 MHz while the radio worked [snap from 16.45 s].
+Stock loads both from its kernel at boot [K `drivers/soc/samsung/acpm/acpm.c`, snap 0.92 s]: copy the file to its address, then on
+channel 4 a message with bit 25 and the id in bits 26 to 28. They are in the stock kernel image as they are.
 
-That one of these stops the ACPM is likely, not proven.
+Without them the ACPM stopped answering Linux 2.2 s after the start of a modem whose radio was on (~test18): the modem
+hung at every later start, no voltage could be changed, and a GPU reset ended in a panic. With both attached the radio ran for 60 s
+without an ACPM error (~test19). `acpm_attach_plugins()` (fa00a8e21) does it when the modem starts.
+
+Channel 5 is not for our DVFS requests, as our device tree says: on it the ACPM asks Linux for a memory rate (stock:
+1352 MHz while the radio works, 419 MHz after) [K `cal-if/acpm_dvfs.c`, snap from 16.45 s]. Requests go over channel 0
+[snap, clock controller node]. We do not answer channel 5 yet; no harm seen.
+
+## First registration (2026-12-25, ~test19)
+
+Slot 1, radio on for 60 s with the owner's yes, slot 2 in flight mode:
+
+- 0x0107 EXEC 0x0202 switches the radio on, 0x0001 off again; an answer comes at once.
+- 2 s later only emergency service (0x0805 status 4); 35 s after the start registered in the home network (status 2) for calls
+  and SMS (domain 2) over UMTS (technology 4). No registration for data (domain 3, status 1): that and LTE probably need 0x0808
+  and 0x0D14 from the fork above.
+- 0x0701 reports the signal by itself; the bars are in its second byte, 4 to 1 during the test.
