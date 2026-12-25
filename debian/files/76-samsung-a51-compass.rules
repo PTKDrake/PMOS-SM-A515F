@@ -1,0 +1,2 @@
+# the hub's driver loads once its firmware is there
+ACTION=="add", SUBSYSTEM=="iio", ATTR{name}=="chub-magnetometer", TAG+="systemd", ENV{SYSTEMD_WANTS}+="a51-compass.service"

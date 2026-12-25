@@ -1,0 +1,21 @@
+#!/bin/sh
+# The sensor hub calibrates the compass while the phone is turned, and forgets
+# it at every start: keep the last calibration.
+#   a51-compass load|save
+set -eu
+store=/var/lib/a51/compass
+for d in /sys/bus/iio/devices/iio:device*; do
+	[ -e "$d/in_magn_calibration" ] || continue
+	case $1 in
+	load)
+		[ ! -s "$store" ] || cat "$store" > "$d/in_magn_calibration"
+		;;
+	save)
+		# no data: not calibrated since the start, and none loaded
+		new=$(cat "$d/in_magn_calibration" 2>/dev/null) || exit 0
+		mkdir -p "${store%/*}"
+		echo "$new" > "$store.new"
+		mv "$store.new" "$store"
+		;;
+	esac
+done

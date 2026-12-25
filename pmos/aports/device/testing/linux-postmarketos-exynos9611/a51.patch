@@ -15533,10 +15533,10 @@ index d3e952239..85919eae7 100644
  obj-y += inv_sensors/
 diff --git a/drivers/iio/common/exynos9610-chub.c b/drivers/iio/common/exynos9610-chub.c
 new file mode 100644
-index 000000000..9aa540f63
+index 000000000..f002bed45
 --- /dev/null
 +++ b/drivers/iio/common/exynos9610-chub.c
-@@ -0,0 +1,968 @@
+@@ -0,0 +1,1068 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +/*
 + * Exynos9610 CHUB / Samsung SSP sensors.
@@ -15557,6 +15557,7 @@ index 000000000..9aa540f63
 +#include <linux/delay.h>
 +#include <linux/firmware.h>
 +#include <linux/gpio/consumer.h>
++#include <linux/hex.h>
 +#include <linux/iio/iio.h>
 +#include <linux/interrupt.h>
 +#include <linux/io.h>
@@ -15606,8 +15607,10 @@ index 000000000..9aa540f63
 +#define SUB_AXIS 26
 +#define SUB_MAG_MATRIX 32
 +#define SUB_LIGHT_COEF 34
++#define SUB_CAL_DATA 35
 +#define SUB_LIGHT_BRIGHTNESS 47
 +#define MAG_MATRIX_SIZE 27
++#define MAG_CAL_SIZE 13		/* accuracy, offsets, soft iron: three LE16 each */
 +
 +/* CMU_APM (cmucal-sfr.c) */
 +#define CMU_MUX_DLL_USER 0x0120
@@ -15666,6 +15669,7 @@ index 000000000..9aa540f63
 +	bool enabled, valid;
 +	unsigned long sample_jiffies;
 +	int sample[3];
++	u8 accuracy;		/* compass only: 0 not calibrated to 3 good */
 +};
 +
 +struct chub {
@@ -15682,6 +15686,9 @@ index 000000000..9aa540f63
 +	bool waiting, suspended, started;
 +	u64 sensor_mask;
 +	int irq;
++	spinlock_t mag_cal_lock; /* Protects the compass calibration. */
++	u8 mag_cal[MAG_CAL_SIZE];
++	bool mag_cal_valid;
 +	struct chub_sensor *sensors[SENSOR_COUNT];
 +};
 +
@@ -15802,12 +15809,26 @@ index 000000000..9aa540f63
 +		} else {
 +			for (n = 0; n < 3; n++)
 +				sensor->sample[n] = (s16)get_unaligned_le16(p + n * 2);
++			if (type == MAG)
++				sensor->accuracy = p[6];
 +		}
 +		sensor->valid = true;
 +		sensor->sample_jiffies = jiffies;
 +		spin_unlock_irqrestore(&sensor->sample_lock, flags);
 +		wake_up(&sensor->wait);
 +	}
++}
++
++/* The hub finds the calibration itself while the phone is being turned */
++static void chub_mag_calibrated(struct chub *hub, const u8 *p)
++{
++	unsigned long flags;
++
++	spin_lock_irqsave(&hub->mag_cal_lock, flags);
++	memcpy(hub->mag_cal, p, MAG_CAL_SIZE);
++	hub->mag_cal_valid = true;
++	spin_unlock_irqrestore(&hub->mag_cal_lock, flags);
++	dev_info(hub->dev, "compass calibrated, accuracy %u\n", p[0]);
 +}
 +
 +static void chub_report(struct chub *hub, const u8 *p, size_t len)
@@ -15859,6 +15880,8 @@ index 000000000..9aa540f63
 +			n = tag == 0x08 ? 6 : 13;
 +			if (len < n)
 +				return;
++			if (tag == 0x0b)
++				chub_mag_calibrated(hub, p);
 +			p += n;
 +			len -= n;
 +			break;
@@ -16073,6 +16096,81 @@ index 000000000..9aa540f63
 +
 +static const struct iio_info chub_iio_info = { .read_raw = chub_read_raw };
 +
++static ssize_t in_magn_accuracy_show(struct device *dev,
++				     struct device_attribute *attr, char *buf)
++{
++	struct chub_sensor *sensor = iio_priv(dev_to_iio_dev(dev));
++
++	return sysfs_emit(buf, "%u\n", READ_ONCE(sensor->accuracy));
++}
++static DEVICE_ATTR_RO(in_magn_accuracy);
++
++/*
++ * The hub forgets its calibration when it restarts.  User space reads it here
++ * to store it, and writes it back after the next start.
++ */
++static ssize_t in_magn_calibration_show(struct device *dev,
++					struct device_attribute *attr, char *buf)
++{
++	struct chub_sensor *sensor = iio_priv(dev_to_iio_dev(dev));
++	struct chub *hub = sensor->hub;
++	u8 cal[MAG_CAL_SIZE];
++	unsigned long flags;
++	bool valid;
++
++	spin_lock_irqsave(&hub->mag_cal_lock, flags);
++	memcpy(cal, hub->mag_cal, sizeof(cal));
++	valid = hub->mag_cal_valid;
++	spin_unlock_irqrestore(&hub->mag_cal_lock, flags);
++
++	return valid ? sysfs_emit(buf, "%*phN\n", MAG_CAL_SIZE, cal) : -ENODATA;
++}
++
++static ssize_t in_magn_calibration_store(struct device *dev,
++					 struct device_attribute *attr,
++					 const char *buf, size_t count)
++{
++	struct chub_sensor *sensor = iio_priv(dev_to_iio_dev(dev));
++	struct chub *hub = sensor->hub;
++	u8 cal[MAG_CAL_SIZE];
++	unsigned long flags;
++	int ret;
++
++	if (strcspn(buf, "\n") != 2 * MAG_CAL_SIZE || hex2bin(cal, buf, MAG_CAL_SIZE))
++		return -EINVAL;
++
++	mutex_lock(&sensor->lock);
++	if (READ_ONCE(hub->suspended))
++		ret = -EBUSY;
++	else
++		ret = chub_command(hub, CMD_SET, MAG, SUB_CAL_DATA, cal,
++				   sizeof(cal), NULL, 0);
++	mutex_unlock(&sensor->lock);
++	if (ret)
++		return ret;
++
++	spin_lock_irqsave(&hub->mag_cal_lock, flags);
++	memcpy(hub->mag_cal, cal, sizeof(cal));
++	hub->mag_cal_valid = true;
++	spin_unlock_irqrestore(&hub->mag_cal_lock, flags);
++
++	return count;
++}
++static DEVICE_ATTR_RW(in_magn_calibration);
++
++static struct attribute *chub_mag_attrs[] = {
++	&dev_attr_in_magn_accuracy.attr,
++	&dev_attr_in_magn_calibration.attr,
++	NULL
++};
++
++static const struct attribute_group chub_mag_group = { .attrs = chub_mag_attrs };
++
++static const struct iio_info chub_mag_info = {
++	.read_raw = chub_read_raw,
++	.attrs = &chub_mag_group,
++};
++
 +static void chub_sensor_cleanup(void *data)
 +{
 +	struct chub_sensor *sensor = data;
@@ -16118,6 +16216,7 @@ index 000000000..9aa540f63
 +		indio_dev->num_channels = ARRAY_SIZE(gyro_channels);
 +	} else if (sensor->type == MAG) {
 +		indio_dev->name = "chub-magnetometer";
++		indio_dev->info = &chub_mag_info;
 +		indio_dev->channels = mag_channels;
 +		indio_dev->num_channels = ARRAY_SIZE(mag_channels);
 +	} else {
@@ -16358,6 +16457,7 @@ index 000000000..9aa540f63
 +	platform_set_drvdata(pdev, hub);
 +	mutex_init(&hub->command_lock);
 +	spin_lock_init(&hub->reply_lock);
++	spin_lock_init(&hub->mag_cal_lock);
 +	init_completion(&hub->alive);
 +	init_completion(&hub->reply);
 +	hub->pmu = syscon_regmap_lookup_by_compatible("samsung,exynos9610-pmu");
@@ -16968,7 +17068,7 @@ index 000000000..e58ccc4b1
 +MODULE_DESCRIPTION("Melfas MSS100 touchscreen controller");
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/iommu/exynos-iommu.c b/drivers/iommu/exynos-iommu.c
-index 874d05f4b..25cac799d 100644
+index 874d05f4b..96978b66d 100644
 --- a/drivers/iommu/exynos-iommu.c
 +++ b/drivers/iommu/exynos-iommu.c
 @@ -763,7 +763,13 @@ static int exynos_sysmmu_probe(struct platform_device *pdev)
@@ -16986,6 +17086,17 @@ index 874d05f4b..25cac799d 100644
  		dev_err(dev, "Failed to get device clock(s)!\n");
  		return -ENOSYS;
  	}
+@@ -1528,4 +1534,9 @@ static int __init exynos_iommu_init(void)
+ 	kmem_cache_destroy(lv2table_kmem_cache);
+ 	return ret;
+ }
+-core_initcall(exynos_iommu_init);
++/*
++ * Not before iommu_subsys_init(): until that has run nobody watches for new
++ * devices, and one that appears after its SysMMU has registered stays without
++ * it until its driver binds, which the IOMMU core warns about.
++ */
++subsys_initcall(exynos_iommu_init);
 diff --git a/drivers/mailbox/exynos-mailbox.c b/drivers/mailbox/exynos-mailbox.c
 index ff75c1c76..8744eb714 100644
 --- a/drivers/mailbox/exynos-mailbox.c

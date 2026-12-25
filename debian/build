@@ -106,6 +106,9 @@ put 644 "$f/a51-usb-console.socket" "$u/a51-usb-console.socket"
 put 644 "$f/a51-usb-console@.service" "$u/a51-usb-console@.service"
 put 644 "$f/a51-boot-ok.service" "$u/a51-boot-ok.service"
 put 755 "$f/a51-boot-ok" "$libexec/boot-ok"
+put 755 "$f/a51-compass" "$libexec/compass"
+put 644 "$f/a51-compass.service" "$u/a51-compass.service"
+put 644 "$f/76-samsung-a51-compass.rules" "$d/usr/lib/udev/rules.d/76-samsung-a51-compass.rules"
 put 755 "$f/mictest" "$d/usr/bin/mictest"
 put 755 "$f/a51-uki" "$d/usr/sbin/a51-uki"
 put 644 "$f/initramfs-conf" "$d/usr/share/initramfs-tools/conf.d/a51"
@@ -123,7 +126,7 @@ put 644 "$dbg/10-duranium-usb-debug.link" "$d/usr/lib/systemd/network/10-a51-usb
 put 644 "$dbg/50-duranium-usb-debug-nm.conf" "$d/usr/lib/NetworkManager/conf.d/50-a51-usb-net.conf"
 echo "/etc/kernel/cmdline" > "$work/conffiles"
 printf '%s\n' /etc/apt/preferences.d/samsung-a51-mesa.pref /etc/phosh/phoc.ini /etc/initramfs/post-update.d/a51-uki >> "$work/conffiles"
-control "$d" device-samsung-a51 "1.2" \
+control "$d" device-samsung-a51 "1.3" \
 	"cryptsetup-bin, e2fsprogs, initramfs-tools, kmod, neard, procps, python3, python3-gi, systemd-boot-efi, systemd-ukify, util-linux" \
 	"Samsung Galaxy A51 support for Mobian"
 cp "$work/conffiles" "$d/DEBIAN/conffiles"

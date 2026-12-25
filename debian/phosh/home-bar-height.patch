@@ -1,0 +1,184 @@
+--- a/src/home.c
++++ b/src/home.c
+@@ -21,6 +21,7 @@
+ #include "util.h"
+ 
+ #include <handy.h>
++#include <math.h>
+ 
+ #define KEYBINDINGS_SCHEMA_ID "org.gnome.shell.keybindings"
+ #define KEYBINDING_KEY_TOGGLE_OVERVIEW "toggle-overview"
+@@ -30,6 +31,10 @@
+ 
+ #define PHOSH_HOME_DRAG_THRESHOLD 0.3
+ 
++/* Logical, as at scale 3 and above, and what a finger finds in device pixels */
++#define HOME_BAR_MIN_HEIGHT 15
++#define HOME_BAR_DEVICE_HEIGHT 48
++
+ #define POWERBAR_ACTIVE_CLASS "p-active"
+ #define POWERBAR_FAILED_CLASS "p-failed"
+ 
+@@ -67,6 +72,8 @@
+   gboolean   focus_app_search;
+ 
+   PhoshHomeState state;
++  int        bar_height;
++  int        height;
+ 
+   /* Keybinding */
+   GStrv           action_names;
+@@ -184,6 +191,29 @@
+ }
+ 
+ 
++/**
++ * phosh_home_get_bar_height:
++ *
++ * Get the height of the home bar. The lower the scale of the display the
++ * more logical pixels it takes, so that a finger still hits it.
++ *
++ * Returns: The height in logical pixels
++ */
++int
++phosh_home_get_bar_height (void)
++{
++  PhoshShell *shell = phosh_shell_get_default ();
++  PhoshMonitor *monitor = shell ? phosh_shell_get_primary_monitor (shell) : NULL;
++  float scale;
++
++  if (!monitor || !phosh_monitor_is_configured (monitor))
++    return HOME_BAR_MIN_HEIGHT;
++
++  scale = MAX (1.0, phosh_monitor_get_fractional_scale (monitor));
++  return MAX (HOME_BAR_MIN_HEIGHT, (int) ceilf (HOME_BAR_DEVICE_HEIGHT / scale));
++}
++
++
+ static int
+ get_margin (gint height)
+ {
+@@ -191,17 +221,48 @@
+ }
+ 
+ 
++static void
++update_bar_height (PhoshHome *self)
++{
++  int height = phosh_home_get_bar_height ();
++
++  if (self->bar_height == height)
++    return;
++
++  self->bar_height = height;
++  gtk_widget_set_size_request (self->evbox_home_bar, -1, height);
++  /* The pill is ten times as wide as it is high */
++  gtk_widget_set_size_request (self->powerbar, MAX (200, 12 * height), height);
++  phosh_layer_surface_set_exclusive_zone (PHOSH_LAYER_SURFACE (self), height);
++  phosh_drag_surface_set_exclusive (PHOSH_DRAG_SURFACE (self), height);
++}
++
++
++static void
++on_monitor_configured (PhoshHome *self)
++{
++  update_bar_height (self);
++
++  if (self->height) {
++    phosh_drag_surface_set_margin (PHOSH_DRAG_SURFACE (self), get_margin (self->height), 0);
++    update_drag_handle (self, TRUE);
++  }
++}
++
++
+ static gboolean
+ on_configure_event (PhoshHome *self, GdkEventConfigure *event)
+ {
+   guint margin;
+ 
+-  margin = get_margin (event->height);
+-
+   /* ignore popovers like the power menu */
+   if (gtk_widget_get_window (GTK_WIDGET (self)) != event->window)
+     return FALSE;
+ 
++  self->height = event->height;
++  update_bar_height (self);
++  margin = get_margin (event->height);
++
+   g_debug ("%s: %dx%d, margin: %d", __func__, event->height, event->width, margin);
+ 
+   /* If the size changes we need to update the folded margin */
+@@ -593,6 +654,13 @@
+   g_object_set_data (G_OBJECT (self->click_gesture), "phosh-home", self);
+   g_object_set_data (G_OBJECT (self->osk_toggle_long_press), "phosh-home", self);
+ 
++  update_bar_height (self);
++  g_signal_connect_object (phosh_shell_get_primary_monitor (shell),
++                           "configured",
++                           G_CALLBACK (on_monitor_configured),
++                           self,
++                           G_CONNECT_SWAPPED);
++
+   phosh_home_add_background (self);
+   g_signal_connect_object (phosh_shell_get_style_manager (shell),
+                            "notify::theme-name",
+--- a/src/home.h
++++ b/src/home.h
+@@ -13,7 +13,7 @@
+ 
+ #define PHOSH_TYPE_HOME (phosh_home_get_type())
+ 
+-#define PHOSH_HOME_BAR_HEIGHT 15
++#define PHOSH_HOME_BAR_HEIGHT (phosh_home_get_bar_height ())
+ 
+ /**
+  * PhoshHomeState:
+@@ -34,6 +34,7 @@
+ GtkWidget     *phosh_home_new (struct zwlr_layer_shell_v1          *layer_shell,
+                                struct zphoc_layer_shell_effects_v1 *layer_shell_effects,
+                                PhoshMonitor                        *monitor);
++int            phosh_home_get_bar_height (void);
+ PhoshHomeState phosh_home_get_state (PhoshHome *self);
+ void           phosh_home_set_state (PhoshHome *self, PhoshHomeState state);
+ PhoshOverview *phosh_home_get_overview (PhoshHome *self);
+--- a/src/stylesheet/common.css
++++ b/src/stylesheet/common.css
+@@ -248,7 +248,7 @@
+ #powerbar {
+   background: -gtk-recolor(url('resource:///mobi/phosh/icons/scalable/status/input-powerbar-symbolic.svg'));
+   background-position: center;
+-  background-size: 150px 15px;
++  background-size: contain;
+   background-repeat: no-repeat;
+   transition: 400ms ease;
+ }
+@@ -258,7 +258,7 @@
+ }
+ 
+ .p-failed #powerbar {
+-  background-size: 150px 15px;
++  background-size: contain;
+   transition: 300ms ease;
+   animation: error-shake 1.5s ease;
+   animation-iteration-count: 1;
+--- a/src/ui/home.ui
++++ b/src/ui/home.ui
+@@ -16,7 +16,7 @@
+             <property name="hexpand">1</property>
+             <!-- Otherwise search gets input focus and triggers OSK -->
+             <property name="can-focus">1</property>
+-            <!-- PHOSH_HOME_BAR_HEIGHT -->
++            <!-- the least, see phosh_home_get_bar_height () -->
+             <property name="height-request">15</property>
+             <child>
+               <object class="GtkBox" id="home_bar">
+@@ -34,7 +34,7 @@
+                       <object class="GtkEventBox" id="powerbar">
+                         <property name="can-focus">1</property>
+                         <property name="visible">1</property>
+-                        <!-- PHOSH_HOME_BAR_HEIGHT -->
++                        <!-- the least, see phosh_home_get_bar_height () -->
+                         <property name="height-request">15</property>
+                         <property name="width-request">200</property>
+                         <property name="name">powerbar</property>

@@ -1,0 +1,53 @@
+#!/bin/bash
+# Rebuilds Debian's phosh with a home bar that a finger hits at any scale, in an
+# arm64 Debian 13 chroot. Run as root. Needs mmdebstrap and an arm64 binfmt entry
+# with the F flag; takes a good while. The packages end up in
+# build/work/debian-phosh/out. When Debian publishes a newer phosh, set version
+# to it and run again.
+set -eu
+version=0.46.0-3+deb13u1
+suffix=+a51.1
+mirror=${MIRROR:-http://deb.debian.org/debian}
+here=$(cd "$(dirname "$0")" && pwd)
+work=$(cd "$(dirname "$0")/../.." && pwd)/build/work/debian-phosh
+root=$work/chroot
+key=/usr/share/keyrings/debian-archive-keyring.gpg
+PATH=$PATH:$work/../debian/tools/usr/bin
+mkdir -p "$work/tmp" "$work/out"
+export TMPDIR=$work/tmp
+if [ ! -e "$work/chroot.done" ]; then
+	[ ! -e "$root" ] || { echo "$root is there but not finished: remove it" >&2; exit 1; }
+	mmdebstrap --mode=root --skip=check/qemu --variant=buildd --architectures=arm64 \
+		--include=ca-certificates,devscripts,quilt trixie "$root" \
+		"deb [signed-by=$key] $mirror trixie main" \
+		"deb-src [signed-by=$key] $mirror trixie main"
+	touch "$work/chroot.done"
+fi
+rm -rf "$root/build"
+mkdir -p "$root/build"
+cp "$here/home-bar-height.patch" "$root/build/"
+cat > "$root/build/run.sh" <<EOF
+set -eu
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+cd /build
+apt-get update
+# apt checks the signed index, and the source against it
+apt-get source phosh=$version
+cd phosh-*/
+cp ../home-bar-height.patch debian/patches/
+echo home-bar-height.patch >> debian/patches/series
+QUILT_PATCHES=debian/patches quilt push -a
+export DEB_BUILD_PROFILES="nocheck nodoc"
+apt-get -y --no-install-recommends -P nocheck,nodoc build-dep ./
+DEBFULLNAME="exynos-linux port" DEBEMAIL=noreply@invalid dch -b -v $version$suffix -D trixie --force-distribution "A taller home bar at low scales."
+DEB_BUILD_OPTIONS="nocheck nodoc noautodbgsym parallel=${JOBS:-6}" nice -n 10 dpkg-buildpackage -us -uc -b
+EOF
+# shellcheck disable=SC2016
+unshare --mount --pid --fork sh -c '
+	mount --make-rprivate / &&
+	mount -t proc proc "$1/proc" &&
+	mount --rbind /dev "$1/dev" &&
+	exec env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root chroot "$1" sh /build/run.sh' sh "$root"
+rm -f "$work"/out/*.deb
+cp "$root"/build/*.deb "$work/out/"
+ls -l "$work/out"

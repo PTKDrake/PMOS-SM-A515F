@@ -1,0 +1,8 @@
+[Unit]
+Description=Keep the compass calibration
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/samsung-a51/compass load
+ExecStop=/usr/libexec/samsung-a51/compass save
