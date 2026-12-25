@@ -98,6 +98,7 @@ put 644 "$dev/nfc-dbus.conf" "$d/usr/share/dbus-1/system.d/samsung-a51-nfc.conf"
 put 755 "$dev/nfc-notify.py" "$libexec/nfc-notify"
 put 644 "$dev/nfc-notify.service" "$d/usr/lib/systemd/user/samsung-a51-nfc-notify.service"
 f=$here/files
+put 644 "$f/phosh.gschema.override" "$d/usr/share/glib-2.0/schemas/95_samsung-a51.gschema.override"
 put 644 "$f/phoc.ini" "$d/etc/phosh/phoc.ini"
 put 644 "$f/a51-usb-net.service" "$u/a51-usb-net.service"
 put 644 "$f/a51-usb-console.socket" "$u/a51-usb-console.socket"

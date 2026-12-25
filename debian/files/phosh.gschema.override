@@ -1,0 +1,7 @@
+# The screen viewer on a PC adds a keyboard of its own; the on-screen one must
+# still open.
+[sm.puri.phosh.osk]
+ignore-hw-keyboards=true
+
+[org.gnome.desktop.input-sources]
+sources=[('xkb', 'us'), ('xkb', 'vn')]
