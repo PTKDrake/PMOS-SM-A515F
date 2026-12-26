@@ -4,6 +4,15 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-26 19:45 +07
+
+- **The router's 5 GHz pauses are gone since the owner restarted it** (19:35): 5 of 9000 pings over 30 ms, the longest 40 (before: 27-58 of 1000, up to 180). It still
+  uses 160 MHz, now on channel 60, so width and radar channels were probably not the cause; what was is unknown. If the stutter comes back, restart the router first.
+  RDP over this Wi-Fi has not been measured again.
+- **The phone stayed off the Wi-Fi after that restart**: the router went away during the handshake, NetworkManager took the key for wrong and waited for somebody to type it.
+  `a51-wifi-again.timer` (device package 1.18) looks every two minutes and joins again, except where the user disconnected. The script brought the phone back from exactly this state;
+  the timer has not seen a real router restart yet.
+
 ## Mobian, 2026-12-26 18:50 +07
 
 - **The GPU converts the RDP picture** (`debian/xorgxrdp/nv12-on-gpu.patch`, xorgxrdp `+a51.3`): it writes NV12 straight into the memory shared with xrdp

@@ -1,0 +1,7 @@
+[Unit]
+Description=Join the Wi-Fi again after a router restart
+After=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/samsung-a51/wifi-again

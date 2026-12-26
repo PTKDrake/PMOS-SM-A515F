@@ -1,0 +1,12 @@
+#!/bin/sh
+# Joins the Wi-Fi again after NetworkManager gave up on it. When the access point
+# goes away during the handshake (a router that restarts), NetworkManager takes
+# the key for wrong and waits for somebody to type it; on a phone without a
+# screen session nobody does. Leaves a Wi-Fi alone that the user switched off.
+set -eu
+for dev in $(nmcli -t -f DEVICE,TYPE,STATE dev | awk -F: '$2 == "wifi" && $3 == "disconnected" { print $1 }'); do
+	last=$(journalctl -q -b -u NetworkManager -o cat --since "-${1:-10} min" --grep "device \($dev\): (no secrets:|disconnecting for new activation|state change:.*reason 'user-requested')" | tail -n 1)
+	case $last in
+	*"no secrets:"*) nmcli -w 45 dev connect "$dev" > /dev/null && echo "$dev is back" ;;
+	esac
+done
