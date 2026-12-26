@@ -4,6 +4,14 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-26 16:30 +07
+
+- **No sound over RDP, two causes** (`samsung-a51-rdp` 1.8): the restart of xrdp fell into the owner's new login, sesman forgot that session and
+  made a second one, and both had a sink called `xrdp-sink`: the sound went to the empty one. That session is closed, and the sinks
+  now carry the number of their display (from the next login on). And Phosh, when it ends, restarts the user's D-Bus and PipeWire with it,
+  Firefox then stays silent until the page is loaded again: skipped now while an RDP desktop runs (Phosh on and off again, PipeWire kept its process).
+  A silent stream reaches the socket of the right session; nobody has listened yet. **Never restart xrdp right after a logout.**
+
 ## Mobian, 2026-12-26 16:20 +07
 
 - **Video over RDP: from 9.5 to 26-30 frames a second** (YouTube, 2560x1600, FreeRDP over Wi-Fi; in the first half minute, while the page loads, 15-24).

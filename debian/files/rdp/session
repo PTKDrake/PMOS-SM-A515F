@@ -15,7 +15,9 @@ export XDG_CONFIG_DIRS=/usr/share/samsung-a51/rdp/xdg:/etc/xdg
 export XDG_DATA_DIRS=/usr/share/samsung-a51/rdp/share:/usr/local/share:/usr/share
 # as in /etc/profile.d/samsung-a51-gpu.sh, which nobody reads here
 export PAN_MESA_DEBUG=nocrc
-export PULSE_SINK=xrdp-sink PULSE_SOURCE=xrdp-source
+# one pair for each session: with the same name one would play to the other's PC
+n=${DISPLAY#*:}
+export PULSE_SINK="xrdp-sink-${n%.*}" PULSE_SOURCE="xrdp-source-${n%.*}"
 
 # A new look reaches those who had the old one: Xfce copies its defaults at the
 # first start.  What was there stays in old-look.

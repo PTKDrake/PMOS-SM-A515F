@@ -201,10 +201,11 @@ put 755 "$rf/xorg" "$r/usr/libexec/samsung-a51/rdp-xorg"
 put 644 "$rf/gfx.toml" "$r/usr/share/samsung-a51/rdp/gfx.toml"
 put 644 "$rf/xrdp.conf" "$r/usr/lib/systemd/system/xrdp.service.d/samsung-a51.conf"
 put 644 "$rf/xrdp-sesman.conf" "$r/usr/lib/systemd/system/xrdp-sesman.service.d/samsung-a51.conf"
+put 644 "$rf/restart-dbus.conf" "$r/usr/lib/systemd/user/gnome-session-restart-dbus.service.d/samsung-a51-rdp.conf"
 put 644 "$rf/xorg.conf" "$r/etc/X11/xrdp/samsung-a51.conf"
 put 644 "$rf/apt.pref" "$r/etc/apt/preferences.d/samsung-a51-rdp.pref"
-control "$r" samsung-a51-rdp "1.7" \
-	"coreutils, dbus-daemon, fonts-inter, fonts-jetbrains-mono, gir1.2-adw-1, gnome-backgrounds, orchis-gtk-theme, papirus-icon-theme, pipewire-bin, pipewire-module-xrdp, thunar, x11-utils, x11-xserver-utils, xauth, xfce4, xfce4-docklike-plugin, xfce4-notifyd, xfce4-terminal, xfce4-whiskermenu-plugin, xfconf, util-linux, xorgxrdp, xrdp (>= 0.10.5)" \
+control "$r" samsung-a51-rdp "1.8" \
+	"coreutils, dbus-daemon, fonts-inter, fonts-jetbrains-mono, gir1.2-adw-1, gnome-backgrounds, orchis-gtk-theme, papirus-icon-theme, pipewire-bin, pipewire-module-xrdp, procps, thunar, x11-utils, x11-xserver-utils, xauth, xfce4, xfce4-docklike-plugin, xfce4-notifyd, xfce4-terminal, xfce4-whiskermenu-plugin, xfconf, util-linux, xorgxrdp, xrdp (>= 0.10.5)" \
 	"Xfce desktop over RDP for the Samsung Galaxy A51"
 printf '%s\n' /etc/X11/xrdp/samsung-a51.conf /etc/apt/preferences.d/samsung-a51-rdp.pref > "$r/DEBIAN/conffiles"
 cat > "$r/DEBIAN/postinst" <<'EOF'
