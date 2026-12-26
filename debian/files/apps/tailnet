@@ -1,11 +1,15 @@
 #!/usr/bin/python3 -I
-"""Tailscale on the phone: log in, switch it on and off, see and copy addresses.
+"""Tailscale on the phone: log in, to Tailscale's server or one of your own
+(Headscale), switch it on and off, see and copy addresses.
 
 All of it goes through the tailscale command.  tailscaled takes orders from one
 user besides root, the operator; the first order makes this user the operator."""
 
 import json
+import os
+import re
 import sys
+import tempfile
 
 import gi
 
@@ -15,6 +19,17 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 APP_ID = "org.exynoslinux.Tailnet"
 USER = GLib.get_user_name()
+DEFAULT_SERVER = "https://controlplane.tailscale.com"
+
+
+def server_address(text):
+    """What somebody typed as an address, "" for Tailscale's own, None if it is none."""
+    text = text.strip().rstrip("/")
+    if text and "://" not in text:
+        text = "https://" + text
+    if text in ("", DEFAULT_SERVER, "https://login.tailscale.com"):
+        return ""
+    return text if re.match(r"https?://[^\s/]+(/\S*)?$", text) else None
 
 
 def run(args, done=None):
@@ -24,7 +39,7 @@ def run(args, done=None):
     except GLib.Error as error:
         if done:
             done(False, error.message)
-        return
+        return None
 
     def finished(process, result):
         _ok, out, err = process.communicate_utf8_finish(result)
@@ -32,6 +47,7 @@ def run(args, done=None):
             worked = process.get_successful()
             done(worked, out if worked else (err or out).strip())
     process.communicate_utf8_async(None, None, finished)
+    return process
 
 
 class Window(Adw.ApplicationWindow):
@@ -42,6 +58,8 @@ class Window(Adw.ApplicationWindow):
         self.address = ""
         self.logging_in = False
         self.setting = False
+        self.server = ""
+        self.waiting = None
 
         self.toasts = Adw.ToastOverlay()
         self.stack = Gtk.Stack()
@@ -58,6 +76,19 @@ class Window(Adw.ApplicationWindow):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         box.append(self.login)
         box.append(self.copy_link)
+        more = Gtk.ToggleButton(label="Own server or key", halign=Gtk.Align.CENTER, css_classes=["flat"])
+        own = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
+        self.server_row = Adw.EntryRow(title="Server address (Headscale)", input_purpose=Gtk.InputPurpose.URL)
+        self.key_row = Adw.PasswordEntryRow(title="Login key, if you have one")
+        own.append(self.server_row)
+        own.append(self.key_row)
+        reveal = Gtk.Revealer(child=own)
+        more.bind_property("active", reveal, "reveal-child", 0)
+        self.more = more
+        self.server_row.connect("changed", self.on_typed)
+        self.key_row.connect("changed", self.on_typed)
+        box.append(more)
+        box.append(reveal)
         self.welcome = Adw.StatusPage(icon_name=APP_ID, title="Tailscale", child=box,
                                       description="Reach this phone from your other devices, wherever they are.")
         self.stack.add_named(self.welcome, "login")
@@ -71,6 +102,7 @@ class Window(Adw.ApplicationWindow):
         self.stack.add_named(self.page, "main")
         self.groups = []
 
+        self.read_server()
         self.refresh()
         GLib.timeout_add_seconds(3, self.on_timer)
 
@@ -86,6 +118,18 @@ class Window(Adw.ApplicationWindow):
     def copy(self, text):
         self.get_clipboard().set(text)
         self.say("Copied")
+
+    def read_server(self):
+        def done(worked, output):
+            try:
+                self.server = server_address(json.loads(output).get("ControlURL") or "") or "" if worked else ""
+            except ValueError:
+                self.server = ""
+            if self.server and not self.server_row.get_text():
+                self.server_row.set_text(self.server)
+                self.more.set_active(True)
+            self.shown = None
+        run(["tailscale", "debug", "prefs"], done)
 
     def refresh(self):
         run(["tailscale", "status", "--json"], self.on_status)
@@ -114,49 +158,87 @@ class Window(Adw.ApplicationWindow):
         if address and address != self.address and self.logging_in:
             self.open(address)
         self.address = address
+        self.show_button()
+
+    def is_new_order(self):
+        """The fields ask for another login than the one that waits."""
+        return server_address(self.server_row.get_text()) != self.server or bool(self.key_row.get_text())
+
+    def on_typed(self, _row):
+        if server_address(self.server_row.get_text()) is None:
+            self.server_row.add_css_class("error")
+        else:
+            self.server_row.remove_css_class("error")
+        self.show_button()
+
+    def show_button(self):
+        fresh = self.is_new_order()
+        address = self.address and not fresh
         self.copy_link.set_visible(bool(address))
-        self.login.set_sensitive(not self.logging_in or bool(address))
-        self.login.set_label("Open the login page" if address else "Waiting…" if self.logging_in else "Log in")
+        self.login.set_sensitive((fresh or bool(address) or not self.logging_in)
+                                 and server_address(self.server_row.get_text()) is not None)
+        self.login.set_label("Open the login page" if address else
+                             "Waiting…" if self.logging_in and not fresh else "Log in")
 
     def open(self, address):
         Gtk.UriLauncher(uri=address).launch(self, None, None)
 
     def on_login(self, _button):
-        if self.address:
+        if self.address and not self.is_new_order():
             self.logging_in = True
             self.open(self.address)
             return
+        self.server = server_address(self.server_row.get_text())
+        self.address = ""
+        key = self.key_row.get_text().strip()
+        args = ["up", "--operator=" + USER, "--login-server=" + (self.server or DEFAULT_SERVER)]
+        keyfile = None
+        if key:
+            # not on the command line, where every program can read it
+            handle, keyfile = tempfile.mkstemp(dir=GLib.get_user_runtime_dir())
+            with os.fdopen(handle, "w") as f:
+                f.write(key)
+            args.append("--auth-key=file:" + keyfile)
+            self.key_row.set_text("")
         self.logging_in = True
-        self.login.set_sensitive(False)
-        self.login.set_label("Waiting…")
-        self.connect_network()
+        self.show_button()
+        if self.waiting:
+            self.waiting.force_exit()
+        mine = object()
+        self.latest = mine
 
-    def connect_network(self):
         def done(worked, output):
-            self.logging_in = False
-            self.after(worked, output)
+            if keyfile:
+                os.unlink(keyfile)
+            if self.latest is mine:
+                self.logging_in = False
+                self.waiting = None
+                self.after(worked, output)
         # waits until somebody has logged in; the address of the page comes with the status
-        self.order(["up", "--operator=" + USER], done)
+        self.order(args, done, True)
 
-    def order(self, args, done):
+    def order(self, args, done, waits=False):
         def set_operator(worked, output):
-            if worked:
-                run(["tailscale"] + args, done)
-            else:
+            if not worked:
                 done(False, output)
+                return
+            process = run(["tailscale"] + args, done)
+            if waits:
+                self.waiting = process
         run(["sudo", "-n", "tailscale", "set", "--operator=" + USER], set_operator)
 
     def after(self, worked, output):
         if not worked:
             self.say(output.splitlines()[-1] if output else "That did not work")
-        self.shown = None
+        self.read_server()
         self.refresh()
 
     def on_switch(self, _row, _property):
         if self.setting:
             return
         if self.switch.get_active():
-            self.connect_network()
+            # without options it keeps every setting, also those made in a terminal
+            self.order(["up"], self.after)
         else:
             self.order(["down"], self.after)
 
@@ -183,7 +265,8 @@ class Window(Adw.ApplicationWindow):
         if not running:
             return
         group = Adw.PreferencesGroup(title="This phone")
-        for title, text in (("Name", me.get("DNSName", "").rstrip(".")), ("Address", self.address_of(me))):
+        for title, text in (("Name", me.get("DNSName", "").rstrip(".")), ("Address", self.address_of(me)),
+                            ("Server", self.server)):
             if text:
                 group.add(self.copy_row(title, text, title))
         self.add_group(group)

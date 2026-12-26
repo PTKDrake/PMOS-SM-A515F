@@ -4,6 +4,11 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-26 13:10 +07
+
+- **The Tailscale app takes a server of one's own and a login key** (device package 1.13, installed). Tried with Headscale 0.29.9 on the phone and a
+  second `tailscaled` beside the owner's: login by key and by page, off and on, a change of server while another login waits. Test parts removed.
+
 ## Mobian, 2026-12-26 13:05 +07
 
 - **Two apps of ours** (`debian/files/apps/`, device package 1.12, installed): *Home screen* (what is on Phosh's home screen and in the dock, new
