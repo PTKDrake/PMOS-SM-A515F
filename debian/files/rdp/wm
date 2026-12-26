@@ -1,0 +1,21 @@
+#!/bin/sh
+# The window manager of the desktop for the PC: KWin, and Xfce's own when KWin is
+# missing or fails.  KWin takes its keys from kglobalacceld.
+if command -v kwin_x11 > /dev/null; then
+	for k in /usr/lib/*/libexec/kglobalacceld; do
+		[ ! -x "$k" ] || "$k" &
+	done
+	# the switch in Display (rdp-scale)
+	if [ -e "${XDG_CONFIG_HOME:-$HOME/.config}/a51-rdp-effects" ]; then
+		XDG_CONFIG_DIRS=/usr/share/samsung-a51/rdp/xdg-effects:${XDG_CONFIG_DIRS:-/etc/xdg}
+		# only what changed is copied to the screen, not all of it
+		export XDG_CONFIG_DIRS KWIN_USE_BUFFER_AGE=0
+	fi
+	# the fonts and colours in kdeglobals
+	export KDE_SESSION_VERSION=6 QT_QPA_PLATFORMTHEME=kde
+	export FONTCONFIG_FILE=/usr/share/samsung-a51/rdp/share/kwin-fonts.conf
+	XDG_CURRENT_DESKTOP=XFCE:KDE kwin_x11 && exit 0
+	unset KDE_SESSION_VERSION QT_QPA_PLATFORMTHEME FONTCONFIG_FILE
+	echo "KWin ended with $?, going on with xfwm4" >&2
+fi
+exec xfwm4

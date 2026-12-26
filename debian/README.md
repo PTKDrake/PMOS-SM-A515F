@@ -27,10 +27,15 @@ address (port 3389) with the user's name and password gives a full Xfce desktop 
 xrdp comes from trixie-backports for its H.264. TLS only, no root. The desktop goes on when the PC disconnects.
 The PC decides the resolution, also when its window is resized; text, panels and icons follow the size of the screen, and
 *Display* in the settings takes another size (`files/rdp/scale`, in place of Xfce's dialog, which does nothing here).
+KWin manages the windows (`files/rdp/wm`, `files/rdp/xdg/kwinrc`): Win+arrows or dragging to an edge halve and quarter the screen, Alt+Tab. It runs without its
+compositor, which costs a video up to half of its frames; *Window effects* in *Display* turns it on from the next login (overview with Win+W, tiles with Win+T, shadows, previews).
+If KWin is missing or fails, Xfce's xfwm4 takes over; to go back to it for good:
+`xfconf-query -c xfce4-session -p /sessions/Failsafe/Client0_Command -a -n -t string -s xfwm4` in the desktop, then log out.
 Its sound goes to the PC, the phone keeps its speaker. Firefox opens in one of the two desktops at a time (one profile).
 To turn it off: `sudo systemctl disable --now xrdp xrdp-sesman`.
 
-**Remote only** (app, or `sudo systemctl start a51-phone-ui@off` and `@on`; `files/a51-phone-ui`): no Phosh and no login screen, the panel dark,
+**Remote only** (app, or `sudo systemctl start a51-phone-ui@off` and `@on`; `files/a51-phone-ui`): no Phosh and no login screen, the panel off or,
+with *Desk clock* in the app (`a51-phone-ui@clock-on`, `@clock-off`), showing the time (`files/a51-clock`: turns with the phone, as bright as the room asks for),
 also after the next starts; xrdp, SSH and Tailscale go on. It saves about 900 MB. The power key brings Phosh back until the next start.
 
 **Tailscale** is on the owner's phone from its own repository (pkgs.tailscale.com), not in the image. Where it is installed, the

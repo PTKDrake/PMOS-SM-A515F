@@ -1,0 +1,19 @@
+# on top of ../xdg/kwinrc when "Window effects" is on; what moves or shines through
+# stays off, as those frames go over the network
+[Compositing]
+Enabled=true
+
+[Plugins]
+blurEnabled=false
+contrastEnabled=false
+fallapartEnabled=false
+slidingpopupsEnabled=false
+fadingpopupsEnabled=false
+squashEnabled=false
+scaleEnabled=false
+fadeEnabled=false
+translucencyEnabled=false
+shakecursorEnabled=false
+
+[TabBox]
+LayoutName=thumbnail_grid

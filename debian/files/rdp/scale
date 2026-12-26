@@ -18,6 +18,7 @@ import sys
 
 CHOICES = (100, 125, 150, 175, 200, 250)
 CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "a51-rdp-scale.json")
+EFFECTS = os.path.join(os.path.dirname(CONFIG), "a51-rdp-effects")
 
 
 def query(channel, name, *more):
@@ -121,11 +122,23 @@ def dialog():
                                 activatable_widget=button)
             row.add_prefix(button)
             group.add(row)
+        def on_effects(row, _property):
+            if row.get_active():
+                open(EFFECTS, "w").close()
+            elif os.path.exists(EFFECTS):
+                os.remove(EFFECTS)
+        effects = Adw.SwitchRow(title="Window effects", active=os.path.exists(EFFECTS), subtitle=(
+            "Overview with Win+W, tiles with Win+T, shadows, previews on Alt+Tab. Videos lose up to half of their "
+            "frames. From the next login."))
+        effects.connect("notify::active", on_effects)
+        windows = Adw.PreferencesGroup(title="Windows")
+        windows.add(effects)
         note = Adw.PreferencesGroup(title="Resolution", description=(
             "The PC decides it: resize the window of the remote desktop, or choose another size on the Display tab of "
             "Windows Remote Desktop before connecting."))
         page = Adw.PreferencesPage()
         page.add(group)
+        page.add(windows)
         page.add(note)
         view = Adw.ToolbarView(content=page)
         view.add_top_bar(Adw.HeaderBar())

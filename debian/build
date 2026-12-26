@@ -120,6 +120,8 @@ put 755 "$f/a51-boot-ok" "$libexec/boot-ok"
 put 755 "$f/a51-phone-ui" "$libexec/phone-ui"
 put 644 "$f/a51-phone-ui@.service" "$u/a51-phone-ui@.service"
 put 644 "$f/a51-power-key.service" "$u/a51-power-key.service"
+put 755 "$f/a51-clock" "$libexec/clock"
+put 644 "$f/a51-clock.service" "$u/a51-clock.service"
 put 644 "$f/a51-remote-only.service" "$u/a51-remote-only.service"
 put 644 "$f/greetd.conf" "$u/greetd.service.d/50-samsung-a51.conf"
 put 755 "$f/a51-compass" "$libexec/compass"
@@ -163,8 +165,8 @@ put 644 "$dbg/50-duranium-usb-debug-nm.conf" "$d/usr/lib/NetworkManager/conf.d/5
 echo "/etc/kernel/cmdline" > "$work/conffiles"
 printf '%s\n' /etc/apt/preferences.d/samsung-a51-mesa.pref /etc/apt/preferences.d/samsung-a51-mozilla.pref \
 	/etc/apt/sources.list.d/mozilla.sources /etc/profile.d/samsung-a51-gpu.sh /etc/phosh/phoc.ini /etc/initramfs/post-update.d/a51-uki >> "$work/conffiles"
-control "$d" device-samsung-a51 "1.18" \
-	"cryptsetup-bin, e2fsprogs, gir1.2-adw-1, gir1.2-gtk-4.0, grim, initramfs-tools, kmod, libglib2.0-bin, neard, pipewire-bin, procps, python3, python3-gi, systemd-boot-efi, systemd-ukify, util-linux, wireplumber, wlr-randr, wtype" \
+control "$d" device-samsung-a51 "1.19" \
+	"cryptsetup-bin, e2fsprogs, fonts-inter, gir1.2-adw-1, gir1.2-gtk-4.0, gir1.2-pango-1.0, grim, iio-sensor-proxy, initramfs-tools, kmod, libglib2.0-bin, neard, pipewire-bin, procps, python3, python3-gi, python3-gi-cairo, systemd-boot-efi, systemd-ukify, util-linux, wireplumber, wlr-randr, wtype" \
 	"Samsung Galaxy A51 support for Mobian"
 cp "$work/conffiles" "$d/DEBIAN/conffiles"
 cat > "$d/DEBIAN/postinst" <<'EOF'
@@ -197,12 +199,13 @@ chmod 755 "$d/DEBIAN/postinst"
 r=$work/pkg/rdp
 rf=$f/rdp
 mkdir -p "$r/usr/share/samsung-a51/rdp"
-cp -r "$rf/xdg" "$rf/share" "$rf/panel" "$r/usr/share/samsung-a51/rdp/"
+cp -r "$rf/xdg" "$rf/xdg-effects" "$rf/share" "$rf/panel" "$r/usr/share/samsung-a51/rdp/"
 chmod -R u=rwX,go=rX "$r/usr/share/samsung-a51/rdp"
 put 644 "$rf/xrdp.ini" "$r/usr/share/samsung-a51/rdp/xrdp.ini"
 put 644 "$rf/sesman.ini" "$r/usr/share/samsung-a51/rdp/sesman.ini"
 put 755 "$rf/session" "$r/usr/libexec/samsung-a51/rdp-session"
 put 755 "$rf/scale" "$r/usr/libexec/samsung-a51/rdp-scale"
+put 755 "$rf/wm" "$r/usr/libexec/samsung-a51/rdp-wm"
 put 755 "$rf/sound" "$r/usr/libexec/samsung-a51/rdp-sound"
 put 755 "$rf/xorg" "$r/usr/libexec/samsung-a51/rdp-xorg"
 put 644 "$rf/gfx.toml" "$r/usr/share/samsung-a51/rdp/gfx.toml"
@@ -212,8 +215,8 @@ put 644 "$rf/restart-dbus.conf" "$r/usr/lib/systemd/user/gnome-session-restart-d
 put 644 "$rf/xorg.conf" "$r/etc/X11/xrdp/samsung-a51.conf"
 put 644 "$rf/apt.pref" "$r/etc/apt/preferences.d/samsung-a51-rdp.pref"
 put 644 "$rf/udmabuf.rules" "$r/usr/lib/udev/rules.d/70-samsung-a51-rdp.rules"
-control "$r" samsung-a51-rdp "1.12" \
-	"coreutils, dbus-daemon, fonts-inter, fonts-jetbrains-mono, gir1.2-adw-1, gnome-backgrounds, orchis-gtk-theme, papirus-icon-theme, pipewire-bin, pipewire-module-xrdp, procps, thunar, x11-utils, x11-xserver-utils, xauth, xfce4, xfce4-docklike-plugin, xfce4-notifyd, xfce4-terminal, xfce4-whiskermenu-plugin, xfconf, util-linux, xorgxrdp, xrdp (>= 0.10.5)" \
+control "$r" samsung-a51-rdp "1.13" \
+	"coreutils, dbus-daemon, fonts-inter, fonts-jetbrains-mono, gir1.2-adw-1, gnome-backgrounds, kglobalacceld, kwin-addons, kwin-common, kwin-style-breeze, kwin-x11, milou, qml6-module-org-kde-kcmutils, qml6-module-org-kde-kitemmodels, qml6-module-org-kde-kwindowsystem, orchis-gtk-theme, papirus-icon-theme, pipewire-bin, pipewire-module-xrdp, procps, thunar, x11-utils, x11-xserver-utils, xauth, xfce4, xfce4-docklike-plugin, xfce4-notifyd, xfce4-terminal, xfce4-whiskermenu-plugin, xfconf, util-linux, xorgxrdp, xrdp (>= 0.10.5)" \
 	"Xfce desktop over RDP for the Samsung Galaxy A51"
 printf '%s\n' /etc/X11/xrdp/samsung-a51.conf /etc/apt/preferences.d/samsung-a51-rdp.pref > "$r/DEBIAN/conffiles"
 cat > "$r/DEBIAN/postinst" <<'EOF'
@@ -298,7 +301,7 @@ apt-get -y -o Dpkg::Options::=--force-confold install /root/debs/*.deb
 apt-get clean
 rm -rf /var/lib/apt/lists/* /root/debs
 EOF
-pkgs=(xrdp xorgxrdp pipewire-module-xrdp xfce4 xfce4-terminal xfce4-docklike-plugin xfce4-whiskermenu-plugin xfce4-notifyd
+pkgs=(xrdp xorgxrdp pipewire-module-xrdp kglobalacceld kwin-addons kwin-common kwin-style-breeze kwin-x11 milou qml6-module-org-kde-kcmutils qml6-module-org-kde-kitemmodels qml6-module-org-kde-kwindowsystem xfce4 xfce4-terminal xfce4-docklike-plugin xfce4-whiskermenu-plugin xfce4-notifyd
 	gnome-backgrounds fonts-inter fonts-jetbrains-mono xauth mobian-phosh-phone mobian-phosh phrog greetd phosh-mobile-settings phosh-osk-stub
 	apt ca-certificates firefox gnome-console gnome-text-editor gnome-calculator gnome-clocks gnome-contacts
 	gnome-calendar gnome-weather gnome-software gnome-software-plugin-deb gnome-software-plugin-flatpak flatpak

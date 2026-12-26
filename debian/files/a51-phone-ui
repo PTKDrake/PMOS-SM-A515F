@@ -1,14 +1,16 @@
 #!/bin/sh
 # Switches the phone's own desktop off and on.  Off, the phone is a server with a
 # desktop only for the PC (samsung-a51-rdp): no Phosh, no login screen, the panel
-# dark.  The power key brings the desktop back.
+# off or a desk clock on it.  The power key brings the desktop back.
 #   off      now, and also after the next starts
 #   on       now, and also after the next starts
 #   wake     now, but off again after the next start (the power key)
+#   clock-on, clock-off  the desk clock while the desktop is off
 #   key      waits for the power key, then wakes (a51-power-key.service)
 #   status   prints on or off
 set -eu
 keep=/var/lib/samsung-a51/remote-only
+clock=/var/lib/samsung-a51/clock
 want=/run/samsung-a51/phone-ui
 others="a51-remote-screen.service a51-remote-agent.service"
 panel=$(echo /sys/class/drm/card*-DSI-1)
@@ -16,8 +18,19 @@ card=${panel##*/}
 card=/dev/dri/${card%-DSI-1}
 mkdir -p /run/samsung-a51 "${keep%/*}"
 
+# what the panel shows without the desktop
+screen() {
+	if [ -e "$clock" ]; then
+		systemctl start a51-clock.service
+	else
+		systemctl stop a51-clock.service
+		echo 4 > /sys/class/graphics/fb0/blank
+	fi
+}
+
 start() {
 	: > "$want"
+	systemctl stop a51-clock.service
 	systemctl stop --no-block a51-power-key.service
 	chgrp video "$card"
 	echo 0 > /sys/class/graphics/fb0/blank
@@ -36,25 +49,36 @@ off)
 	systemctl start a51-power-key.service
 	# shellcheck disable=SC2086
 	systemctl stop greetd.service $others
-	# every new desktop for the PC opens all the cards there are, and closing this
-	# one lights the panel
+	# no business of the desktops for the PC, which open all the cards there are
 	# (the group, as logind sets the mode anew with every login)
 	chgrp root "$card"
 	# the compositor gives the panel back lit, with an empty console
 	sleep 1
-	echo 4 > /sys/class/graphics/fb0/blank
+	screen
 	;;
 on)
 	rm -f "$keep"
 	start
 	;;
+clock-on | clock-off)
+	if [ "$1" = clock-on ]; then : > "$clock"; else rm -f "$clock"; fi
+	if ! systemctl is-active -q greetd.service; then screen; fi
+	;;
 wake)
 	start
 	;;
 key)
-	python3 -I - <<-'EOF'
-		import glob, struct
+	python3 -I - "$card" <<-'EOF'
+		import fcntl, glob, struct, sys
 
+		# When the last program closes the card, the kernel lights the panel again
+		# with the console on it, black but on.  So this one keeps it open, without
+		# being its master (DRM_IOCTL_DROP_MASTER), which the compositor will be.
+		card = open(sys.argv[1], "rb")
+		try:
+		    fcntl.ioctl(card, 0x641F)
+		except OSError:
+		    pass
 		for name in glob.glob("/sys/class/input/event*/device/name"):
 		    if open(name).read().strip() == "a51-keys":
 		        keys = open("/dev/input/" + name.split("/")[4], "rb", buffering=0)

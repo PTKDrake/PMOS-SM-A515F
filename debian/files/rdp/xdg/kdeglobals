@@ -1,0 +1,14 @@
+# title bars and KWin's own screens in the colours of Orchis-Dark
+[General]
+ColorScheme=BreezeDark
+font=Inter,10,-1,5,400,0,0,0,0,0
+
+[WM]
+activeFont=Inter,10,-1,5,600,0,0,0,0,0
+activeBackground=33,33,33
+activeForeground=255,255,255
+inactiveBackground=44,44,44
+inactiveForeground=160,160,160
+
+[KDE]
+AnimationDurationFactor=0.5

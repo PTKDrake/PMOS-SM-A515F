@@ -4,6 +4,25 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-26 21:50 +07
+
+- **KWin manages the windows of the RDP desktop** (`samsung-a51-rdp` 1.13, `debian/files/rdp/wm`), xfwm4 steps in when it fails (tried: KWin killed). Installed; the owner's desktop
+  keeps xfwm4 until the next Log Out and login. New frames a second, YouTube at 60 a second, 2560x1600, FreeRDP over Wi-Fi with a test user, and the GPU at its highest clock all the while:
+
+  | | maximised | full screen |
+  |---|---|---|
+  | xfwm4, as before | 49-54 | 19-20 |
+  | KWin without its compositor (the default) | 53-60 | 27-30 |
+  | KWin with it (*Window effects* in *Display*) | 28-39 | 17 |
+
+  KWin's sync and refresh settings, EGL and the GPU timing make no difference with the compositor on; copying only the changed part (`KWIN_USE_BUFFER_AGE=0`) helps a little.
+  Turning the compositor off and on while Firefox runs leaves its picture standing, so there is no automatic change for full-screen windows. KWin takes about 175 MB and
+  kglobalacceld 40, xfwm4 took 41. Its packages want the QML modules of `kcmutils`, `kitemmodels` and `milou` without depending on them: without them overview and tiles do not open.
+- **"Remote only" really turns the panel off now, or shows a desk clock** (device package 1.19). Before, the panel was black but on: whenever a program closed the display's DRM device last,
+  the kernel lit it again with the empty console. `a51-power-key.service` now keeps the device open (not as its master); seen in the kernel's state: off, and still off after others closed the device.
+  The clock (`debian/files/a51-clock`, switch *Desk clock* in the app) draws into the framebuffer once a minute, follows the light and the way the phone stands, and moves a little against burn-in.
+  Read back from the framebuffer and from the kernel's state; Phosh came back after `@wake`. **For the owner**: look whether the clock stands upright when the phone does.
+
 ## Mobian, 2026-12-26 19:45 +07
 
 - **The router's 5 GHz pauses are gone since the owner restarted it** (19:35): 5 of 9000 pings over 30 ms, the longest 40 (before: 27-58 of 1000, up to 180). Before that

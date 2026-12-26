@@ -1,6 +1,7 @@
 #!/usr/bin/python3 -I
 """Switches the phone's own desktop off, for a phone that is only used from a PC."""
 
+import os
 import subprocess
 import sys
 
@@ -14,6 +15,15 @@ APP_ID = "org.exynoslinux.RemoteOnly"
 
 def is_on():
     return subprocess.run(["systemctl", "is-active", "-q", "greetd.service"]).returncode == 0
+
+
+def has_clock():
+    return os.path.exists("/var/lib/samsung-a51/clock")
+
+
+def switch(what):
+    # as a service: this window may end together with the desktop
+    subprocess.run(["sudo", "-n", "systemctl", "start", "--no-block", "a51-phone-ui@%s.service" % what])
 
 
 def rdp_runs():
@@ -30,13 +40,16 @@ class Window(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Remote only", default_width=400, default_height=560)
         self.setting = False
-        self.switch = Adw.SwitchRow(title="Remote only", subtitle="No desktop on the phone, its screen stays dark")
+        self.switch = Adw.SwitchRow(title="Remote only", subtitle="No desktop on the phone, its screen is off")
         self.switch.connect("notify::active", self.on_switch)
+        self.clock = Adw.SwitchRow(title="Desk clock", subtitle="Remote only shows the time instead of a dark screen")
+        self.clock.connect("notify::active", self.on_clock)
         self.free = Adw.ActionRow(title="Free memory")
         group = Adw.PreferencesGroup(description=(
             "Programs open on the phone's screen are closed. Remote desktop, SSH and Tailscale go on, and the phone does "
             "not go to sleep.\n\nThe power key brings the desktop back until the next start; this switch for good."))
         group.add(self.switch)
+        group.add(self.clock)
         group.add(self.free)
         page = Adw.PreferencesPage()
         page.add(group)
@@ -50,6 +63,7 @@ class Window(Adw.ApplicationWindow):
     def refresh(self):
         self.setting = True
         self.switch.set_active(not is_on())
+        self.clock.set_active(has_clock())
         self.setting = False
         self.free.set_subtitle("%.1f of %.1f GB" % memory())
         return GLib.SOURCE_CONTINUE
@@ -62,8 +76,11 @@ class Window(Adw.ApplicationWindow):
             self.toasts.add_toast(Adw.Toast(title="Remote desktop does not run"))
             GLib.idle_add(lambda: self.refresh() and False)
             return
-        # as a service: this window may end together with the desktop
-        subprocess.run(["sudo", "-n", "systemctl", "start", "--no-block", "a51-phone-ui@%s.service" % ("off" if off else "on")])
+        switch("off" if off else "on")
+
+    def on_clock(self, _row, _property):
+        if not self.setting:
+            switch("clock-on" if self.clock.get_active() else "clock-off")
 
 
 class App(Adw.Application):

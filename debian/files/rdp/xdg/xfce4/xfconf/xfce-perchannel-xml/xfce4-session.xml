@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- only the window manager differs from Xfce's own session -->
+<channel name="xfce4-session" version="1.0">
+  <property name="sessions" type="empty">
+    <property name="Failsafe" type="empty">
+      <property name="Client0_Command" type="array">
+        <value type="string" value="/usr/libexec/samsung-a51/rdp-wm"/>
+      </property>
+    </property>
+  </property>
+</channel>

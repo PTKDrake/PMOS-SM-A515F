@@ -1,0 +1,157 @@
+#!/usr/bin/python3 -I
+"""A desk clock on the phone's own screen while its desktop is off (a51-phone-ui).
+
+It draws once a minute straight into the framebuffer: no compositor, nothing that
+runs in between.  Black pixels of this panel are off, the picture moves a little
+every minute so that nothing burns in, the light in the room sets the brightness
+and the way the phone stands sets which side is up."""
+
+import fcntl
+import locale
+import math
+import os
+import signal
+import time
+
+import cairo
+import gi
+
+gi.require_version("Pango", "1.0")
+gi.require_version("PangoCairo", "1.0")
+from gi.repository import Gio, GLib, Pango, PangoCairo  # noqa: E402
+
+FB = "/sys/class/graphics/fb0/"
+BATTERY = "/sys/class/power_supply/battery/"
+KDSETMODE, KD_TEXT, KD_GRAPHICS = 0x4B3A, 0, 1
+# which way the picture turns, in quarters, for iio-sensor-proxy's words
+TURNS = {"normal": 0, "right-up": 1, "bottom-up": 2, "left-up": 3}
+
+
+def read(path):
+    with open(path) as f:
+        return f.read().strip()
+
+
+def text(cr, words, size, weight, x, y, grey):
+    """Words centred on x, y; the height is that of the digits."""
+    layout = PangoCairo.create_layout(cr)
+    font = Pango.FontDescription("Inter Display, Inter")
+    font.set_weight(weight)
+    font.set_absolute_size(size * Pango.SCALE)
+    layout.set_font_description(font)
+    attributes = Pango.AttrList()
+    # digits of one width: the time stays in place from minute to minute
+    attributes.insert(Pango.attr_font_features_new("tnum, case"))
+    layout.set_attributes(attributes)
+    layout.set_text(words, -1)
+    width = layout.get_size()[0] / Pango.SCALE
+    cr.move_to(x - width / 2, y + size * 0.364 - layout.get_baseline() / Pango.SCALE)
+    cr.set_source_rgb(grey, grey, grey)
+    PangoCairo.show_layout(cr, layout)
+
+
+class Clock:
+    def __init__(self):
+        self.width, self.height = map(int, read(FB + "virtual_size").split(","))
+        self.stride = int(read(FB + "stride"))
+        self.light = "/sys/class/backlight/" + os.listdir("/sys/class/backlight")[0] + "/"
+        self.before = read(self.light + "brightness")
+        self.bright = 0
+        self.turn = 1
+        self.sensors = None
+        self.screen = open("/dev/fb0", "r+b", buffering=0)
+        self.console = os.open("/dev/tty0", os.O_RDWR | os.O_NOCTTY)
+        fcntl.ioctl(self.console, KDSETMODE, KD_GRAPHICS)
+        self.set_brightness(40)
+        self.draw()
+        with open(FB + "blank", "w") as f:
+            f.write("0")
+        Gio.bus_watch_name(Gio.BusType.SYSTEM, "net.hadess.SensorProxy", Gio.BusNameWatcherFlags.AUTO_START,
+                           self.on_sensors, None)
+        self.tick()
+
+    def on_sensors(self, bus, name, _owner):
+        self.sensors = Gio.DBusProxy.new_sync(bus, 0, None, name, "/net/hadess/SensorProxy", name, None)
+        self.sensors.connect("g-properties-changed", lambda *_: self.on_change())
+        for claim in ("ClaimAccelerometer", "ClaimLight"):
+            try:
+                self.sensors.call_sync(claim, None, 0, 5000, None)
+            except GLib.Error as error:
+                print(claim, error.message, flush=True)
+        self.on_change()
+
+    def on_change(self):
+        def value(name):
+            found = self.sensors.get_cached_property(name)
+            return found.unpack() if found else None
+
+        # lying flat it says "undefined": the last side stays up
+        turn = TURNS.get(value("AccelerometerOrientation"), self.turn)
+        if turn != self.turn:
+            self.turn = turn
+            self.draw()
+        lux = value("LightLevel")
+        if lux is not None:
+            # like the eye: ten times the light, one step brighter
+            self.set_brightness(round(min(160, 6 + 45 * math.log10(1 + max(lux, 0) / 4))))
+
+    def set_brightness(self, level):
+        # not after every flicker of a lamp
+        if abs(level - self.bright) > 2 + self.bright // 6:
+            self.bright = level
+            with open(self.light + "brightness", "w") as f:
+                f.write(str(level))
+
+    def draw(self):
+        now = time.time()
+        there = time.localtime(now)
+        surface = cairo.ImageSurface(cairo.FORMAT_RGB24, self.width, self.height)
+        cr = cairo.Context(surface)
+        cr.translate(self.width / 2, self.height / 2)
+        cr.rotate(self.turn * math.pi / 2)
+        # a slow round of about two hours that never takes the same way twice
+        minute = now // 60
+        cr.translate(45 * math.sin(minute * 0.0523), 45 * math.sin(minute * 0.0847))
+        date = time.strftime("%A, %-d %B", there)
+        try:
+            battery = read(BATTERY + "capacity") + "%"
+            if read(BATTERY + "status") == "Charging":
+                battery += "  charging"
+        except OSError:
+            battery = ""
+        if self.turn % 2:
+            text(cr, time.strftime("%H:%M", there), 720, Pango.Weight.MEDIUM, 0, -40, 0.92)
+            text(cr, date, 84, Pango.Weight.MEDIUM, 0, 330, 0.62)
+            text(cr, battery, 56, Pango.Weight.MEDIUM, 0, 440, 0.45)
+        else:
+            text(cr, time.strftime("%H", there), 720, Pango.Weight.MEDIUM, 0, -420, 0.92)
+            text(cr, time.strftime("%M", there), 720, Pango.Weight.MEDIUM, 0, 180, 0.92)
+            text(cr, date, 72, Pango.Weight.MEDIUM, 0, 560, 0.62)
+            text(cr, battery, 56, Pango.Weight.MEDIUM, 0, 670, 0.45)
+        surface.flush()
+        data, stride = surface.get_data(), surface.get_stride()
+        if stride != self.stride:
+            data = b"".join(bytes(data[y * stride:(y + 1) * stride]).ljust(self.stride, b"\0") for y in range(self.height))
+        self.screen.seek(0)
+        self.screen.write(data)
+
+    def tick(self):
+        self.draw()
+        GLib.timeout_add(int(60000 - time.time() * 1000 % 60000) + 20, self.tick)
+        return GLib.SOURCE_REMOVE
+
+    def close(self):
+        self.screen.seek(0)
+        self.screen.write(bytes(self.stride * self.height))
+        with open(self.light + "brightness", "w") as f:
+            f.write(self.before)
+        fcntl.ioctl(self.console, KDSETMODE, KD_TEXT)
+
+
+locale.setlocale(locale.LC_ALL, "")
+loop = GLib.MainLoop()
+clock = Clock()
+GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, loop.quit)
+GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, loop.quit)
+loop.run()
+clock.close()

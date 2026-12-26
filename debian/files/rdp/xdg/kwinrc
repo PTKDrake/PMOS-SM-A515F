@@ -1,0 +1,26 @@
+# KWin in the desktop for the PC.  Without its compositor: that copies the whole
+# screen once more for every frame, which a video at 2560x1600 pays for with a
+# third to half of its frames.  ../xdg-effects puts it back (files/rdp/wm).
+[Compositing]
+Enabled=false
+
+[Windows]
+FocusPolicy=ClickToFocus
+Placement=Centered
+ElectricBorderMaximize=true
+ElectricBorderTiling=true
+
+[TabBox]
+LayoutName=big_icons
+
+[Desktops]
+Number=1
+Rows=1
+
+[org.kde.kdecoration2]
+library=org.kde.breeze
+theme=Breeze
+ButtonsOnLeft=
+ButtonsOnRight=IAX
+BorderSize=None
+BorderSizeAuto=false

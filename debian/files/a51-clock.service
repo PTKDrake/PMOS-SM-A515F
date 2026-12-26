@@ -1,0 +1,7 @@
+[Unit]
+Description=A desk clock on the phone's screen while its desktop is off
+
+[Service]
+ExecStart=/usr/libexec/samsung-a51/clock
+Restart=on-failure
+Nice=5
