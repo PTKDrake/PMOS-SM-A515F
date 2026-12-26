@@ -4,6 +4,19 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-26 17:10 +07
+
+- **The video codec encodes the RDP picture** (`debian/xrdp/`, xrdp `0.10.7-1~bpo13+1+a51.1`): 7 ms and 4 ms of processor time for 2560x1600, x264 took about
+  47 and 93. YouTube at 2560x1600, FreeRDP over Wi-Fi, one run each: 37-43 frames a second against 21-25, xrdp at 25 % of a core against 149 %. 48-50 dB on test
+  pictures up to 3840x2160. Odd sizes, reconnecting and x264 when the codec cannot be opened work. x264 also stays for slow lines, the codec is
+  used without a bandwidth limit. ffmpeg's own `h264_v4l2m2m` crashes with raw input; the code here talks to the driver itself.
+  **Not installed yet**: it runs beside the old one on port 3390 (`a51xrdp2.service`, gone after a restart) until the owner has seen it from Windows.
+  Then: install the package without its restart, and kill the main process of xrdp (below).
+- **xrdp can start anew without sesman** (`RestartMode=direct`, seen with two dummy units): `systemctl kill --kill-whom=main -s KILL xrdp` should cut the
+  connection but keep the desktops. `systemctl restart xrdp` still loses them.
+- **"Black after login"** (the owner, 16:30) was Xfce's start: 10-12 s in eleven logins, while other things ran. The root window now gets a colour at once
+  (`samsung-a51-rdp` 1.11, not seen yet). A lost X server without a session is now closed too; it was tried on the one that was left.
+
 ## Mobian, 2026-12-26 16:45 +07
 
 - **One RDP desktop for each user** (`samsung-a51-rdp` 1.9): the policy no longer looks at the client's colours; five connections with other sizes and

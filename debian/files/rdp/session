@@ -21,11 +21,14 @@ export PULSE_SINK="xrdp-sink-${n%.*}" PULSE_SOURCE="xrdp-source-${n%.*}"
 
 # One desktop at a time.  Another one that still runs is lost: sesman would have
 # connected to it, but it forgets its sessions when it is started anew.
-for p in $(pgrep -U "$(id -u)" -f 'libexec/samsung-a51/[r]dp-session'); do
+for d in $(pgrep -a -U "$(id -u)" -x Xorg | sed -n 's|.* :\([0-9]*\) .*xrdp/samsung-a51.conf.*|\1|p'); do
+	[ "$d" = "${n%.*}" ] || pkill -U "$(id -u)" -f "Xorg :$d " || true
+done
+for p in $(pgrep -U "$(id -u)" -f 'libexec/samsung-a51/[r]dp-s|sbin/[x]rdp-chansrv'); do
 	d=$(tr '\0' '\n' 2>/dev/null < "/proc/$p/environ" | sed -n 's/^DISPLAY=:\([0-9]*\).*/\1/p')
-	[ -n "$d" ] && [ "$d" != "${n%.*}" ] || continue
-	pkill -U "$(id -u)" -f "Xorg :$d " || true
-	kill "$p" 2>/dev/null || true
+	if [ -n "$d" ] && [ "$d" != "${n%.*}" ]; then
+		kill "$p" 2>/dev/null || true
+	fi
 done
 
 # A new look reaches those who had the old one: Xfce copies its defaults at the
@@ -44,6 +47,9 @@ if [ "$(cat "$x/look" 2>/dev/null)" != $look ]; then
 	cp /usr/share/samsung-a51/rdp/panel/* "$x/panel/"
 	echo $look > "$x/look"
 fi
+
+# Xfce takes some seconds: until then not black, as if nothing came
+xsetroot -solid '#4a1f3d' || true
 
 /usr/libexec/samsung-a51/rdp-sound &
 sound=$!

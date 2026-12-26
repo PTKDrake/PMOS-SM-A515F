@@ -1,0 +1,3 @@
+#!/bin/bash
+# xrdp from backports, with H.264 from the phone's video codec.
+SUITE=trixie-backports exec "$(dirname "$0")/../rebuild" xrdp 0.10.7-1~bpo13+1 "H.264 with the phone's video codec." 1

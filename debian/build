@@ -204,17 +204,21 @@ put 644 "$rf/xrdp-sesman.conf" "$r/usr/lib/systemd/system/xrdp-sesman.service.d/
 put 644 "$rf/restart-dbus.conf" "$r/usr/lib/systemd/user/gnome-session-restart-dbus.service.d/samsung-a51-rdp.conf"
 put 644 "$rf/xorg.conf" "$r/etc/X11/xrdp/samsung-a51.conf"
 put 644 "$rf/apt.pref" "$r/etc/apt/preferences.d/samsung-a51-rdp.pref"
-control "$r" samsung-a51-rdp "1.9" \
+control "$r" samsung-a51-rdp "1.11" \
 	"coreutils, dbus-daemon, fonts-inter, fonts-jetbrains-mono, gir1.2-adw-1, gnome-backgrounds, orchis-gtk-theme, papirus-icon-theme, pipewire-bin, pipewire-module-xrdp, procps, thunar, x11-utils, x11-xserver-utils, xauth, xfce4, xfce4-docklike-plugin, xfce4-notifyd, xfce4-terminal, xfce4-whiskermenu-plugin, xfconf, util-linux, xorgxrdp, xrdp (>= 0.10.5)" \
 	"Xfce desktop over RDP for the Samsung Galaxy A51"
 printf '%s\n' /etc/X11/xrdp/samsung-a51.conf /etc/apt/preferences.d/samsung-a51-rdp.pref > "$r/DEBIAN/conffiles"
 cat > "$r/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
+if [ "$1" = configure ]; then
+	# the video codec
+	usermod -aG video xrdp
+fi
 if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
 	systemctl daemon-reload
 	# later it would cut off whoever is connected
-	if [ -n "$2" ]; then systemctl reload xrdp-sesman.service || true; else systemctl try-restart xrdp.service; fi
+	[ -n "$2" ] || systemctl try-restart xrdp.service
 fi
 EOF
 chmod 755 "$r/DEBIAN/postinst"
@@ -228,7 +232,7 @@ for x in ffmpeg libavcodec61 libavutil59 libavformat61 libavfilter10 libavdevice
 	cp "$1" "$work/debs/"
 done
 for x in phosh/phosh_ phosh/phosh-common_ phosh/libphosh-0.45-0_ phosh/phosh-mobile-tweaks_ \
-	gnome-control-center/gnome-control-center_ gnome-control-center/gnome-control-center-data_ btop/btop_ xorgxrdp/xorgxrdp_; do
+	gnome-control-center/gnome-control-center_ gnome-control-center/gnome-control-center-data_ btop/btop_ xorgxrdp/xorgxrdp_ xrdp/xrdp_; do
 	set -- "$repo/build/work/debian-${x%%/*}/out/${x#*/}"*.deb
 	[ -e "$1" ] || { echo "no $x package (debian/README.md)" >&2; exit 1; }
 	cp "$1" "$work/debs/"
