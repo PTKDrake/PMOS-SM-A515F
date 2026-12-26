@@ -180,17 +180,18 @@ chmod 755 "$d/DEBIAN/postinst"
 r=$work/pkg/rdp
 rf=$f/rdp
 mkdir -p "$r/usr/share/samsung-a51/rdp"
-cp -r "$rf/xdg" "$r/usr/share/samsung-a51/rdp/"
+cp -r "$rf/xdg" "$rf/share" "$r/usr/share/samsung-a51/rdp/"
 chmod -R u=rwX,go=rX "$r/usr/share/samsung-a51/rdp"
 put 644 "$rf/xrdp.ini" "$r/usr/share/samsung-a51/rdp/xrdp.ini"
 put 644 "$rf/sesman.ini" "$r/usr/share/samsung-a51/rdp/sesman.ini"
 put 755 "$rf/session" "$r/usr/libexec/samsung-a51/rdp-session"
+put 755 "$rf/scale" "$r/usr/libexec/samsung-a51/rdp-scale"
 put 644 "$rf/xrdp.conf" "$r/usr/lib/systemd/system/xrdp.service.d/samsung-a51.conf"
 put 644 "$rf/xrdp-sesman.conf" "$r/usr/lib/systemd/system/xrdp-sesman.service.d/samsung-a51.conf"
 put 644 "$rf/xorg.conf" "$r/etc/X11/xrdp/samsung-a51.conf"
 put 644 "$rf/apt.pref" "$r/etc/apt/preferences.d/samsung-a51-rdp.pref"
-control "$r" samsung-a51-rdp "1.0" \
-	"dbus-daemon, pipewire-bin, pipewire-module-xrdp, thunar, xauth, xfce4, xfce4-terminal, xorgxrdp, xrdp (>= 0.10.5)" \
+control "$r" samsung-a51-rdp "1.1" \
+	"coreutils, dbus-daemon, gir1.2-adw-1, pipewire-bin, pipewire-module-xrdp, thunar, x11-utils, x11-xserver-utils, xauth, xfce4, xfce4-terminal, xfconf, xorgxrdp, xrdp (>= 0.10.5)" \
 	"Xfce desktop over RDP for the Samsung Galaxy A51"
 printf '%s\n' /etc/X11/xrdp/samsung-a51.conf /etc/apt/preferences.d/samsung-a51-rdp.pref > "$r/DEBIAN/conffiles"
 cat > "$r/DEBIAN/postinst" <<'EOF'
@@ -198,7 +199,8 @@ cat > "$r/DEBIAN/postinst" <<'EOF'
 set -e
 if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
 	systemctl daemon-reload
-	systemctl try-restart xrdp.service
+	# later it would cut off whoever is connected
+	[ -n "$2" ] || systemctl try-restart xrdp.service
 fi
 EOF
 chmod 755 "$r/DEBIAN/postinst"

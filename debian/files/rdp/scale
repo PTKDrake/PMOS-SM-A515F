@@ -1,0 +1,146 @@
+#!/usr/bin/python3 -I
+"""The size of everything in the desktop for the PC.
+
+The number of pixels comes from the PC, Xfce's own dialog cannot change it.  What
+can change is how big text, panels and icons are drawn.  Without a choice it goes
+by the height of the screen; a choice is kept for each resolution, because
+another PC may connect tomorrow.
+
+scale          the dialog
+scale apply    sets what belongs to the screen as it is
+scale watch    does so now and whenever the PC changes the resolution"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+
+CHOICES = (100, 125, 150, 175, 200, 250)
+CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "a51-rdp-scale.json")
+
+
+def query(channel, name, *more):
+    result = subprocess.run(["xfconf-query", "-c", channel, "-p", name, *more], capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def put(channel, name, kind, value):
+    if query(channel, name) != str(value):
+        query(channel, name, "--create", "-t", kind, "-s", str(value))
+
+
+def screen():
+    """Width and height of the screen in pixels."""
+    text = subprocess.run(["xrandr", "--current"], capture_output=True, text=True).stdout
+    match = re.search(r"current (\d+) x (\d+)", text)
+    return (int(match[1]), int(match[2])) if match else (1920, 1080)
+
+
+def choices():
+    try:
+        with open(CONFIG) as f:
+            found = json.load(f)
+        return found if isinstance(found, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def automatic(size):
+    lines = min(size)
+    return 100 if lines < 1300 else 150 if lines < 2000 else 200
+
+
+def wanted(size):
+    percent = choices().get("%dx%d" % size)
+    return percent if percent in CHOICES else automatic(size)
+
+
+def choose(size, percent):
+    """Keeps a choice; None is the automatic one."""
+    kept = choices()
+    kept.pop("%dx%d" % size, None)
+    if percent:
+        kept["%dx%d" % size] = percent
+    with open(CONFIG, "w") as f:
+        json.dump(kept, f)
+
+
+def apply(percent):
+    before = int(query("xsettings", "/Xft/DPI") or 96)
+    before = before if before > 0 else 96
+    after = 96 * percent // 100
+    # what somebody set by hand grows and shrinks along
+    ratio = after / before
+    if ratio != 1:
+        for line in (query("xfce4-panel", "/panels", "-l") or "").splitlines():
+            if re.fullmatch(r"/panels/panel-\d+/(size|icon-size)", line):
+                size = int(query("xfce4-panel", line) or 0)
+                if size:
+                    put("xfce4-panel", line, "uint", max(16, round(size * ratio)))
+    put("xsettings", "/Xft/DPI", "int", after)
+    put("xsettings", "/Gtk/CursorThemeSize", "int", 24 * percent // 100)
+    put("xfce4-desktop", "/desktop-icons/icon-size", "uint", 48 * percent // 100)
+    theme = re.sub(r"-x?hdpi$", "", query("xfwm4", "/general/theme") or "Orchis-Dark")
+    bigger = theme + ("" if percent < 125 else "-hdpi" if percent < 200 else "-xhdpi")
+    if os.path.isdir("/usr/share/themes/%s/xfwm4" % bigger):
+        put("xfwm4", "/general/theme", "string", bigger)
+
+
+def watch():
+    apply(wanted(screen()))
+    last = screen()
+    events = subprocess.Popen(["stdbuf", "-oL", "xev", "-root", "-event", "randr"], stdout=subprocess.PIPE, text=True)
+    for line in events.stdout:
+        if line.startswith("RR") and screen() != last:
+            last = screen()
+            apply(wanted(last))
+
+
+def dialog():
+    import gi
+    gi.require_version("Adw", "1")
+    from gi.repository import Adw, Gtk
+
+    def activate(app):
+        size = screen()
+        kept = choices().get("%dx%d" % size)
+        group = Adw.PreferencesGroup(
+            title="Size of text and icons", description="For a screen of %d × %d. Open programs may need a new start." % size)
+        first = None
+
+        def on_choice(button, percent):
+            if button.get_active():
+                choose(size, percent)
+                apply(wanted(size))
+        for percent in (None,) + CHOICES:
+            button = Gtk.CheckButton(valign=Gtk.Align.CENTER, group=first, active=percent == kept)
+            first = first or button
+            button.connect("toggled", on_choice, percent)
+            row = Adw.ActionRow(title="%d %%" % percent if percent else "Automatic (%d %%)" % automatic(size),
+                                activatable_widget=button)
+            row.add_prefix(button)
+            group.add(row)
+        note = Adw.PreferencesGroup(title="Resolution", description=(
+            "The PC decides it: resize the window of the remote desktop, or choose another size on the Display tab of "
+            "Windows Remote Desktop before connecting."))
+        page = Adw.PreferencesPage()
+        page.add(group)
+        page.add(note)
+        view = Adw.ToolbarView(content=page)
+        view.add_top_bar(Adw.HeaderBar())
+        Adw.ApplicationWindow(application=app, title="Display", content=view, default_width=460, default_height=640).present()
+    app = Adw.Application(application_id="org.exynoslinux.RdpScale")
+    app.connect("activate", activate)
+    app.run([])
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["watch"]:
+        watch()
+    elif sys.argv[1:] == ["apply"]:
+        apply(wanted(screen()))
+    elif len(sys.argv) == 1:
+        dialog()
+    else:
+        sys.exit(__doc__)

@@ -4,6 +4,13 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-26 13:25 +07
+
+- **The size of things over RDP** (`samsung-a51-rdp` 1.1, installed): the owner connected from Windows (2560x1600) and found that Xfce's Display
+  dialog does nothing; xorgxrdp takes sizes only from the PC. Now text, panels and icons follow the screen (150 % there) and *Display* offers other
+  sizes. Tried with FreeRDP: resizing its window changes the desktop at once, to 1500x1000, and the size of things with it. Resizing the window of
+  Windows Remote Desktop is not tried.
+
 ## Mobian, 2026-12-26 13:20 +07
 
 - **The Tailscale app has accounts like the one for Android** (device package 1.14, installed; the owner's wish): add another, an alternate server

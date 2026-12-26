@@ -12,6 +12,7 @@ unset DBUS_SESSION_BUS_ADDRESS WAYLAND_DISPLAY
 export XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=XFCE XDG_SESSION_DESKTOP=xfce
 export GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb MOZ_ENABLE_WAYLAND=0
 export XDG_CONFIG_DIRS=/usr/share/samsung-a51/rdp/xdg:/etc/xdg
+export XDG_DATA_DIRS=/usr/share/samsung-a51/rdp/share:/usr/local/share:/usr/share
 # as in /etc/profile.d/samsung-a51-gpu.sh, which nobody reads here
 export PAN_MESA_DEBUG=nocrc
 export PULSE_SINK=xrdp-sink PULSE_SOURCE=xrdp-source

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Display
+Comment=Size of text and icons on the screen of the PC
+Keywords=display;settings;screen;resolution;scale;HiDPI;
+Exec=/usr/libexec/samsung-a51/rdp-scale
+Icon=org.xfce.settings.display
+Categories=XFCE;GTK;Settings;DesktopSettings;X-XFCE-SettingsDialog;X-XFCE-HardwareSettings;
+OnlyShowIn=XFCE;

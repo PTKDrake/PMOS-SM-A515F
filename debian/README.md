@@ -24,6 +24,8 @@ The program for the PC in `remote/` uses two more ports on the cable.
 **Remote desktop** (package `samsung-a51-rdp`, `files/rdp/`): Windows Remote Desktop, or any RDP program, to the phone's
 address (port 3389) with the user's name and password gives a full Xfce desktop beside Phosh on the phone's screen.
 xrdp comes from trixie-backports for its H.264. TLS only, no root. The desktop goes on when the PC disconnects.
+The PC decides the resolution, also when its window is resized; text, panels and icons follow the size of the screen, and
+*Display* in the settings takes another size (`files/rdp/scale`, in place of Xfce's dialog, which does nothing here).
 Its sound goes to the PC, the phone keeps its speaker. Firefox opens in one of the two desktops at a time (one profile).
 To turn it off: `sudo systemctl disable --now xrdp xrdp-sesman`.
 

@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Scale for the screen of the PC
+Exec=/usr/libexec/samsung-a51/rdp-scale watch
+NoDisplay=true
