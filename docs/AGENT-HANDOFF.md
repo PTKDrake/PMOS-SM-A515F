@@ -6,8 +6,9 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
 ## Mobian, 2026-12-26 19:45 +07
 
-- **The router's 5 GHz pauses are gone since the owner restarted it** (19:35): 5 of 9000 pings over 30 ms, the longest 40 (before: 27-58 of 1000, up to 180). It still
-  uses 160 MHz, now on channel 60, so width and radar channels were probably not the cause; what was is unknown. If the stutter comes back, restart the router first.
+- **The router's 5 GHz pauses are gone since the owner restarted it** (19:35): 5 of 9000 pings over 30 ms, the longest 40 (before: 27-58 of 1000, up to 180). Before that
+  the owner had switched DFS off in the router; the page shows it off, yet the radio uses channel 60 with 160 MHz, a radar channel. The pauses were still there after saving and gone after
+  the restart, so either the setting only took effect then or the restart itself helped: not told apart. If the stutter comes back, look at DFS and restart the router.
   RDP over this Wi-Fi has not been measured again.
 - **The phone stayed off the Wi-Fi after that restart**: the router went away during the handshake, NetworkManager took the key for wrong and waited for somebody to type it.
   `a51-wifi-again.timer` (device package 1.18) looks every two minutes and joins again, except where the user disconnected. The script brought the phone back from exactly this state;
