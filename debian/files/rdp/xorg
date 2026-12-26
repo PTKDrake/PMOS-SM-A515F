@@ -1,0 +1,4 @@
+#!/bin/sh
+# The X server of an RDP session. It copies and converts every frame, on the four
+# fast cores (4-7) three times as fast. Its programs may use all cores.
+exec taskset -c 4-7 /usr/lib/xorg/Xorg "$@"

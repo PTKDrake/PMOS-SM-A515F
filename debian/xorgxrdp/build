@@ -1,0 +1,4 @@
+#!/bin/bash
+# The Xorg part of xrdp from backports, faster with H.264: colour conversion for
+# ARM, and capture and encoding at the same time.
+SUITE=trixie-backports exec "$(dirname "$0")/../rebuild" xorgxrdp 1:0.10.5-2~bpo13+1 "Faster video: NEON, and capture while encoding." 2

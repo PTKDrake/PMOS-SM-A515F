@@ -1,0 +1,133 @@
+Description: capture a frame while the one before is encoded
+ The X server waited for the encoder before it looked at the screen again, so
+ their times added up.  With H.264 a second shared buffer lets them overlap.
+Forwarded: no
+
+--- a/module/rdpClientCon.c	2026-12-26 14:15:21.684863977 +0700
++++ b/module/rdpClientCon.c	2026-12-26 14:23:32.094237259 +0700
+@@ -220,6 +220,7 @@
+     clientCon->updateRetries = 0;
+     clientCon->dev = dev;
+     clientCon->shmemfd = -1;
++    clientCon->shmemfd_next = -1;
+     dev->last_event_time_ms = GetTimeInMillis();
+     dev->do_dirty_ons = 1;
+ 
+@@ -422,6 +423,12 @@
+                         clientCon->shmemfd,
+                         clientCon->shmem_bytes);
+     }
++    if (clientCon->shmemptr_next != NULL)
++    {
++        g_free_unmap_fd(clientCon->shmemptr_next,
++                        clientCon->shmemfd_next,
++                        clientCon->shmem_bytes);
++    }
+     free(clientCon);
+     return 0;
+ }
+@@ -718,8 +725,16 @@
+                         clientCon->shmem_bytes);
+         clientCon->shmemptr = NULL;
+         clientCon->shmemfd = -1;
+-        clientCon->shmem_bytes = 0;
+     }
++    if (clientCon->shmemptr_next != NULL)
++    {
++        g_free_unmap_fd(clientCon->shmemptr_next,
++                        clientCon->shmemfd_next,
++                        clientCon->shmem_bytes);
++        clientCon->shmemptr_next = NULL;
++        clientCon->shmemfd_next = -1;
++    }
++    clientCon->shmem_bytes = 0;
+     if (g_alloc_shm_map_fd(&shmemptr, &shmemfd, bytes) != 0)
+     {
+         LLOGLN(0, ("rdpClientConAllocateSharedMemory: g_alloc_shm_map_fd "
+@@ -728,6 +743,11 @@
+     clientCon->shmemptr = shmemptr;
+     clientCon->shmemfd = shmemfd;
+     clientCon->shmem_bytes = bytes;
++    if (g_alloc_shm_map_fd(&shmemptr, &shmemfd, bytes) == 0)
++    {
++        clientCon->shmemptr_next = shmemptr;
++        clientCon->shmemfd_next = shmemfd;
++    }
+     LLOGLN(0, ("rdpClientConAllocateSharedMemory: shmemfd %d shmemptr %p "
+             "bytes %d",
+             clientCon->shmemfd, clientCon->shmemptr,
+@@ -2844,6 +2864,35 @@
+ }
+ 
+ /******************************************************************************/
++/* how many frames may be on their way to the encoder when the next is captured.
++   With H.264 each frame carries only its own changes and the encoder collects
++   them, so with a second buffer one can be captured while the other is encoded */
++static int
++rdpClientConMaxAhead(rdpClientCon *clientCon)
++{
++    return (clientCon->client_info.capture_code == CC_GFX_A2) &&
++           (clientCon->shmemptr_next != NULL);
++}
++
++/******************************************************************************/
++static void
++rdpClientConNextSharedMemory(rdpClientCon *clientCon)
++{
++    uint8_t *shmemptr;
++    int shmemfd;
++
++    if (rdpClientConMaxAhead(clientCon) > 0)
++    {
++        shmemptr = clientCon->shmemptr;
++        shmemfd = clientCon->shmemfd;
++        clientCon->shmemptr = clientCon->shmemptr_next;
++        clientCon->shmemfd = clientCon->shmemfd_next;
++        clientCon->shmemptr_next = shmemptr;
++        clientCon->shmemfd_next = shmemfd;
++    }
++}
++
++/******************************************************************************/
+ /* this is called to capture a rect from the screen, if in a multi monitor
+    session, this will get called for each monitor
+    after the capture, it sends the info to xrdp
+@@ -2892,6 +2941,7 @@
+             }
+             rdpClientConSendPaintRectShmFd(clientCon->dev, clientCon, id,
+                                            cap_dirty, rects, num_rects);
++            rdpClientConNextSharedMemory(clientCon);
+             free(rects);
+         }
+         else
+@@ -2931,7 +2981,8 @@
+                clientCon->shmemstatus, clientCon->rect_id, clientCon->rect_id_ack));
+         return 0;
+     }
+-    if ((clientCon->rect_id > clientCon->rect_id_ack) ||
++    if ((clientCon->rect_id >
++            clientCon->rect_id_ack + rdpClientConMaxAhead(clientCon)) ||
+         /* do not allow captures until we have the client_info */
+         clientCon->client_info.size == 0)
+     {
+@@ -2960,7 +3011,8 @@
+         while (monitor_index < monitor_count)
+         {
+             // Did we get anything from the last monitor?
+-            if (clientCon->rect_id > clientCon->rect_id_ack)
++            if (clientCon->rect_id >
++                    clientCon->rect_id_ack + rdpClientConMaxAhead(clientCon))
+             {
+                 LLOGLN(10, ("rdpDeferredUpdateCallback: reschedule rect_id %d "
+                        "rect_id_ack %d",
+--- a/module/rdpClientCon.h	2026-12-26 14:15:21.684091171 +0700
++++ b/module/rdpClientCon.h	2026-12-26 14:15:21.722285563 +0700
+@@ -108,6 +108,8 @@
+ 
+     uint8_t *shmemptr;
+     int shmemfd;
++    uint8_t *shmemptr_next; /* for the frame after, see rdpClientConMaxAhead */
++    int shmemfd_next;
+     int shmem_bytes;
+     int shmem_lineBytes;
+     RegionPtr shmRegion;

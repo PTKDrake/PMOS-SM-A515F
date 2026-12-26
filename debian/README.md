@@ -48,6 +48,7 @@ Six builds of ours come first, each done once:
 - `debian/phosh/build`: Debian's phosh with a home bar that stays high enough for a finger at a low display scale
 - `debian/gnome-control-center/build`: Debian's Settings with a Wi-Fi list that notices the end of connecting
 - `debian/btop/build`: Debian's btop with the load, clock and temperature of the Mali GPU
+- `debian/xorgxrdp/build`: the Xorg part of xrdp from backports, with NEON and overlapping capture for faster video
 - `remote/phone/build`: the phone's side of the remote control (`remote/README.md`)
 
 The rebuilds of Debian packages go through `debian/rebuild`. An update from Debian replaces them: set the version and build again.

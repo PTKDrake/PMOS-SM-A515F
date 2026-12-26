@@ -19,7 +19,7 @@ mkdir -p /run/samsung-a51 "${keep%/*}"
 start() {
 	: > "$want"
 	systemctl stop --no-block a51-power-key.service
-	chmod 660 "$card"
+	chgrp video "$card"
 	echo 0 > /sys/class/graphics/fb0/blank
 	# without it greetd shows its login screen, as after a logout
 	rm -f /run/greetd.run
@@ -38,7 +38,8 @@ off)
 	systemctl stop greetd.service $others
 	# every new desktop for the PC opens all the cards there are, and closing this
 	# one lights the panel
-	chmod 600 "$card"
+	# (the group, as logind sets the mode anew with every login)
+	chgrp root "$card"
 	# the compositor gives the panel back lit, with an empty console
 	sleep 1
 	echo 4 > /sys/class/graphics/fb0/blank

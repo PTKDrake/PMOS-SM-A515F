@@ -1,0 +1,128 @@
+Description: NEON for the colour conversion of the H.264 mode
+ On amd64 and x86 there is SSE2 for it, on ARM only plain C: the largest part of
+ the X server's time during a video.  Gives the same bytes as the C function.
+Forwarded: no
+
+--- a/module/rdpSimd.c	2026-12-26 13:55:34.939242040 +0700
++++ b/module/rdpSimd.c	2026-12-26 13:55:34.940359121 +0700
+@@ -317,6 +317,107 @@
+ 
+ #endif
+ 
++#if defined(__aarch64__)
++#include <arm_neon.h>
++
++/******************************************************************************/
++/* Y of 16 pixels, same numbers as a8r8g8b8_to_nv12_709fr_box */
++static inline uint8x16_t
++neon_y_709fr(uint8x16x4_t p)
++{
++    uint16x8_t lo;
++    uint16x8_t hi;
++
++    lo = vmull_u8(vget_low_u8(p.val[2]), vdup_n_u8(54));
++    lo = vmlal_u8(lo, vget_low_u8(p.val[1]), vdup_n_u8(183));
++    lo = vmlal_u8(lo, vget_low_u8(p.val[0]), vdup_n_u8(18));
++    hi = vmull_high_u8(p.val[2], vdupq_n_u8(54));
++    hi = vmlal_high_u8(hi, p.val[1], vdupq_n_u8(183));
++    hi = vmlal_high_u8(hi, p.val[0], vdupq_n_u8(18));
++    return vshrn_high_n_u16(vshrn_n_u16(lo, 8), hi, 8);
++}
++
++/******************************************************************************/
++/* (a * ca - b * cb - c * cc) / 256 of 8 pixels, neighbours added */
++static inline int16x8_t
++neon_uv_709fr(uint8x16_t a, uint8x16_t b, uint8x16_t c,
++              uint8_t ca, uint8_t cb, uint8_t cc)
++{
++    uint16x8_t lo;
++    uint16x8_t hi;
++
++    /* the sums fit 16 bits signed, the steps between may wrap */
++    lo = vmull_u8(vget_low_u8(a), vdup_n_u8(ca));
++    lo = vmlsl_u8(lo, vget_low_u8(b), vdup_n_u8(cb));
++    lo = vmlsl_u8(lo, vget_low_u8(c), vdup_n_u8(cc));
++    hi = vmull_high_u8(a, vdupq_n_u8(ca));
++    hi = vmlsl_high_u8(hi, b, vdupq_n_u8(cb));
++    hi = vmlsl_high_u8(hi, c, vdupq_n_u8(cc));
++    return vpaddq_s16(vshrq_n_s16(vreinterpretq_s16_u16(lo), 8),
++                      vshrq_n_s16(vreinterpretq_s16_u16(hi), 8));
++}
++
++/******************************************************************************/
++static int
++a8r8g8b8_to_nv12_709fr_box_neon(const uint8_t *s8, int src_stride,
++                                uint8_t *d8_y, int dst_stride_y,
++                                uint8_t *d8_uv, int dst_stride_uv,
++                                int width, int height)
++{
++    int aligned_width;
++    int index;
++    int jndex;
++    const uint8_t *sa;
++    const uint8_t *sb;
++    uint8_t *ya;
++    uint8_t *yb;
++    uint8_t *uv;
++    uint8x16x4_t a;
++    uint8x16x4_t b;
++    int16x8_t u;
++    int16x8_t v;
++    uint8x8x2_t out;
++
++    aligned_width = width & ~15;
++    for (jndex = 0; jndex < height; jndex += 2)
++    {
++        sa = s8 + src_stride * jndex;
++        sb = sa + src_stride;
++        ya = d8_y + dst_stride_y * jndex;
++        yb = ya + dst_stride_y;
++        uv = d8_uv + dst_stride_uv * (jndex / 2);
++        for (index = 0; index < aligned_width; index += 16)
++        {
++            a = vld4q_u8(sa + index * 4);
++            b = vld4q_u8(sb + index * 4);
++            vst1q_u8(ya + index, neon_y_709fr(a));
++            vst1q_u8(yb + index, neon_y_709fr(b));
++            u = vaddq_s16(neon_uv_709fr(a.val[0], a.val[1], a.val[2],
++                                        128, 99, 29),
++                          neon_uv_709fr(b.val[0], b.val[1], b.val[2],
++                                        128, 99, 29));
++            v = vaddq_s16(neon_uv_709fr(a.val[2], a.val[1], a.val[0],
++                                        128, 116, 12),
++                          neon_uv_709fr(b.val[2], b.val[1], b.val[0],
++                                        128, 116, 12));
++            /* 128 for each of the four, 2 to round */
++            out.val[0] = vqshrun_n_s16(vaddq_s16(u, vdupq_n_s16(514)), 2);
++            out.val[1] = vqshrun_n_s16(vaddq_s16(v, vdupq_n_s16(514)), 2);
++            vst2_u8(uv + index, out);
++        }
++    }
++    if ((aligned_width < width) && (height > 0))
++    {
++        return a8r8g8b8_to_nv12_709fr_box(s8 + aligned_width * 4, src_stride,
++                                          d8_y + aligned_width, dst_stride_y,
++                                          d8_uv + aligned_width,
++                                          dst_stride_uv,
++                                          width - aligned_width, height);
++    }
++    return 0;
++}
++#endif
++
+ /*****************************************************************************/
+ Bool
+ rdpSimdInit(ScreenPtr pScreen, ScrnInfoPtr pScrn)
+@@ -334,6 +435,12 @@
+     dev->a8r8g8b8_to_nv12_box = a8r8g8b8_to_nv12_box;
+     dev->a8r8g8b8_to_nv12_709fr_box = a8r8g8b8_to_nv12_709fr_box;
+     dev->a8r8g8b8_to_yuvalp_box = a8r8g8b8_to_yuvalp_box;
++#if defined(__aarch64__)
++    if (g_simd_use_accel)
++    {
++        dev->a8r8g8b8_to_nv12_709fr_box = a8r8g8b8_to_nv12_709fr_box_neon;
++    }
++#endif
+ #if SIMD_USE_ACCEL
+     if (g_simd_use_accel)
+     {

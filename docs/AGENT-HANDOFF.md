@@ -4,6 +4,16 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-26 16:20 +07
+
+- **Video over RDP: from 9.5 to 26-30 frames a second** (YouTube, 2560x1600, FreeRDP over Wi-Fi; in the first half minute, while the page loads, 15-24).
+  The stages waited for each other while the processor was two thirds idle. Four changes: the colour conversion of `xorgxrdp` in NEON
+  (29 to 6 ms a frame, same bytes), a second buffer so that a frame is captured while the last one is encoded (both in `debian/xorgxrdp/`),
+  three threads for x264, and X server and encoder on the fast cores only (`samsung-a51-rdp` 1.7). What is left: reading the frame back from the GPU.
+  Not tried yet with Windows' client. The owner's session has it after the next logout (`a51rdpnew` then restarts xrdp once).
+- **The panel in "Remote only"**, again: logind gave the display controller's node back to its group with every login, so now its group is taken
+  away instead of the mode (device package 1.17). One new desktop started without lighting it. **The owner's finger on the power key** brought Phosh back (16:04).
+
 ## Mobian, 2026-12-26 13:55 +07
 
 - **A new look for the desktop over RDP** (`samsung-a51-rdp` 1.6, installed; the owner found Xfce's own ugly): Orchis, Inter, the phone's wallpaper,

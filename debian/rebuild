@@ -1,6 +1,6 @@
 #!/bin/bash
 # rebuild PACKAGE VERSION CHANGE [REVISION]: rebuilds a Debian 13 package with the patches in
-# debian/PACKAGE/, in an arm64 chroot. The small build scripts there call it. Run
+# debian/PACKAGE/, in an arm64 chroot (SUITE=trixie-backports: from there). The small build scripts there call it. Run
 # as root. Needs mmdebstrap and an arm64 binfmt entry with the F flag; takes a
 # good while. The packages end up in build/work/debian-PACKAGE/out. When Debian
 # publishes a newer version, set it in the build script and run that again.
@@ -12,6 +12,7 @@ mirror=${MIRROR:-http://deb.debian.org/debian}
 here=$(cd "$(dirname "$0")" && pwd)
 work=$here/../build/work/debian-$package
 root=$work/chroot
+suite=${SUITE:-trixie}
 key=/usr/share/keyrings/debian-archive-keyring.gpg
 PATH=$PATH:$work/../debian/tools/usr/bin
 mkdir -p "$work/tmp" "$work/out"
@@ -28,6 +29,10 @@ rm -rf "$root/build"
 mkdir -p "$root/build"
 mkdir "$root/build/patches"
 cp "$here/$package"/*.patch "$root/build/patches/"
+: > "$root/etc/apt/sources.list.d/suite.list"
+[ "$suite" = trixie ] || for t in deb deb-src; do
+	echo "$t [signed-by=$key] $mirror $suite main"
+done > "$root/etc/apt/sources.list.d/suite.list"
 cat > "$root/build/run.sh" <<EOF
 set -eu
 export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
@@ -43,8 +48,8 @@ done
 QUILT_PATCHES=debian/patches quilt push -a
 # not nodoc: the build wants the introspection headers anyway
 export DEB_BUILD_PROFILES=nocheck
-apt-get -y --no-install-recommends -P nocheck build-dep ./
-DEBFULLNAME="exynos-linux port" DEBEMAIL=noreply@invalid dch -b -v $version$suffix -D trixie --force-distribution "$change"
+apt-get -y --no-install-recommends -t $suite -P nocheck build-dep ./
+DEBFULLNAME="exynos-linux port" DEBEMAIL=noreply@invalid dch -b -v $version$suffix -D $suite --force-distribution "$change"
 DEB_BUILD_OPTIONS="nocheck noautodbgsym parallel=${JOBS:-6}" nice -n 10 dpkg-buildpackage -us -uc -b
 EOF
 # shellcheck disable=SC2016

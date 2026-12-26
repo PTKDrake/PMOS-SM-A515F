@@ -160,7 +160,7 @@ put 644 "$dbg/50-duranium-usb-debug-nm.conf" "$d/usr/lib/NetworkManager/conf.d/5
 echo "/etc/kernel/cmdline" > "$work/conffiles"
 printf '%s\n' /etc/apt/preferences.d/samsung-a51-mesa.pref /etc/apt/preferences.d/samsung-a51-mozilla.pref \
 	/etc/apt/sources.list.d/mozilla.sources /etc/profile.d/samsung-a51-gpu.sh /etc/phosh/phoc.ini /etc/initramfs/post-update.d/a51-uki >> "$work/conffiles"
-control "$d" device-samsung-a51 "1.16" \
+control "$d" device-samsung-a51 "1.17" \
 	"cryptsetup-bin, e2fsprogs, gir1.2-adw-1, gir1.2-gtk-4.0, grim, initramfs-tools, kmod, libglib2.0-bin, neard, pipewire-bin, procps, python3, python3-gi, systemd-boot-efi, systemd-ukify, util-linux, wireplumber, wlr-randr, wtype" \
 	"Samsung Galaxy A51 support for Mobian"
 cp "$work/conffiles" "$d/DEBIAN/conffiles"
@@ -197,12 +197,14 @@ put 644 "$rf/sesman.ini" "$r/usr/share/samsung-a51/rdp/sesman.ini"
 put 755 "$rf/session" "$r/usr/libexec/samsung-a51/rdp-session"
 put 755 "$rf/scale" "$r/usr/libexec/samsung-a51/rdp-scale"
 put 755 "$rf/sound" "$r/usr/libexec/samsung-a51/rdp-sound"
+put 755 "$rf/xorg" "$r/usr/libexec/samsung-a51/rdp-xorg"
+put 644 "$rf/gfx.toml" "$r/usr/share/samsung-a51/rdp/gfx.toml"
 put 644 "$rf/xrdp.conf" "$r/usr/lib/systemd/system/xrdp.service.d/samsung-a51.conf"
 put 644 "$rf/xrdp-sesman.conf" "$r/usr/lib/systemd/system/xrdp-sesman.service.d/samsung-a51.conf"
 put 644 "$rf/xorg.conf" "$r/etc/X11/xrdp/samsung-a51.conf"
 put 644 "$rf/apt.pref" "$r/etc/apt/preferences.d/samsung-a51-rdp.pref"
-control "$r" samsung-a51-rdp "1.6" \
-	"coreutils, dbus-daemon, fonts-inter, fonts-jetbrains-mono, gir1.2-adw-1, gnome-backgrounds, orchis-gtk-theme, papirus-icon-theme, pipewire-bin, pipewire-module-xrdp, thunar, x11-utils, x11-xserver-utils, xauth, xfce4, xfce4-docklike-plugin, xfce4-notifyd, xfce4-terminal, xfce4-whiskermenu-plugin, xfconf, xorgxrdp, xrdp (>= 0.10.5)" \
+control "$r" samsung-a51-rdp "1.7" \
+	"coreutils, dbus-daemon, fonts-inter, fonts-jetbrains-mono, gir1.2-adw-1, gnome-backgrounds, orchis-gtk-theme, papirus-icon-theme, pipewire-bin, pipewire-module-xrdp, thunar, x11-utils, x11-xserver-utils, xauth, xfce4, xfce4-docklike-plugin, xfce4-notifyd, xfce4-terminal, xfce4-whiskermenu-plugin, xfconf, util-linux, xorgxrdp, xrdp (>= 0.10.5)" \
 	"Xfce desktop over RDP for the Samsung Galaxy A51"
 printf '%s\n' /etc/X11/xrdp/samsung-a51.conf /etc/apt/preferences.d/samsung-a51-rdp.pref > "$r/DEBIAN/conffiles"
 cat > "$r/DEBIAN/postinst" <<'EOF'
@@ -225,7 +227,7 @@ for x in ffmpeg libavcodec61 libavutil59 libavformat61 libavfilter10 libavdevice
 	cp "$1" "$work/debs/"
 done
 for x in phosh/phosh_ phosh/phosh-common_ phosh/libphosh-0.45-0_ phosh/phosh-mobile-tweaks_ \
-	gnome-control-center/gnome-control-center_ gnome-control-center/gnome-control-center-data_ btop/btop_; do
+	gnome-control-center/gnome-control-center_ gnome-control-center/gnome-control-center-data_ btop/btop_ xorgxrdp/xorgxrdp_; do
 	set -- "$repo/build/work/debian-${x%%/*}/out/${x#*/}"*.deb
 	[ -e "$1" ] || { echo "no $x package (debian/README.md)" >&2; exit 1; }
 	cp "$1" "$work/debs/"
