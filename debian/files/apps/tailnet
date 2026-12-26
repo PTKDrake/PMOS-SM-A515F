@@ -2,8 +2,8 @@
 """Tailscale on the phone: log in, to Tailscale's server or one of your own
 (Headscale), switch it on and off, see and copy addresses.
 
-All of it goes through the tailscale command.  tailscaled takes orders from one
-user besides root, the operator; the first order makes this user the operator."""
+All of it goes through the tailscale command, orders with sudo: tailscaled also
+takes them from a user named as its operator, but a new account forgets that one."""
 
 import json
 import os
@@ -18,7 +18,6 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 APP_ID = "org.exynoslinux.Tailnet"
-USER = GLib.get_user_name()
 DEFAULT_SERVER = "https://controlplane.tailscale.com"
 
 
@@ -50,6 +49,66 @@ def run(args, done=None):
     return process
 
 
+def column(*children, spacing=12, **options):
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=spacing, **options)
+    for child in children:
+        box.append(child)
+    return box
+
+
+def page(title, content, *buttons, tag=None):
+    """A page of the window, with the way back in its bar."""
+    bar = Adw.HeaderBar()
+    for button in buttons:
+        bar.pack_end(button)
+    view = Adw.ToolbarView(content=content)
+    view.add_top_bar(bar)
+    result = Adw.NavigationPage(title=title, child=view)
+    if tag:
+        result.set_tag(tag)
+    return result
+
+
+class ServerPage:
+    """Another account, at a server of one's own or with a key."""
+
+    def __init__(self, window):
+        self.window = window
+        self.url = Gtk.Entry(placeholder_text="https://my.custom.server.com", input_purpose=Gtk.InputPurpose.URL)
+        self.key = Gtk.PasswordEntry(show_peek_icon=True, placeholder_text="tskey-auth-… or hskey-auth-…")
+        self.add = Gtk.Button(label="Add account", halign=Gtk.Align.START, margin_top=12,
+                              css_classes=["pill", "suggested-action"])
+        self.add.connect("clicked", self.on_add)
+        for entry in (self.url, self.key):
+            entry.connect("changed", self.on_changed)
+            entry.connect("activate", self.on_add)
+        text = dict(xalign=0, wrap=True)
+        content = column(
+            column(Gtk.Label(label="Use an alternate server", css_classes=["title-3"], **text),
+                   Gtk.Label(label="Enter the URL of an alternate Tailscale server or your self-hosted Headscale server.",
+                             css_classes=["dim-label"], **text), spacing=6),
+            column(Gtk.Label(label="Custom control server URL", css_classes=["heading"], **text), self.url, spacing=6),
+            column(Gtk.Label(label="Auth key (optional)", css_classes=["heading"], **text), self.key,
+                   Gtk.Label(label="Logs in without the login page.", css_classes=["dim-label", "caption"], **text), spacing=6),
+            self.add, spacing=24, margin_top=18, margin_bottom=18, margin_start=18, margin_end=18)
+        self.page = page("Add another account", Gtk.ScrolledWindow(
+            child=Adw.Clamp(child=content, maximum_size=500), hscrollbar_policy=Gtk.PolicyType.NEVER))
+        self.on_changed()
+
+    def on_changed(self, *_):
+        server = server_address(self.url.get_text())
+        if server is None:
+            self.url.add_css_class("error")
+        else:
+            self.url.remove_css_class("error")
+        # a key alone is for Tailscale's own server
+        self.add.set_sensitive(bool(server) or server == "" and bool(self.key.get_text().strip()))
+
+    def on_add(self, _widget):
+        if self.add.get_sensitive():
+            self.window.add_account(server_address(self.url.get_text()), self.key.get_text().strip())
+
+
 class Window(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Tailscale", default_width=400, default_height=720)
@@ -60,37 +119,26 @@ class Window(Adw.ApplicationWindow):
         self.setting = False
         self.server = ""
         self.waiting = None
+        self.latest = None
+        self.accounts = []
 
         self.toasts = Adw.ToastOverlay()
+        self.set_content(self.toasts)
+        self.nav = Adw.NavigationView()
+        self.toasts.set_child(self.nav)
         self.stack = Gtk.Stack()
-        self.toasts.set_child(self.stack)
-        view = Adw.ToolbarView(content=self.toasts)
-        view.add_top_bar(Adw.HeaderBar())
-        self.set_content(view)
+        people = Gtk.Button(icon_name="avatar-default-symbolic", tooltip_text="Accounts")
+        people.connect("clicked", lambda *_: self.nav.push(self.accounts_page))
+        self.nav.add(page("Tailscale", self.stack, people, tag="main"))
 
         self.login = Gtk.Button(label="Log in", halign=Gtk.Align.CENTER, css_classes=["pill", "suggested-action"])
         self.login.connect("clicked", self.on_login)
         self.copy_link = Gtk.Button(label="Copy the link for another device", halign=Gtk.Align.CENTER,
                                     css_classes=["flat"], visible=False)
         self.copy_link.connect("clicked", lambda *_: self.copy(self.address))
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        box.append(self.login)
-        box.append(self.copy_link)
-        more = Gtk.ToggleButton(label="Own server or key", halign=Gtk.Align.CENTER, css_classes=["flat"])
-        own = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
-        self.server_row = Adw.EntryRow(title="Server address (Headscale)", input_purpose=Gtk.InputPurpose.URL)
-        self.key_row = Adw.PasswordEntryRow(title="Login key, if you have one")
-        own.append(self.server_row)
-        own.append(self.key_row)
-        reveal = Gtk.Revealer(child=own)
-        more.bind_property("active", reveal, "reveal-child", 0)
-        self.more = more
-        self.server_row.connect("changed", self.on_typed)
-        self.key_row.connect("changed", self.on_typed)
-        box.append(more)
-        box.append(reveal)
-        self.welcome = Adw.StatusPage(icon_name=APP_ID, title="Tailscale", child=box,
-                                      description="Reach this phone from your other devices, wherever they are.")
+        other = Gtk.Button(label="Use an alternate server", halign=Gtk.Align.CENTER, css_classes=["flat"])
+        other.connect("clicked", self.on_other_server)
+        self.welcome = Adw.StatusPage(icon_name=APP_ID, title="Tailscale", child=column(self.login, self.copy_link, other))
         self.stack.add_named(self.welcome, "login")
 
         self.page = Adw.PreferencesPage()
@@ -102,7 +150,12 @@ class Window(Adw.ApplicationWindow):
         self.stack.add_named(self.page, "main")
         self.groups = []
 
-        self.read_server()
+        self.accounts_bin = Adw.Bin()
+        self.accounts_page = page("Accounts", self.accounts_bin)
+        self.accounts_page.connect("showing", lambda *_: self.read_settings())
+        self.show_accounts()
+
+        self.read_settings()
         self.refresh()
         GLib.timeout_add_seconds(3, self.on_timer)
 
@@ -119,17 +172,65 @@ class Window(Adw.ApplicationWindow):
         self.get_clipboard().set(text)
         self.say("Copied")
 
-    def read_server(self):
-        def done(worked, output):
+    def read_settings(self):
+        """The server and the accounts; they change only by an order."""
+        def prefs(worked, output):
             try:
                 self.server = server_address(json.loads(output).get("ControlURL") or "") or "" if worked else ""
             except ValueError:
                 self.server = ""
-            if self.server and not self.server_row.get_text():
-                self.server_row.set_text(self.server)
-                self.more.set_active(True)
             self.shown = None
-        run(["tailscale", "debug", "prefs"], done)
+
+        def accounts(worked, output):
+            try:
+                self.accounts = json.loads(output) or [] if worked else []
+            except ValueError:
+                self.accounts = []
+            self.show_accounts()
+        run(["tailscale", "debug", "prefs"], prefs)
+        # not for everybody, unlike the prefs
+        self.order(["switch", "--list", "--json"], accounts)
+
+    def show_accounts(self):
+        content = Adw.PreferencesPage()
+        if self.accounts:
+            group = Adw.PreferencesGroup()
+            for account in self.accounts:
+                name = account.get("nickname") or account.get("account") or account.get("tailnet") or "?"
+                row = Adw.ActionRow(title=GLib.markup_escape_text(name),
+                                    subtitle=GLib.markup_escape_text(account.get("tailnet") or ""))
+                row.add_prefix(Adw.Avatar(size=36, text=name, show_initials=True))
+                if account.get("selected"):
+                    row.add_suffix(Gtk.Image(icon_name="object-select-symbolic", tooltip_text="In use"))
+                else:
+                    row.set_activatable(True)
+                    row.connect("activated", self.on_account, account.get("id"))
+                group.add(row)
+            content.add(group)
+        group = Adw.PreferencesGroup()
+        for title, subtitle, action in (
+                ("Add another account", "", lambda *_: self.add_account("", "")),
+                ("Use an alternate server", "Headscale, or with an auth key", self.on_other_server)):
+            row = Adw.ActionRow(title=title, subtitle=subtitle, activatable=True)
+            row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+            row.connect("activated", action)
+            group.add(row)
+        content.add(group)
+        if any(account.get("selected") for account in self.accounts):
+            group = Adw.PreferencesGroup()
+            out = Adw.ButtonRow(title="Log out", css_classes=["destructive-action"])
+            out.connect("activated", self.on_logout)
+            group.add(out)
+            content.add(group)
+        self.accounts_bin.set_child(content)
+
+    def on_other_server(self, _widget):
+        self.nav.push(ServerPage(self).page)
+
+    def on_account(self, _row, account):
+        self.forget_login()
+        self.nav.pop_to_tag("main")
+        self.order(["switch", account], self.after)
 
     def refresh(self):
         run(["tailscale", "status", "--json"], self.on_status)
@@ -148,50 +249,41 @@ class Window(Adw.ApplicationWindow):
         self.state = status.get("BackendState")
         if self.state in ("NeedsLogin", "NoState"):
             self.show_login(status.get("AuthURL") or "")
-        else:
-            self.logging_in = False
+        elif not self.logging_in:
             self.show_network(status)
 
     def show_login(self, address):
         self.stack.set_visible_child_name("login")
-        self.welcome.set_description("Reach this phone from your other devices, wherever they are.")
         if address and address != self.address and self.logging_in:
             self.open(address)
         self.address = address
         self.show_button()
 
-    def is_new_order(self):
-        """The fields ask for another login than the one that waits."""
-        return server_address(self.server_row.get_text()) != self.server or bool(self.key_row.get_text())
-
-    def on_typed(self, _row):
-        if server_address(self.server_row.get_text()) is None:
-            self.server_row.add_css_class("error")
-        else:
-            self.server_row.remove_css_class("error")
-        self.show_button()
-
     def show_button(self):
-        fresh = self.is_new_order()
-        address = self.address and not fresh
-        self.copy_link.set_visible(bool(address))
-        self.login.set_sensitive((fresh or bool(address) or not self.logging_in)
-                                 and server_address(self.server_row.get_text()) is not None)
-        self.login.set_label("Open the login page" if address else
-                             "Waiting…" if self.logging_in and not fresh else "Log in")
+        busy = self.logging_in or bool(self.address)
+        self.welcome.set_description("Log in at " + (self.server or "login.tailscale.com") + " to go on." if busy else
+                                     "Reach this phone from your other devices, wherever they are.")
+        self.copy_link.set_visible(bool(self.address))
+        self.login.set_sensitive(bool(self.address) or not self.logging_in)
+        self.login.set_label("Open the login page" if self.address else "Waiting…" if self.logging_in else "Log in")
 
     def open(self, address):
         Gtk.UriLauncher(uri=address).launch(self, None, None)
 
     def on_login(self, _button):
-        if self.address and not self.is_new_order():
+        if self.address:
             self.logging_in = True
             self.open(self.address)
-            return
-        self.server = server_address(self.server_row.get_text())
-        self.address = ""
-        key = self.key_row.get_text().strip()
-        args = ["up", "--operator=" + USER, "--login-server=" + (self.server or DEFAULT_SERVER)]
+        elif any(account.get("selected") for account in self.accounts):
+            # an account whose login ran out
+            self.wait_for_login(["up", "--timeout=15m", "--login-server=" + (self.server or DEFAULT_SERVER)])
+        else:
+            self.add_account("", "")
+
+    def add_account(self, server, key):
+        """A new account beside those there are; server "" is Tailscale's own."""
+        # ends some time also when nobody logs in and this window is gone
+        args = ["login", "--timeout=15m", "--login-server=" + (server or DEFAULT_SERVER)]
         keyfile = None
         if key:
             # not on the command line, where every program can read it
@@ -199,13 +291,24 @@ class Window(Adw.ApplicationWindow):
             with os.fdopen(handle, "w") as f:
                 f.write(key)
             args.append("--auth-key=file:" + keyfile)
-            self.key_row.set_text("")
-        self.logging_in = True
-        self.show_button()
+        self.nav.pop_to_tag("main")
+        self.server = server
+        self.wait_for_login(args, keyfile)
+
+    def forget_login(self):
+        self.latest = None
+        self.logging_in = False
+        self.address = ""
         if self.waiting:
             self.waiting.force_exit()
-        mine = object()
-        self.latest = mine
+            self.waiting = None
+
+    def wait_for_login(self, args, keyfile=None):
+        self.forget_login()
+        self.logging_in = True
+        self.stack.set_visible_child_name("login")
+        self.show_button()
+        self.latest = mine = object()
 
         def done(worked, output):
             if keyfile:
@@ -218,19 +321,14 @@ class Window(Adw.ApplicationWindow):
         self.order(args, done, True)
 
     def order(self, args, done, waits=False):
-        def set_operator(worked, output):
-            if not worked:
-                done(False, output)
-                return
-            process = run(["tailscale"] + args, done)
-            if waits:
-                self.waiting = process
-        run(["sudo", "-n", "tailscale", "set", "--operator=" + USER], set_operator)
+        process = run(["sudo", "-n", "tailscale"] + args, done)
+        if waits:
+            self.waiting = process
 
     def after(self, worked, output):
         if not worked:
             self.say(output.splitlines()[-1] if output else "That did not work")
-        self.read_server()
+        self.read_settings()
         self.refresh()
 
     def on_switch(self, _row, _property):
@@ -281,11 +379,6 @@ class Window(Adw.ApplicationWindow):
         if not peers:
             group.set_description("None yet. Install Tailscale on your computer and log in with the same account.")
         self.add_group(group)
-        group = Adw.PreferencesGroup()
-        out = Adw.ButtonRow(title="Log out", css_classes=["destructive-action"])
-        out.connect("activated", self.on_logout)
-        group.add(out)
-        self.add_group(group)
 
     def add_group(self, group):
         self.page.add(group)
@@ -313,8 +406,13 @@ class Window(Adw.ApplicationWindow):
         dialog.add_response("cancel", "Cancel")
         dialog.add_response("logout", "Log out")
         dialog.set_response_appearance("logout", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.connect("response", lambda _d, r: r == "logout" and self.order(["logout"], self.after))
+        dialog.connect("response", self.on_logout_answer)
         dialog.present(self)
+
+    def on_logout_answer(self, _dialog, answer):
+        if answer == "logout":
+            self.nav.pop_to_tag("main")
+            self.order(["logout"], self.after)
 
 
 class App(Adw.Application):

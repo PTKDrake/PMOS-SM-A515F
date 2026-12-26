@@ -28,8 +28,8 @@ Its sound goes to the PC, the phone keeps its speaker. Firefox opens in one of t
 To turn it off: `sudo systemctl disable --now xrdp xrdp-sesman`.
 
 **Tailscale** is on the owner's phone from its own repository (pkgs.tailscale.com), not in the image. Where it is installed, the
-app *Tailscale* (`files/apps/tailnet`) logs in (also to a server of one's own like Headscale, and with a login key), switches it on and off
-and copies addresses.
+app *Tailscale* (`files/apps/tailnet`) keeps several accounts (also at a server of one's own like Headscale, and with an auth key), switches
+it on and off and copies addresses. It gives its orders with `sudo`, so it needs the `sudo` without a password.
 
 **Home screen** (`files/apps/home-screen`) is an app that puts programs on Phosh's home screen or hides them, fills the dock, and
 makes entries for programs built by hand, scripts and websites. Phosh hides everything that does not say it fits a phone.
