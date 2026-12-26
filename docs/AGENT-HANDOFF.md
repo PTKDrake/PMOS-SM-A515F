@@ -4,6 +4,15 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-26 13:05 +07
+
+- **Two apps of ours** (`debian/files/apps/`, device package 1.12, installed): *Home screen* (what is on Phosh's home screen and in the dock, new
+  entries for programs, scripts and websites) and *Tailscale* (log in, on and off, addresses). Python and libadwaita, no Flatpak: Trayscale and Pins
+  exist only there. Checked in a headless phoc of the phone's size: showing, hiding, new entries; Tailscale with a made-up `tailscale`
+  (login page, on, off). Not tried: a real login, the owner's finger, picking a file or an icon.
+- **Firefox was not on the home screen** since the change to Mozilla's build (other name than `firefox-esr`): it is now, also in the dock.
+- **Next**: as below.
+
 ## Mobian, 2026-12-26 12:10 +07
 
 - **New direction: the phone becomes a home server** (the owner, today); SIM, 4G and cameras no longer matter much.

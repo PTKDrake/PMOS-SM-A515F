@@ -27,7 +27,11 @@ xrdp comes from trixie-backports for its H.264. TLS only, no root. The desktop g
 Its sound goes to the PC, the phone keeps its speaker. Firefox opens in one of the two desktops at a time (one profile).
 To turn it off: `sudo systemctl disable --now xrdp xrdp-sesman`.
 
-**Tailscale** is on the owner's phone from its own repository (pkgs.tailscale.com), not in the image: `sudo tailscale up` logs in.
+**Tailscale** is on the owner's phone from its own repository (pkgs.tailscale.com), not in the image. Where it is installed, the
+app *Tailscale* (`files/apps/tailnet`) logs in, switches it on and off and copies addresses.
+
+**Home screen** (`files/apps/home-screen`) is an app that puts programs on Phosh's home screen or hides them, fills the dock, and
+makes entries for programs built by hand, scripts and websites. Phosh hides everything that does not say it fits a phone.
 
 Six builds of ours come first, each done once:
 

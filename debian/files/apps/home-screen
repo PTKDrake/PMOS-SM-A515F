@@ -1,0 +1,478 @@
+#!/usr/bin/python3 -I
+"""Which programs are on the home screen, which in the dock, and new entries for
+programs that came without one: built by hand, a script, a website.
+
+Phosh shows a desktop entry only if it is marked as fit for a phone, so most
+desktop programs, and everything somebody built, stay invisible.  Entries of
+the system are never changed: showing one adds it to Phosh's own list of
+exceptions, hiding one puts a hidden copy into the user's directory."""
+
+import os
+import re
+import shutil
+import sys
+
+import gi
+
+gi.require_version("Adw", "1")
+gi.require_version("Gtk", "4.0")
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+
+APP_ID = "org.exynoslinux.HomeScreen"
+GROUP = "Desktop Entry"
+# how an entry was hidden here: "copy", a copy of the system's that goes away again, or "key"
+HIDDEN = "X-A51-Hidden"
+USER_DIR = os.path.join(GLib.get_user_data_dir(), "applications")
+# where programs end up that no package brought
+BIN_DIRS = ("~/.local/bin", "~/bin", "~/Applications", "/usr/local/bin")
+GRAPHICAL = (b"wl_compositor", b"libwayland-client", b"libgtk-", b"libQt", b"libX11", b"libSDL")
+
+
+def quote(word):
+    """One argument as the Exec key wants it."""
+    if re.search(r"[^A-Za-z0-9_@+=:,./-]", word):
+        word = '"' + re.sub(r'(["`$\\])', r"\\\1", word) + '"'
+    return word.replace("%", "%%")
+
+
+def is_address(text):
+    return re.match(r"https?://\S+$", text) is not None
+
+
+def program_of(command):
+    """The file a command starts, None if there is none."""
+    try:
+        words = GLib.shell_parse_argv(command)[1]
+    except GLib.Error:
+        return None
+    if words and words[0] == "env":
+        words = [w for w in words[1:] if "=" not in w]
+    return GLib.find_program_in_path(words[0]) if words else None
+
+
+def is_graphical(path):
+    """A guess from the libraries it names; decides only the default of a switch."""
+    try:
+        with open(path, "rb") as f:
+            if f.read(4) != b"\x7fELF":
+                return path.lower().endswith(".appimage")
+            old = b""
+            while block := f.read(1 << 20):
+                if any(name in old + block for name in GRAPHICAL):
+                    return True
+                old = block[-32:]
+    except OSError:
+        pass
+    return False
+
+
+class Entry:
+    """A desktop entry as Phosh sees it."""
+
+    def __init__(self, info, exceptions):
+        self.info = info
+        self.id = info.get_id()
+        self.name = info.get_name()
+        self.path = info.get_filename()
+        own = os.path.dirname(self.path) == USER_DIR
+        self.hidden = info.get_string(HIDDEN) if own else None
+        # the user's own, not one that covers an entry of the system
+        self.is_own = own and not any(
+            os.path.exists(os.path.join(d, "applications", self.id)) for d in GLib.get_system_data_dirs())
+        factors = (info.get_string("X-Purism-FormFactor") or "") + (info.get_string("X-KDE-FormFactor") or "")
+        self.fits = "mobile;" in factors.lower() or "handset;" in factors.lower() or self.id in exceptions
+        # asked for Phosh, also when this runs in the desktop for the PC
+        self.for_phosh = info.get_show_in("Phosh") or info.get_show_in("GNOME")
+        self.shown = self.for_phosh and self.fits and not info.get_nodisplay()
+
+
+class Model:
+    def __init__(self):
+        source = Gio.SettingsSchemaSource.get_default()
+        self.phosh = Gio.Settings.new("sm.puri.phosh") if source.lookup("sm.puri.phosh", True) else None
+
+    def list(self, key):
+        return list(self.phosh.get_strv(key)) if self.phosh else []
+
+    def put(self, key, value):
+        if self.phosh:
+            self.phosh.set_strv(key, value)
+
+    def entries(self):
+        exceptions = self.list("force-adaptive")
+        found = []
+        for info in Gio.AppInfo.get_all():
+            # settings panels, handlers and the like are not for the home screen
+            if info.get_id() == APP_ID + ".desktop" or not info.get_filename():
+                continue
+            entry = Entry(info, exceptions)
+            if not entry.for_phosh or info.get_nodisplay() and not entry.hidden:
+                continue
+            found.append(entry)
+        return sorted(found, key=lambda e: e.name.casefold())
+
+    def loose_programs(self):
+        """Programs without an entry in the places where people put them."""
+        used = set()
+        for info in Gio.AppInfo.get_all():
+            path = program_of(info.get_commandline() or "")
+            if path:
+                used.add(os.path.realpath(path))
+        found = []
+        for directory in map(os.path.expanduser, BIN_DIRS):
+            try:
+                names = sorted(os.listdir(directory))
+            except OSError:
+                continue
+            for name in names:
+                path = os.path.join(directory, name)
+                if os.path.isfile(path) and os.access(path, os.X_OK) and os.path.realpath(path) not in used:
+                    found.append(path)
+        return found
+
+    def show(self, entry, shown):
+        path = os.path.join(USER_DIR, entry.id)
+        if shown and entry.hidden == "copy":
+            os.unlink(path)
+        elif entry.hidden or not shown:
+            os.makedirs(USER_DIR, exist_ok=True)
+            keys = GLib.KeyFile()
+            keys.load_from_file(entry.path, GLib.KeyFileFlags.KEEP_COMMENTS | GLib.KeyFileFlags.KEEP_TRANSLATIONS)
+            keys.set_boolean(GROUP, "NoDisplay", not shown)
+            if shown:
+                keys.remove_key(GROUP, HIDDEN)
+            else:
+                keys.set_string(GROUP, HIDDEN, "key" if entry.path == path else "copy")
+            keys.save_to_file(path)
+        exceptions = self.list("force-adaptive")
+        if shown and not entry.fits:
+            self.put("force-adaptive", exceptions + [entry.id])
+        if not shown:
+            self.dock(entry.id, False)
+
+    def dock(self, app_id, docked):
+        # programs that are gone leave at the same time
+        there = {info.get_id() for info in Gio.AppInfo.get_all()} | {app_id}
+        ids = [i for i in self.list("favorites") if i != app_id and i in there]
+        self.put("favorites", ids + [app_id] if docked else ids)
+
+    def save(self, app_id, name, command, icon, terminal):
+        """Writes an entry of the user, a new one without app_id; returns its id."""
+        os.makedirs(USER_DIR, exist_ok=True)
+        if not app_id:
+            base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "program"
+            app_id, n = "home-%s.desktop" % base, 2
+            while os.path.exists(os.path.join(USER_DIR, app_id)):
+                app_id, n = "home-%s-%d.desktop" % (base, n), n + 1
+        path = os.path.join(USER_DIR, app_id)
+        keys = GLib.KeyFile()
+        if os.path.exists(path):
+            keys.load_from_file(path, GLib.KeyFileFlags.KEEP_COMMENTS | GLib.KeyFileFlags.KEEP_TRANSLATIONS)
+        if is_address(command):
+            keys.set_string(GROUP, "X-A51-Address", command)
+            command = "gio open " + quote(command)
+        elif keys.has_group(GROUP) and keys.has_key(GROUP, "X-A51-Address"):
+            keys.remove_key(GROUP, "X-A51-Address")
+        keys.set_string(GROUP, "Type", "Application")
+        keys.set_string(GROUP, "Name", name)
+        keys.set_string(GROUP, "Exec", command)
+        keys.set_string(GROUP, "Icon", icon)
+        keys.set_boolean(GROUP, "Terminal", terminal)
+        keys.set_string(GROUP, "X-Purism-FormFactor", "Workstation;Mobile;")
+        keys.save_to_file(path)
+        return app_id
+
+    def delete(self, entry):
+        self.dock(entry.id, False)
+        os.unlink(entry.path)
+
+
+def keep_icon(source, name):
+    """A picture somebody chose, copied so that it stays."""
+    directory = os.path.join(GLib.get_user_data_dir(), "home-screen-icons")
+    os.makedirs(directory, exist_ok=True)
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "program"
+    target = os.path.join(directory, base + os.path.splitext(source)[1].lower())
+    if os.path.realpath(source) != os.path.realpath(target):
+        shutil.copyfile(source, target)
+    return target
+
+
+def set_icon(image, icon):
+    if icon and icon.startswith("/"):
+        image.set_from_gicon(Gio.FileIcon.new(Gio.File.new_for_path(icon)))
+    else:
+        image.set_from_icon_name(icon or "application-x-executable")
+
+
+class Editor(Adw.Dialog):
+    """The form for an entry of the user."""
+
+    def __init__(self, window, entry=None, program=None):
+        super().__init__(title="Edit" if entry else "Add to home screen", content_width=400)
+        self.window, self.entry = window, entry
+        self.icon = "application-x-executable"
+        self.icon_chosen = False
+
+        cancel = Gtk.Button(label="Cancel")
+        cancel.connect("clicked", lambda *_: self.close())
+        self.ok = Gtk.Button(label="Save" if entry else "Add", css_classes=["suggested-action"])
+        self.ok.connect("clicked", self.on_save)
+        bar = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
+        bar.pack_start(cancel)
+        bar.pack_end(self.ok)
+
+        what = Adw.PreferencesGroup(description="A program, a command with its options, or the address of a website")
+        self.command = Adw.EntryRow(title="Program or address", input_purpose=Gtk.InputPurpose.URL)
+        browse = Gtk.Button(icon_name="document-open-symbolic", tooltip_text="Choose a file",
+                            valign=Gtk.Align.CENTER, css_classes=["flat"])
+        browse.connect("clicked", self.on_browse)
+        self.command.add_suffix(browse)
+        self.name = Adw.EntryRow(title="Name")
+        what.add(self.command)
+        what.add(self.name)
+
+        look = Adw.PreferencesGroup()
+        self.image = Gtk.Image(pixel_size=32)
+        row = Adw.ActionRow(title="Icon", activatable=True)
+        row.add_prefix(self.image)
+        row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+        row.connect("activated", self.on_icon)
+        look.add(row)
+        self.terminal = Adw.SwitchRow(title="Run in a terminal", subtitle="For programs without a window")
+        look.add(self.terminal)
+        self.docked = Adw.SwitchRow(title="In the dock")
+        look.add(self.docked)
+
+        page = Adw.PreferencesPage()
+        page.add(what)
+        page.add(look)
+        if entry:
+            group = Adw.PreferencesGroup()
+            remove = Adw.ButtonRow(title="Remove from home screen", css_classes=["destructive-action"])
+            remove.connect("activated", self.on_remove)
+            group.add(remove)
+            page.add(group)
+            info = entry.info
+            self.command.set_text(info.get_string("X-A51-Address") or info.get_string("Exec") or "")
+            self.name.set_text(entry.name)
+            self.icon = info.get_string("Icon") or self.icon
+            self.icon_chosen = True
+            self.terminal.set_active(info.get_boolean("Terminal"))
+            self.docked.set_active(entry.id in window.model.list("favorites"))
+        elif program:
+            self.take_program(program)
+
+        view = Adw.ToolbarView(content=page)
+        view.add_top_bar(bar)
+        self.set_child(view)
+        self.command.connect("changed", self.on_changed)
+        self.name.connect("changed", self.on_changed)
+        self.on_changed()
+
+    def take_program(self, path):
+        name = os.path.splitext(os.path.basename(path))[0]
+        self.command.set_text(quote(path))
+        if not self.name.get_text():
+            self.name.set_text(name)
+        self.terminal.set_active(not is_graphical(path))
+        theme = Gtk.IconTheme.get_for_display(self.window.get_display())
+        if not self.icon_chosen and theme.has_icon(name.lower()):
+            self.icon = name.lower()
+
+    def on_changed(self, *_):
+        command = self.command.get_text().strip()
+        address = is_address(command)
+        good = address or program_of(command) is not None
+        self.ok.set_sensitive(good and bool(self.name.get_text().strip()))
+        if command and not good:
+            self.command.add_css_class("error")
+        else:
+            self.command.remove_css_class("error")
+        self.terminal.set_visible(not address)
+        if not self.icon_chosen and address:
+            self.icon = "web-browser"
+        set_icon(self.image, self.icon)
+
+    def on_browse(self, _button):
+        def done(dialog, result):
+            try:
+                path = dialog.open_finish(result).get_path()
+            except GLib.Error:
+                return
+            if not os.access(path, os.X_OK):
+                try:
+                    os.chmod(path, os.stat(path).st_mode | 0o100)
+                except OSError as error:
+                    self.window.say(error.strerror)
+                    return
+            self.take_program(path)
+        Gtk.FileDialog(title="Choose a program").open(self.window, None, done)
+
+    def on_icon(self, _row):
+        def done(dialog, result):
+            try:
+                self.icon = dialog.open_finish(result).get_path()
+            except GLib.Error:
+                return
+            self.icon_chosen = True
+            set_icon(self.image, self.icon)
+        pictures = Gtk.FileFilter(name="Pictures")
+        for kind in ("image/png", "image/svg+xml", "image/jpeg"):
+            pictures.add_mime_type(kind)
+        Gtk.FileDialog(title="Choose an icon", default_filter=pictures).open(self.window, None, done)
+
+    def on_save(self, _button):
+        name, command = self.name.get_text().strip(), self.command.get_text().strip()
+        model = self.window.model
+        try:
+            icon = keep_icon(self.icon, name) if self.icon.startswith("/") and self.icon_chosen else self.icon
+            app_id = model.save(self.entry and self.entry.id, name, command, icon,
+                                self.terminal.get_active() and not is_address(command))
+        except (OSError, GLib.Error) as error:
+            self.window.say(str(error))
+            return
+        if self.docked.get_active() != (app_id in model.list("favorites")):
+            model.dock(app_id, self.docked.get_active())
+        self.close()
+        self.window.reload_soon()
+
+    def on_remove(self, _row):
+        self.window.model.delete(self.entry)
+        self.close()
+        self.window.reload_soon()
+
+
+class Window(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Home screen", default_width=400, default_height=720)
+        self.model = Model()
+        self.pending = 0
+        add = Gtk.Button(icon_name="list-add-symbolic", tooltip_text="Add")
+        add.connect("clicked", lambda *_: Editor(self).present(self))
+        find = Gtk.ToggleButton(icon_name="system-search-symbolic", tooltip_text="Search")
+        bar = Adw.HeaderBar()
+        bar.pack_start(add)
+        bar.pack_end(find)
+        self.search = Gtk.SearchEntry(hexpand=True, placeholder_text="Search")
+        self.search.connect("search-changed", lambda *_: self.filter())
+        search_bar = Gtk.SearchBar(child=self.search)
+        search_bar.connect_entry(self.search)
+        find.bind_property("active", search_bar, "search-mode-enabled", 1 | 2)
+        self.toasts = Adw.ToastOverlay()
+        view = Adw.ToolbarView(content=self.toasts)
+        view.add_top_bar(bar)
+        view.add_top_bar(search_bar)
+        self.set_content(view)
+        self.page = None
+        self.monitor = Gio.AppInfoMonitor.get()
+        self.monitor.connect("changed", lambda *_: self.reload_soon())
+        self.reload()
+
+    def say(self, text):
+        self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(text)))
+
+    def reload_soon(self):
+        if not self.pending:
+            self.pending = GLib.timeout_add(300, self.reload)
+
+    def reload(self):
+        self.pending = 0
+        place = self.page.get_vadjustment().get_value() if self.page else 0
+        entries = self.model.entries()
+        favorites = self.model.list("favorites")
+        self.rows = []
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24,
+                      margin_top=12, margin_bottom=24, margin_start=12, margin_end=12)
+        loose = self.model.loose_programs()
+        if loose:
+            box.append(self.group("Not on the home screen yet", "Programs found on this phone",
+                                  [self.loose_row(path) for path in loose]))
+        shown = [e for e in entries if e.shown]
+        hidden = [e for e in entries if not e.shown]
+        box.append(self.group("On the home screen", "The star puts a program into the dock",
+                              [self.entry_row(e, favorites) for e in shown]))
+        if hidden:
+            box.append(self.group("Hidden", "Made for a big screen, or hidden by you",
+                                  [self.entry_row(e, favorites) for e in hidden]))
+        self.page = Gtk.ScrolledWindow(child=Adw.Clamp(child=box), hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.toasts.set_child(self.page)
+        self.filter()
+        GLib.idle_add(lambda: self.page.get_vadjustment().set_value(place))
+        return GLib.SOURCE_REMOVE
+
+    def group(self, title, description, rows):
+        group = Adw.PreferencesGroup(title=title, description=description)
+        for row in rows:
+            group.add(row)
+            self.rows.append((row, group))
+        return group
+
+    def filter(self):
+        text = self.search.get_text().casefold()
+        visible = set()
+        for row, group in self.rows:
+            match = text in row.wanted
+            row.set_visible(match)
+            if match:
+                visible.add(group)
+        for _row, group in self.rows:
+            group.set_visible(group in visible)
+
+    def loose_row(self, path):
+        row = Adw.ActionRow(title=GLib.markup_escape_text(os.path.basename(path)),
+                            subtitle=GLib.markup_escape_text(path.replace(GLib.get_home_dir(), "~", 1)), activatable=True)
+        row.wanted = path.casefold()
+        row.add_prefix(Gtk.Image(icon_name="application-x-executable", pixel_size=32))
+        row.add_suffix(Gtk.Image(icon_name="list-add-symbolic"))
+        row.connect("activated", lambda *_: Editor(self, program=path).present(self))
+        return row
+
+    def entry_row(self, entry, favorites):
+        row = Adw.ActionRow(title=GLib.markup_escape_text(entry.name))
+        row.wanted = entry.name.casefold()
+        image = Gtk.Image(pixel_size=32)
+        icon = entry.info.get_icon()
+        if icon:
+            image.set_from_gicon(icon)
+        else:
+            set_icon(image, None)
+        row.add_prefix(image)
+        if entry.is_own:
+            edit = Gtk.Button(icon_name="document-edit-symbolic", tooltip_text="Edit",
+                              valign=Gtk.Align.CENTER, css_classes=["flat"])
+            edit.connect("clicked", lambda *_: Editor(self, entry=entry).present(self))
+            row.add_suffix(edit)
+        if entry.shown:
+            docked = entry.id in favorites
+            star = Gtk.ToggleButton(icon_name="starred-symbolic" if docked else "non-starred-symbolic", active=docked,
+                                    tooltip_text="In the dock", valign=Gtk.Align.CENTER, css_classes=["flat"])
+            star.connect("toggled", self.on_star, entry)
+            row.add_suffix(star)
+        switch = Gtk.Switch(active=entry.shown, valign=Gtk.Align.CENTER, tooltip_text="On the home screen")
+        switch.connect("notify::active", self.on_shown, entry)
+        row.add_suffix(switch)
+        return row
+
+    def on_star(self, button, entry):
+        self.model.dock(entry.id, button.get_active())
+        button.set_icon_name("starred-symbolic" if button.get_active() else "non-starred-symbolic")
+
+    def on_shown(self, switch, _property, entry):
+        try:
+            self.model.show(entry, switch.get_active())
+        except (OSError, GLib.Error) as error:
+            self.say(str(error))
+        self.reload_soon()
+
+
+class App(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID)
+
+    def do_activate(self):
+        (self.props.active_window or Window(self)).present()
+
+
+if __name__ == "__main__":
+    sys.exit(App().run(sys.argv))

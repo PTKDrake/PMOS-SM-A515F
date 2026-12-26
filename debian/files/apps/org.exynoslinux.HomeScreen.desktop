@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Home screen
+Comment=Choose what is on the home screen and add programs
+Exec=/usr/libexec/samsung-a51/home-screen
+Icon=org.exynoslinux.HomeScreen
+Terminal=false
+Categories=Settings;
+Keywords=launcher;shortcut;dock;icon;pin;
+X-Purism-FormFactor=Workstation;Mobile;

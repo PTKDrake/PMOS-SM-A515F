@@ -1,0 +1,246 @@
+#!/usr/bin/python3 -I
+"""Tailscale on the phone: log in, switch it on and off, see and copy addresses.
+
+All of it goes through the tailscale command.  tailscaled takes orders from one
+user besides root, the operator; the first order makes this user the operator."""
+
+import json
+import sys
+
+import gi
+
+gi.require_version("Adw", "1")
+gi.require_version("Gtk", "4.0")
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+
+APP_ID = "org.exynoslinux.Tailnet"
+USER = GLib.get_user_name()
+
+
+def run(args, done=None):
+    """Runs a command, then calls done(worked, output)."""
+    try:
+        process = Gio.Subprocess.new(args, Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE)
+    except GLib.Error as error:
+        if done:
+            done(False, error.message)
+        return
+
+    def finished(process, result):
+        _ok, out, err = process.communicate_utf8_finish(result)
+        if done:
+            worked = process.get_successful()
+            done(worked, out if worked else (err or out).strip())
+    process.communicate_utf8_async(None, None, finished)
+
+
+class Window(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Tailscale", default_width=400, default_height=720)
+        self.state = None
+        self.shown = None
+        self.address = ""
+        self.logging_in = False
+        self.setting = False
+
+        self.toasts = Adw.ToastOverlay()
+        self.stack = Gtk.Stack()
+        self.toasts.set_child(self.stack)
+        view = Adw.ToolbarView(content=self.toasts)
+        view.add_top_bar(Adw.HeaderBar())
+        self.set_content(view)
+
+        self.login = Gtk.Button(label="Log in", halign=Gtk.Align.CENTER, css_classes=["pill", "suggested-action"])
+        self.login.connect("clicked", self.on_login)
+        self.copy_link = Gtk.Button(label="Copy the link for another device", halign=Gtk.Align.CENTER,
+                                    css_classes=["flat"], visible=False)
+        self.copy_link.connect("clicked", lambda *_: self.copy(self.address))
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.append(self.login)
+        box.append(self.copy_link)
+        self.welcome = Adw.StatusPage(icon_name=APP_ID, title="Tailscale", child=box,
+                                      description="Reach this phone from your other devices, wherever they are.")
+        self.stack.add_named(self.welcome, "login")
+
+        self.page = Adw.PreferencesPage()
+        top = Adw.PreferencesGroup()
+        self.switch = Adw.SwitchRow(title="Connected")
+        self.switch.connect("notify::active", self.on_switch)
+        top.add(self.switch)
+        self.page.add(top)
+        self.stack.add_named(self.page, "main")
+        self.groups = []
+
+        self.refresh()
+        GLib.timeout_add_seconds(3, self.on_timer)
+
+    def on_timer(self):
+        # the daemon answers from memory, but not for nobody
+        if not self.is_suspended():
+            self.refresh()
+        return GLib.SOURCE_CONTINUE
+
+    def say(self, text):
+        self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(text)))
+
+    def copy(self, text):
+        self.get_clipboard().set(text)
+        self.say("Copied")
+
+    def refresh(self):
+        run(["tailscale", "status", "--json"], self.on_status)
+
+    def on_status(self, worked, output):
+        try:
+            status = json.loads(output) if worked else None
+        except ValueError:
+            status = None
+        if status is None:
+            self.stack.set_visible_child_name("login")
+            self.welcome.set_description("The Tailscale service does not run.")
+            self.login.set_visible(False)
+            return
+        self.login.set_visible(True)
+        self.state = status.get("BackendState")
+        if self.state in ("NeedsLogin", "NoState"):
+            self.show_login(status.get("AuthURL") or "")
+        else:
+            self.logging_in = False
+            self.show_network(status)
+
+    def show_login(self, address):
+        self.stack.set_visible_child_name("login")
+        self.welcome.set_description("Reach this phone from your other devices, wherever they are.")
+        if address and address != self.address and self.logging_in:
+            self.open(address)
+        self.address = address
+        self.copy_link.set_visible(bool(address))
+        self.login.set_sensitive(not self.logging_in or bool(address))
+        self.login.set_label("Open the login page" if address else "Waiting…" if self.logging_in else "Log in")
+
+    def open(self, address):
+        Gtk.UriLauncher(uri=address).launch(self, None, None)
+
+    def on_login(self, _button):
+        if self.address:
+            self.logging_in = True
+            self.open(self.address)
+            return
+        self.logging_in = True
+        self.login.set_sensitive(False)
+        self.login.set_label("Waiting…")
+        self.connect_network()
+
+    def connect_network(self):
+        def done(worked, output):
+            self.logging_in = False
+            self.after(worked, output)
+        # waits until somebody has logged in; the address of the page comes with the status
+        self.order(["up", "--operator=" + USER], done)
+
+    def order(self, args, done):
+        def set_operator(worked, output):
+            if worked:
+                run(["tailscale"] + args, done)
+            else:
+                done(False, output)
+        run(["sudo", "-n", "tailscale", "set", "--operator=" + USER], set_operator)
+
+    def after(self, worked, output):
+        if not worked:
+            self.say(output.splitlines()[-1] if output else "That did not work")
+        self.shown = None
+        self.refresh()
+
+    def on_switch(self, _row, _property):
+        if self.setting:
+            return
+        if self.switch.get_active():
+            self.connect_network()
+        else:
+            self.order(["down"], self.after)
+
+    def show_network(self, status):
+        self.stack.set_visible_child_name("main")
+        running = self.state == "Running"
+        if self.switch.get_active() != running and self.state != "Starting":
+            self.setting = True
+            self.switch.set_active(running)
+            self.setting = False
+        me = status.get("Self") or {}
+        network = (status.get("CurrentTailnet") or {}).get("Name") or ""
+        peers = sorted((status.get("Peer") or {}).values(),
+                       key=lambda p: (not p.get("Online"), self.name_of(p).casefold()))
+        # a list that is built again closes under the finger: only when something changed
+        now = [running, network, self.facts(me)] + [self.facts(p) for p in peers]
+        if now == self.shown:
+            return
+        self.shown = now
+        self.switch.set_subtitle(GLib.markup_escape_text(network))
+        for group in self.groups:
+            self.page.remove(group)
+        self.groups = []
+        if not running:
+            return
+        group = Adw.PreferencesGroup(title="This phone")
+        for title, text in (("Name", me.get("DNSName", "").rstrip(".")), ("Address", self.address_of(me))):
+            if text:
+                group.add(self.copy_row(title, text, title))
+        self.add_group(group)
+        group = Adw.PreferencesGroup(title="Your devices")
+        for peer in peers:
+            row = self.copy_row(self.name_of(peer), self.address_of(peer), "Address")
+            dot = Gtk.Image(icon_name="media-record-symbolic", pixel_size=12,
+                            css_classes=["success"] if peer.get("Online") else ["dim-label"],
+                            tooltip_text="Online" if peer.get("Online") else "Offline")
+            row.add_prefix(dot)
+            group.add(row)
+        if not peers:
+            group.set_description("None yet. Install Tailscale on your computer and log in with the same account.")
+        self.add_group(group)
+        group = Adw.PreferencesGroup()
+        out = Adw.ButtonRow(title="Log out", css_classes=["destructive-action"])
+        out.connect("activated", self.on_logout)
+        group.add(out)
+        self.add_group(group)
+
+    def add_group(self, group):
+        self.page.add(group)
+        self.groups.append(group)
+
+    @staticmethod
+    def name_of(device):
+        return (device.get("DNSName") or "").split(".")[0] or device.get("HostName") or "?"
+
+    @staticmethod
+    def address_of(device):
+        return next(iter(device.get("TailscaleIPs") or []), "")
+
+    def facts(self, device):
+        return self.name_of(device), self.address_of(device), device.get("Online"), device.get("DNSName")
+
+    def copy_row(self, title, text, what):
+        row = Adw.ActionRow(title=GLib.markup_escape_text(title), subtitle=GLib.markup_escape_text(text), activatable=True)
+        row.add_suffix(Gtk.Image(icon_name="edit-copy-symbolic", tooltip_text="Copy " + what.lower()))
+        row.connect("activated", lambda *_: self.copy(text))
+        return row
+
+    def on_logout(self, _row):
+        dialog = Adw.AlertDialog(heading="Log out?", body="Your other devices then no longer reach this phone.")
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("logout", "Log out")
+        dialog.set_response_appearance("logout", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.connect("response", lambda _d, r: r == "logout" and self.order(["logout"], self.after))
+        dialog.present(self)
+
+
+class App(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID)
+
+    def do_activate(self):
+        (self.props.active_window or Window(self)).present()
+
+
+if __name__ == "__main__":
+    sys.exit(App().run(sys.argv))

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Tailscale
+Comment=Connect to your own devices from anywhere
+Exec=/usr/libexec/samsung-a51/tailnet
+TryExec=/usr/bin/tailscale
+Icon=org.exynoslinux.Tailnet
+Terminal=false
+Categories=Network;
+Keywords=vpn;remote;tailnet;
+X-Purism-FormFactor=Workstation;Mobile;

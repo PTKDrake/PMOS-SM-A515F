@@ -14,5 +14,8 @@ idle-delay=300
 sleep-inactive-ac-type='nothing'
 
 # holding the bar at the bottom shows the keyboard after a quarter of a second
+# the home screen: Mozilla's Firefox does not say that it fits a phone
 [sm.puri.phosh]
+favorites=['firefox.desktop', 'org.gnome.Console.desktop', 'btop.desktop']
+force-adaptive=['org.gnome.Calendar.desktop', 'org.gnome.Todo.desktop', 'firefox.desktop']
 osk-unfold-delay=0.5
