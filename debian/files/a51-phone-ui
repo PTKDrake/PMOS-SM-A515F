@@ -11,11 +11,15 @@ set -eu
 keep=/var/lib/samsung-a51/remote-only
 want=/run/samsung-a51/phone-ui
 others="a51-remote-screen.service a51-remote-agent.service"
+panel=$(echo /sys/class/drm/card*-DSI-1)
+card=${panel##*/}
+card=/dev/dri/${card%-DSI-1}
 mkdir -p /run/samsung-a51 "${keep%/*}"
 
 start() {
 	: > "$want"
 	systemctl stop --no-block a51-power-key.service
+	chmod 660 "$card"
 	echo 0 > /sys/class/graphics/fb0/blank
 	# without it greetd shows its login screen, as after a logout
 	rm -f /run/greetd.run
@@ -32,6 +36,9 @@ off)
 	systemctl start a51-power-key.service
 	# shellcheck disable=SC2086
 	systemctl stop greetd.service $others
+	# every new desktop for the PC opens all the cards there are, and closing this
+	# one lights the panel
+	chmod 600 "$card"
 	# the compositor gives the panel back lit, with an empty console
 	sleep 1
 	echo 4 > /sys/class/graphics/fb0/blank

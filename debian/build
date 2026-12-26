@@ -160,7 +160,7 @@ put 644 "$dbg/50-duranium-usb-debug-nm.conf" "$d/usr/lib/NetworkManager/conf.d/5
 echo "/etc/kernel/cmdline" > "$work/conffiles"
 printf '%s\n' /etc/apt/preferences.d/samsung-a51-mesa.pref /etc/apt/preferences.d/samsung-a51-mozilla.pref \
 	/etc/apt/sources.list.d/mozilla.sources /etc/profile.d/samsung-a51-gpu.sh /etc/phosh/phoc.ini /etc/initramfs/post-update.d/a51-uki >> "$work/conffiles"
-control "$d" device-samsung-a51 "1.15" \
+control "$d" device-samsung-a51 "1.16" \
 	"cryptsetup-bin, e2fsprogs, gir1.2-adw-1, gir1.2-gtk-4.0, grim, initramfs-tools, kmod, libglib2.0-bin, neard, pipewire-bin, procps, python3, python3-gi, systemd-boot-efi, systemd-ukify, util-linux, wireplumber, wlr-randr, wtype" \
 	"Samsung Galaxy A51 support for Mobian"
 cp "$work/conffiles" "$d/DEBIAN/conffiles"

@@ -9,6 +9,8 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 - **A new look for the desktop over RDP** (`samsung-a51-rdp` 1.6, installed; the owner found Xfce's own ugly): Orchis, Inter, the phone's wallpaper,
   one bar with Whisker menu and Docklike, shadows (xfwm4 takes 6 % of a processor during a video). Seen at 1920x1200 and 2560x1600 with a new user.
   Whoever has the old look gets it at the next login, the old files go to `~/.config/xfce4/old-look`. **The owner has not seen it yet.**
+- **The panel stays dark in "Remote only"** (device package 1.16): every new RDP desktop opened the display controller and closing it lit the panel.
+  Its device node is now closed to users in that mode; two new desktops started without lighting it, the power key's way back works.
 
 ## Mobian, 2026-12-26 13:35 +07
 
