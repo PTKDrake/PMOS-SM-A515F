@@ -123,8 +123,8 @@ UAIF1 (ours is on UAIF2).
 
 ## Next three steps
 
-On Mobian (branch `debian`), the work since 2026-12-25: 1. compass: figure-eights, then accuracy, field strength and a
-restart; 2. a night asleep on battery; 3. a full charge at 9 V. What follows is the postmarketOS port's list.
+On Mobian (branch `debian`) the phone becomes a home server (the owner, 2026-12-26): 1. the owner connects from Windows and logs in to
+Tailscale; 2. server basics: charge limit, no sleep, SSH with keys, firewall; 3. a full charge at 9 V. SIM, 4G and cameras wait. What follows is the postmarketOS port's list.
 
 Phases 1 to 7 are done: Duranium runs from userdata and took an A/B update
 (2026-12-23, STATUS.md).

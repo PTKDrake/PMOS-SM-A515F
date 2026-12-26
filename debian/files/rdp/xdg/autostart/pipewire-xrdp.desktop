@@ -1,0 +1,5 @@
+# The session loads the module itself; this one would reroute the phone's sound too
+[Desktop Entry]
+Type=Application
+Name=PipeWire xrdp
+Hidden=true

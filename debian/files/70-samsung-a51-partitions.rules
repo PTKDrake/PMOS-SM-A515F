@@ -1,0 +1,6 @@
+# The partitions of the internal storage are Samsung's: identity, calibration,
+# boot chain.  Without this a file manager lists them, and a click mounts them.
+# USB sticks and the microSD card are other devices and stay visible.
+SUBSYSTEM=="block", DEVPATH=="*/13520000.ufs/*", ENV{UDISKS_IGNORE}="1"
+# the image that holds the root file system (not dm-*: an encrypted USB disk is one too)
+SUBSYSTEM=="block", KERNEL=="loop0*|zram*", ENV{UDISKS_IGNORE}="1"

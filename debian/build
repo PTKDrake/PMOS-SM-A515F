@@ -136,6 +136,7 @@ put 644 "$f/gpu.conf" "$d/usr/lib/environment.d/60-samsung-a51-gpu.conf"
 put 644 "$f/gpu.sh" "$d/etc/profile.d/samsung-a51-gpu.sh"
 put 644 "$f/75-samsung-a51-usb.rules" "$d/usr/lib/udev/rules.d/75-samsung-a51-usb.rules"
 put 644 "$f/75-samsung-a51-touch.rules" "$d/usr/lib/udev/rules.d/75-samsung-a51-touch.rules"
+put 644 "$f/70-samsung-a51-partitions.rules" "$d/usr/lib/udev/rules.d/70-samsung-a51-partitions.rules"
 dbg=$repo/pmos/aports/main/duranium-usb-debug
 sed -e 's/duranium-usb-debug/a51-usb-net/g' -e 's/postmarketOS/Mobian/; s/Duranium Debug (Tab Active3)/Galaxy A51/' \
 	"$dbg/usb-debug-gadget-setup" > "$work/usb-net"
@@ -145,7 +146,7 @@ put 644 "$dbg/50-duranium-usb-debug-nm.conf" "$d/usr/lib/NetworkManager/conf.d/5
 echo "/etc/kernel/cmdline" > "$work/conffiles"
 printf '%s\n' /etc/apt/preferences.d/samsung-a51-mesa.pref /etc/apt/preferences.d/samsung-a51-mozilla.pref \
 	/etc/apt/sources.list.d/mozilla.sources /etc/profile.d/samsung-a51-gpu.sh /etc/phosh/phoc.ini /etc/initramfs/post-update.d/a51-uki >> "$work/conffiles"
-control "$d" device-samsung-a51 "1.9" \
+control "$d" device-samsung-a51 "1.10" \
 	"cryptsetup-bin, e2fsprogs, grim, initramfs-tools, kmod, neard, pipewire-bin, procps, python3, python3-gi, systemd-boot-efi, systemd-ukify, util-linux, wireplumber, wlr-randr, wtype" \
 	"Samsung Galaxy A51 support for Mobian"
 cp "$work/conffiles" "$d/DEBIAN/conffiles"
@@ -167,6 +168,33 @@ if [ "$1" = configure ] && dpkg --compare-versions "$2" lt 1.4 && [ -e /usr/libe
 fi
 EOF
 chmod 755 "$d/DEBIAN/postinst"
+
+### the desktop for Windows Remote Desktop, beside Phosh (debian/README.md)
+r=$work/pkg/rdp
+rf=$f/rdp
+mkdir -p "$r/usr/share/samsung-a51/rdp"
+cp -r "$rf/xdg" "$r/usr/share/samsung-a51/rdp/"
+chmod -R u=rwX,go=rX "$r/usr/share/samsung-a51/rdp"
+put 644 "$rf/xrdp.ini" "$r/usr/share/samsung-a51/rdp/xrdp.ini"
+put 644 "$rf/sesman.ini" "$r/usr/share/samsung-a51/rdp/sesman.ini"
+put 755 "$rf/session" "$r/usr/libexec/samsung-a51/rdp-session"
+put 644 "$rf/xrdp.conf" "$r/usr/lib/systemd/system/xrdp.service.d/samsung-a51.conf"
+put 644 "$rf/xrdp-sesman.conf" "$r/usr/lib/systemd/system/xrdp-sesman.service.d/samsung-a51.conf"
+put 644 "$rf/xorg.conf" "$r/etc/X11/xrdp/samsung-a51.conf"
+put 644 "$rf/apt.pref" "$r/etc/apt/preferences.d/samsung-a51-rdp.pref"
+control "$r" samsung-a51-rdp "1.0" \
+	"dbus-daemon, pipewire-bin, pipewire-module-xrdp, thunar, xauth, xfce4, xfce4-terminal, xorgxrdp, xrdp (>= 0.10.5)" \
+	"Xfce desktop over RDP for the Samsung Galaxy A51"
+printf '%s\n' /etc/X11/xrdp/samsung-a51.conf /etc/apt/preferences.d/samsung-a51-rdp.pref > "$r/DEBIAN/conffiles"
+cat > "$r/DEBIAN/postinst" <<'EOF'
+#!/bin/sh
+set -e
+if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
+	systemctl daemon-reload
+	systemctl try-restart xrdp.service
+fi
+EOF
+chmod 755 "$r/DEBIAN/postinst"
 neard=$(find "$repo/build/work/debian-neard/out" -name 'neard_*_arm64.deb' 2> /dev/null | sort -V | tail -n 1)
 [ -n "$neard" ] || { echo "no neard package (debian/README.md)" >&2; exit 1; }
 cp "$neard" "$work/debs/"
@@ -182,7 +210,7 @@ for x in phosh/phosh_ phosh/phosh-common_ phosh/libphosh-0.45-0_ phosh/phosh-mob
 	[ -e "$1" ] || { echo "no $x package (debian/README.md)" >&2; exit 1; }
 	cp "$1" "$work/debs/"
 done
-for x in kernel device; do dpkg-deb --root-owner-group -Zxz -z1 -b "$work/pkg/$x" "$work/debs/"; done
+for x in kernel device rdp; do dpkg-deb --root-owner-group -Zxz -z1 -b "$work/pkg/$x" "$work/debs/"; done
 
 ### root file system
 cat > "$work/setup.sh" <<'EOF'
@@ -233,7 +261,7 @@ apt-get -y -o Dpkg::Options::=--force-confold install /root/debs/*.deb
 apt-get clean
 rm -rf /var/lib/apt/lists/* /root/debs
 EOF
-pkgs=(mobian-phosh-phone mobian-phosh phrog greetd phosh-mobile-settings phosh-osk-stub
+pkgs=(xrdp xorgxrdp pipewire-module-xrdp xfce4 xfce4-terminal xauth mobian-phosh-phone mobian-phosh phrog greetd phosh-mobile-settings phosh-osk-stub
 	apt ca-certificates firefox gnome-console gnome-text-editor gnome-calculator gnome-clocks gnome-contacts
 	gnome-calendar gnome-weather gnome-software gnome-software-plugin-deb gnome-software-plugin-flatpak flatpak
 	nautilus loupe papers chatty geoclue-2.0 power-profiles-daemon upower hunspell-vi grim
@@ -261,7 +289,7 @@ if [ ! -s "$base" ]; then
 		--aptopt='APT::Install-Recommends "false"' --aptopt='Acquire::Retries "5"' \
 		--dpkgopt=force-unsafe-io --skip=download/empty,essential/unlink \
 		--setup-hook="mkdir -p \"\$1/var/cache/apt/archives/partial\" && cp -a '$work/cache/.' \"\$1/var/cache/apt/archives/\"" \
-		--setup-hook="mkdir -p \"\$1/etc/apt/preferences.d\" && cp '$f/mesa.pref' \"\$1/etc/apt/preferences.d/samsung-a51-mesa.pref\" && cp '$f/mozilla.pref' \"\$1/etc/apt/preferences.d/samsung-a51-mozilla.pref\"" \
+		--setup-hook="mkdir -p \"\$1/etc/apt/preferences.d\" && cp '$f/mesa.pref' \"\$1/etc/apt/preferences.d/samsung-a51-mesa.pref\" && cp '$f/mozilla.pref' \"\$1/etc/apt/preferences.d/samsung-a51-mozilla.pref\" && cp '$f/rdp/apt.pref' \"\$1/etc/apt/preferences.d/samsung-a51-rdp.pref\"" \
 		--essential-hook="mkdir -p \"\$1/usr/share/keyrings\" && cp '$mobian_key' \"\$1/usr/share/keyrings/mobian-archive-keyring.gpg\"" \
 		--include="$joined" \
 		--customize-hook="find \"\$1/var/cache/apt/archives\" -maxdepth 1 -name '*.deb' -exec cp -n -t '$work/cache' {} +" \

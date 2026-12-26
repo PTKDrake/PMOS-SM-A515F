@@ -4,6 +4,19 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-26 12:10 +07
+
+- **New direction: the phone becomes a home server** (the owner, today); SIM, 4G and cameras no longer matter much.
+- **Remote desktop works** (`logs/test-runs/2026-12-26-rdp/`): xrdp 0.10.7 with Xfce, packages `samsung-a51-rdp` 1.0 and device package 1.10, installed.
+  FreeRDP over Wi-Fi: H.264, reconnect, another size, sound sink, YouTube in Firefox; the GPU draws. Not tried: a Windows client, the clipboard,
+  sound by ear, files from the PC. glamor logs 8 "program not linked" errors at every start, without visible effect.
+- xrdp answers on every network the phone is in; there is no firewall yet.
+- **The user was renamed** with home and data (uid 1000 kept). Tailscale is installed, the owner still has to log in.
+- The partitions of the internal storage no longer show in file managers (`70-samsung-a51-partitions.rules`).
+- **r36 runs and is confirmed**, r35 is the way back.
+- **Next**: 1. the owner connects from Windows and logs in to Tailscale; 2. server basics: charge limit, no sleep, SSH with keys, firewall;
+  3. a full charge at 9 V. A restart still waits for the power key at the bootloader warning.
+
 ## Mobian, 2026-12-26 11:55 +07
 
 - **Fast charging works** with the owner's CUKTECH AD1404U: 9 V, 2.36 A into the battery, twice the PC's port
@@ -215,7 +228,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   --verify=no update`. Tell the owner before the restart: it needs the power key
   at the bootloader warning.
 - **The start was measured and shortened** (test log of ~test9, "Start"): on the phone only, the boot menu
-  waits 1 s instead of 5 (`/boot/loader/loader.conf`), greetd logs `hehe` in without a password (the
+  waits 1 s instead of 5 (`/boot/loader/loader.conf`), greetd logs the user in without a password (the
   owner's wish while the port is developed; `[initial_session]` in `/etc/phrog/greetd-config.toml`)
   and Phosh starts unlocked (`/etc/systemd/user/mobi.phosh.Shell.service.d/50-unlocked.conf`): it starts without any password, seen at 15:01.
   In the device package r8 (on ~test13 and later), not tried: the greeter's 5 s wait after a login.

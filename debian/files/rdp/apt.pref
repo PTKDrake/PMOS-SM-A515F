@@ -1,0 +1,4 @@
+# Debian 13's xrdp 0.10.1 has no H.264, and security fixes come to backports first
+Package: src:xrdp src:xorgxrdp
+Pin: release n=trixie-backports
+Pin-Priority: 600

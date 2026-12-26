@@ -21,6 +21,14 @@ SSH is installed but off. While USB is attached to a PC, a root console without 
 
 The program for the PC in `remote/` uses two more ports on the cable.
 
+**Remote desktop** (package `samsung-a51-rdp`, `files/rdp/`): Windows Remote Desktop, or any RDP program, to the phone's
+address (port 3389) with the user's name and password gives a full Xfce desktop beside Phosh on the phone's screen.
+xrdp comes from trixie-backports for its H.264. TLS only, no root. The desktop goes on when the PC disconnects.
+Its sound goes to the PC, the phone keeps its speaker. Firefox opens in one of the two desktops at a time (one profile).
+To turn it off: `sudo systemctl disable --now xrdp xrdp-sesman`.
+
+**Tailscale** is on the owner's phone from its own repository (pkgs.tailscale.com), not in the image: `sudo tailscale up` logs in.
+
 Six builds of ours come first, each done once:
 
 - `debian/ffmpeg/build`: Debian's ffmpeg with the V4L2 patches that let Firefox and ffmpeg use the phone's video codec
