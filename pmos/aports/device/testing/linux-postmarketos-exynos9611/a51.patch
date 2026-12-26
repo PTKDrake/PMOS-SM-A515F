@@ -1457,10 +1457,10 @@ index 8c48ce2e0..0371d2dd5 100644
  	exynos990-r8s.dtb               \
 diff --git a/arch/arm64/boot/dts/exynos/exynos9611-a51.dts b/arch/arm64/boot/dts/exynos/exynos9611-a51.dts
 new file mode 100644
-index 000000000..f69d76eeb
+index 000000000..711ac1ef9
 --- /dev/null
 +++ b/arch/arm64/boot/dts/exynos/exynos9611-a51.dts
-@@ -0,0 +1,1295 @@
+@@ -0,0 +1,1296 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Samsung Galaxy A51 device tree source
@@ -1484,6 +1484,7 @@ index 000000000..f69d76eeb
 +	model = "Samsung A51 EUR OPEN REV01 based on Exynos9611";
 +	compatible = "samsung,a51", "samsung,exynos9611", "samsung,exynos9610",
 +		     "samsung,armv8";
++	chassis-type = "handset";
 +
 +	mshc: mmc@13550000 {
 +		compatible = "samsung,exynos9611-dw-mshc";

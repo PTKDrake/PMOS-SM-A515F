@@ -4,6 +4,17 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-26 11:15 +07
+
+- **The battery ran empty over the night; the cause is fixed on the phone** (`logs/test-runs/2026-12-26-night-battery/`): gsd-power's "Suspending soon"
+  lit the screen every 7 min 45 s and started its own timer again, so the phone never slept. It keeps quiet on a handset, and nothing told it that
+  this is one. Now `/etc/machine-info` does on the phone; `chassis-type` is in the device tree of `a51-7.3` for the next kernel (r34, not built).
+- **Sleep by the idle timer works**: 4 of 4, the longest 5 min 22 s, woken by the clock and the power key. It comes 15 min after the last touch, on
+  battery only. Not measured: hours of sleep and what they cost; the owner's next night shows it (UPower's history, the journal).
+- **r33 runs and is confirmed** (r32 is the way back), with phosh a51.5 and btop a51.1. The real GPU counter is not checked yet.
+- **Fast charging**: the owner's charger is an "AD1404U", nothing found about it. Its port and "Output" line are asked.
+- **Next**: 1. the GPU in the panel and btop, a sound; 2. a night on battery; 3. fast charging (AFC or PD, by the charger).
+
 ## Mobian, 2026-12-25 23:50 +07
 
 - **The load of the GPU can be seen** (the owner missed it in btop and in the panel). Kernel r33 (`a51-7.3` at 9224d704c) has a counter
