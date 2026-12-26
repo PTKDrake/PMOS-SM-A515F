@@ -4,6 +4,14 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-26 11:55 +07
+
+- **Fast charging works** with the owner's CUKTECH AD1404U: 9 V, 2.36 A into the battery, twice the PC's port
+  (`logs/test-runs/2026-12-26-fast-charging/`). Power delivery is in `sm5713_typec` (r35), without the kernel's TCPM; no AFC.
+- r35 runs and is confirmed (r33 was the way back). **r36** (a crash when unbinding the Type-C driver) and device package 1.9
+  (`sac`, shows the charging) are installed and start with the next restart; r35 is then the way back.
+- **Next**: 1. the GPU in the panel and btop, a sound; 2. a night asleep on battery; 3. a full charge at 9 V.
+
 ## Mobian, 2026-12-26 11:15 +07
 
 - **The battery ran empty over the night; the cause is fixed on the phone** (`logs/test-runs/2026-12-26-night-battery/`): gsd-power's "Suspending soon"

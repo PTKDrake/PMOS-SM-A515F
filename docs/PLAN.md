@@ -84,7 +84,7 @@ sailfishos-a51 reports on this phone.
 | Storage (UFS) | other Exynos only | [A] | M | clocks | ✔ |
 | microSD | sibling variants | [A], SDR104; keep its 400 MHz sdclkin, CLKDIV 0 upsets the Wi-Fi firmware | S | clocks | ? |
 | USB-C: gadget | other PHYs | [A] | S | - | ✘ |
-| USB-C: host, power delivery | none | archlinuxarm-a515f; for fast charging Samsung's GPL sm5713 drivers (HARDWARE.md): AFC in the MUIC driver or PD through the kernel's TCPM | L | charger; which one first: the owner's charger | ? |
+| USB-C: host, power delivery | none | archlinuxarm-a515f; PD as a sink is in our sm5713_typec since r35, from Samsung's GPL sm5713 drivers (HARDWARE.md); AFC in the MUIC driver only if a charger needs it | L | charger | host ✔, PD sink ✔ |
 | PMIC, regulators | none for S2MPU09 | [A] | M | ACPM | ✔ |
 | Display | none for DPU 2.0, EA8076 | [A], this panel | M | clocks | ✔ |
 | Backlight | - | [A], panel command | S | display | ✔ |
@@ -124,7 +124,7 @@ UAIF1 (ours is on UAIF2).
 ## Next three steps
 
 On Mobian (branch `debian`), the work since 2026-12-25: 1. compass: figure-eights, then accuracy, field strength and a
-restart; 2. fast charging, once the charger is known; 3. sleep on battery. What follows is the postmarketOS port's list.
+restart; 2. a night asleep on battery; 3. a full charge at 9 V. What follows is the postmarketOS port's list.
 
 Phases 1 to 7 are done: Duranium runs from userdata and took an A/B update
 (2026-12-23, STATUS.md).

@@ -1,0 +1,25 @@
+#!/bin/sh
+# what the charger gives and what reaches the battery, live; Ctrl+C ends it
+cd /sys/class/power_supply || exit 1
+trap 'printf "\033[?25h\n"; exit 0' INT TERM
+printf '\033[?25l\033[2J'
+while :; do
+	type=$(sed -n 's/.*\[\(.*\)\].*/\1/p' sm5713-typec/usb_type)
+	awk -v mv="$(cat sm5713-typec/voltage_max)" -v ma="$(cat sm5713-typec/current_max)" \
+		-v i="$(cat battery/current_now)" -v u="$(cat battery/voltage_now)" \
+		-v cap="$(cat battery/capacity)" -v t="$(cat sm5713-charger/temp)" \
+		-v st="$(cat sm5713-charger/status)" -v type="$type" 'BEGIN {
+		e = "\033[K\n"
+		printf "\033[H"
+		s = st == "Charging" ? "đang sạc" : st == "Discharging" ? "đang dùng pin" : "không sạc"
+		printf "Pin        %d %%, %s" e, cap, s
+		if (mv == 0) c = "chưa cắm"
+		else c = sprintf("%.0f V, tối đa %.2f A%s", mv / 1e6, ma / 1e6, type == "PD" ? " (sạc nhanh PD)" : "")
+		printf "Củ sạc     %s" e, c
+		printf "Vào pin    %+.2f A, %+.1f W" e, i / 1e6, i / 1e6 * u / 1e6
+		printf "Điện áp    %.2f V" e, u / 1e6
+		printf "Nhiệt độ   %.1f °C" e, t / 10
+	}'
+	[ "$1" = -1 ] && exit 0
+	sleep 1
+done

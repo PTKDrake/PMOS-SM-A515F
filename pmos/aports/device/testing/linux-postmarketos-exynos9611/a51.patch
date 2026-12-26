@@ -1457,10 +1457,10 @@ index 8c48ce2e0..0371d2dd5 100644
  	exynos990-r8s.dtb               \
 diff --git a/arch/arm64/boot/dts/exynos/exynos9611-a51.dts b/arch/arm64/boot/dts/exynos/exynos9611-a51.dts
 new file mode 100644
-index 000000000..711ac1ef9
+index 000000000..ed8034393
 --- /dev/null
 +++ b/arch/arm64/boot/dts/exynos/exynos9611-a51.dts
-@@ -0,0 +1,1296 @@
+@@ -0,0 +1,1317 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Samsung Galaxy A51 device tree source
@@ -1979,6 +1979,10 @@ index 000000000..711ac1ef9
 +	typec@33 {
 +		compatible = "samsung,sm5713-typec";
 +		reg = <0x33>;
++		interrupt-parent = <&gpa2>;
++		interrupts = <3 IRQ_TYPE_LEVEL_LOW>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&usbpd_irq>;
 +		mux-controls = <&muic>;
 +		usb-role-switch = <&usb_dwc3>;
 +		vbus-supply = <&otg_vbus>;
@@ -2017,6 +2021,13 @@ index 000000000..711ac1ef9
 +};
 +
 +&pinctrl_alive {
++	usbpd_irq: usbpd-irq-pins {
++		samsung,pins = "gpa2-3";
++		samsung,pin-function = <0xf>;
++		samsung,pin-pud = <0>;
++		samsung,pin-drv = <0>;
++	};
++
 +	attn_irq: attn-irq-pins {
 +		samsung,pins = "gpa0-0";
 +		samsung,pin-function = <0xf>;
@@ -2236,8 +2247,8 @@ index 000000000..711ac1ef9
 +	charger: charger@49 {
 +		compatible = "samsung,sm5713-charger";
 +		reg = <0x49>;
-+		io-channels = <&adc 1>;
-+		io-channel-names = "battery-temp";
++		io-channels = <&adc 1>, <&adc 3>;
++		io-channel-names = "battery-temp", "charger-temp";
 +		/*
 +		 * ADC reading and temperature in 0.1 degC of the pack's
 +		 * thermistor: battery,temp_table_adc and _data of the stock DT.
@@ -2252,6 +2263,16 @@ index 000000000..711ac1ef9
 +			<2309 200>, <2502 150>, <2636 120>, <2725 100>,
 +			<2818 80>, <2923 50>, <3112 0>, <3257 (-50)>,
 +			<3400 (-100)>, <3515 (-150)>, <3612 (-200)>;
++		/* The same for the charger's: battery,chg_temp_table_* */
++		siliconmitus,charger-ntc-table =
++			<290 900>, <339 850>, <391 800>, <461 750>,
++			<542 700>, <631 650>, <685 620>, <735 600>,
++			<810 580>, <853 550>, <998 500>, <1158 450>,
++			<1276 420>, <1338 400>, <1423 380>, <1531 350>,
++			<1736 300>, <1982 250>, <2224 200>, <2420 150>,
++			<2554 120>, <2639 100>, <2728 80>, <2835 50>,
++			<3030 0>, <3187 (-50)>, <3326 (-100)>, <3461 (-150)>,
++			<3562 (-200)>;
 +
 +		otg_vbus: usb-otg-vbus {
 +			regulator-name = "otg-vbus";
@@ -20434,10 +20455,10 @@ index f3c0d1006..dc74e276f 100644
  obj-$(CONFIG_BATTERY_BQ27XXX)	+= bq27xxx_battery.o
 diff --git a/drivers/power/supply/sm5713_charger.c b/drivers/power/supply/sm5713_charger.c
 new file mode 100644
-index 000000000..e862f0727
+index 000000000..617a406b1
 --- /dev/null
 +++ b/drivers/power/supply/sm5713_charger.c
-@@ -0,0 +1,1357 @@
+@@ -0,0 +1,1453 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Silicon Mitus SM5713 switch-mode charger
@@ -20459,8 +20480,9 @@ index 000000000..e862f0727
 + * Re-arming the watchdog is what keeps the pack charging, so it is only done
 + * while the battery's own thermistor reads a temperature inside the window
 + * Samsung uses.  Without a valid reading there is no charging.  The float
-+ * voltage and charge current the boot chain programmed are ceilings here: they
-+ * are lowered in the warm and cool ranges and never raised above them.
++ * voltage the boot chain programmed is a ceiling here: it is lowered in the warm
++ * range and never raised.  The charge current it leaves says nothing about the
++ * battery: it was 500 mA after a start with an empty one.
 + */
 +
 +#include <linux/bitops.h>
@@ -20532,8 +20554,8 @@ index 000000000..e862f0727
 +#define SM5713_CHG_CHGCNTL4_VMASK	GENMASK(5, 0)
 +#define SM5713_CHG_CC_MIN_MA		100
 +#define SM5713_CHG_CC_STEP_MA		50
-+/* Conservative ceiling: the part allows 3500 mA, but the A51 does not. */
-+#define SM5713_CHG_CC_MAX_MA		2000
++/* The part allows 3500 mA, the stock device tree (max_charging_current) 2400 */
++#define SM5713_CHG_CC_MAX_MA		2400
 +
 +/* Float voltage codes from 4.05 V up, in 10 mV steps */
 +#define SM5713_CHG_FLOAT_CODE(mv)	(((mv) - 4050) / 10 + 6)
@@ -20558,6 +20580,15 @@ index 000000000..e862f0727
 +#define SM5713_CHG_CC_WARM_MA		1400
 +#define SM5713_CHG_CC_COOL_MA		900
 +#define SM5713_CHG_CC_COLD_MA		350
++
++/*
++ * The part itself gets hot at 9 V.  Its own thermistor on the board and the
++ * limits are the chg_* values of the battery node.
++ */
++#define SM5713_CHG_T_CHIP_HOT		500
++#define SM5713_CHG_T_CHIP_HOT_CLEAR	480
++#define SM5713_CHG_CC_CHIP_HOT_MA	1700
++#define SM5713_CHG_LIMIT_CHIP_HOT	1000U
 +
 +/* Conversions per temperature reading; the extremes are dropped */
 +#define SM5713_CHG_NTC_SAMPLES		5
@@ -20618,6 +20649,18 @@ index 000000000..e862f0727
 +};
 +
 +/**
++ * struct sm5713_ntc - a thermistor on the ADC
++ * @chan:	ADC channel
++ * @curve:	ascending ADC value, falling temperature
++ * @points:	number of entries in @curve
++ */
++struct sm5713_ntc {
++	struct iio_channel *chan;
++	struct sm5713_ntc_point *curve;
++	int points;
++};
++
++/**
 + * struct sm5713_charger - charger state
 + * @dev:	device pointer
 + * @regmap:	register map for the charger I2C address
@@ -20626,7 +20669,8 @@ index 000000000..e862f0727
 + * @wdt_work:	periodic watchdog re-arm
 + * @cable_work:	periodic cable type poll
 + * @limit_work:	periodic charge-limit enforcement
-+ * @muic:	MUIC power supply, used to detect the cable type
++ * @muic:	MUIC power supply, used to detect the cable type.  This and @typec
++ *		are only held while in use, or their drivers could not go away
 + * @typec:	Type-C power supply, tells the current the source offers
 + * @input_limit_ma: input current limit currently requested
 + * @input_limit_user: the user set the input limit, so the cable poll must
@@ -20645,12 +20689,14 @@ index 000000000..e862f0727
 + * @otg:	the part boosts VBUS for an accessory, nothing to charge from
 + * @torch:	flash LED, at torch currents only
 + * @torch_on:	the torch is lit
-+ * @ntc_chan:	ADC channel of the battery thermistor
-+ * @ntc:	thermistor curve, ascending ADC value, falling temperature
-+ * @ntc_points:	number of entries in @ntc
++ * @nb:		hears of changes on the Type-C port
++ * @bat_ntc:	battery thermistor
++ * @chip_ntc:	thermistor next to the charger, without a channel on boards that
++ *		have none
++ * @chip_hot:	the charger is hot, take less
 + * @zone:	temperature range the battery is in
 + * @temp:	last valid battery temperature, 0.1 degC
-+ * @cc_max_ma:	charge current ceiling: boot chain value or the user's lower one
++ * @cc_max_ma:	charge current ceiling, the user can lower it
 + * @float_code:	float voltage ceiling, CHGCNTL4 encoding
 + */
 +struct sm5713_charger {
@@ -20679,9 +20725,10 @@ index 000000000..e862f0727
 +	bool otg;
 +	struct led_classdev torch;
 +	bool torch_on;
-+	struct iio_channel *ntc_chan;
-+	struct sm5713_ntc_point *ntc;
-+	int ntc_points;
++	struct notifier_block nb;
++	struct sm5713_ntc bat_ntc;
++	struct sm5713_ntc chip_ntc;
++	bool chip_hot;
 +	enum sm5713_chg_zone zone;
 +	int temp;
 +	unsigned int cc_max_ma;
@@ -20783,20 +20830,20 @@ index 000000000..e862f0727
 +}
 +
 +/**
-+ * sm5713_chg_read_temp() - battery temperature from its thermistor
-+ * @chg:	charger state
++ * sm5713_chg_read_temp() - temperature from a thermistor
++ * @ntc:	the thermistor
 + * @temp:	returned temperature in 0.1 degC
 + *
 + * An open or shorted thermistor reads outside the curve and is an error, not
 + * a temperature.
 + */
-+static int sm5713_chg_read_temp(struct sm5713_charger *chg, int *temp)
++static int sm5713_chg_read_temp(const struct sm5713_ntc *ntc, int *temp)
 +{
-+	const struct sm5713_ntc_point *p = chg->ntc;
++	const struct sm5713_ntc_point *p = ntc->curve;
 +	int i, ret, raw, min = INT_MAX, max = 0, sum = 0;
 +
 +	for (i = 0; i < SM5713_CHG_NTC_SAMPLES; i++) {
-+		ret = iio_read_channel_raw(chg->ntc_chan, &raw);
++		ret = iio_read_channel_raw(ntc->chan, &raw);
 +		if (ret < 0)
 +			return ret;
 +		min = min(min, raw);
@@ -20805,10 +20852,10 @@ index 000000000..e862f0727
 +	}
 +	raw = (sum - min - max) / (SM5713_CHG_NTC_SAMPLES - 2);
 +
-+	if (raw < p[0].adc || raw > p[chg->ntc_points - 1].adc)
++	if (raw < p[0].adc || raw > p[ntc->points - 1].adc)
 +		return -ERANGE;
 +
-+	for (i = 1; i < chg->ntc_points - 1; i++)
++	for (i = 1; i < ntc->points - 1; i++)
 +		if (raw <= p[i].adc)
 +			break;
 +
@@ -20844,12 +20891,32 @@ index 000000000..e862f0727
 +	return SM5713_ZONE_NORMAL;
 +}
 +
++static void __sm5713_chg_update_chip(struct sm5713_charger *chg)
++{
++	bool was_hot = chg->chip_hot;
++	int temp;
++
++	if (!chg->chip_ntc.chan)
++		return;
++
++	/* Without a reading, be careful */
++	if (sm5713_chg_read_temp(&chg->chip_ntc, &temp))
++		chg->chip_hot = true;
++	else
++		chg->chip_hot = temp >= SM5713_CHG_T_CHIP_HOT ||
++				(was_hot && temp > SM5713_CHG_T_CHIP_HOT_CLEAR);
++
++	if (chg->chip_hot != was_hot)
++		dev_info(chg->dev, "charger %s\n",
++			 chg->chip_hot ? "hot, taking less" : "cool again");
++}
++
 +static void __sm5713_chg_update_zone(struct sm5713_charger *chg)
 +{
 +	enum sm5713_chg_zone old = chg->zone;
 +	int temp, ret;
 +
-+	ret = sm5713_chg_read_temp(chg, &temp);
++	ret = sm5713_chg_read_temp(&chg->bat_ntc, &temp);
 +	if (ret) {
 +		chg->zone = SM5713_ZONE_UNKNOWN;
 +		if (old != SM5713_ZONE_UNKNOWN)
@@ -20901,6 +20968,9 @@ index 000000000..e862f0727
 +		return -EINVAL;
 +	}
 +
++	if (chg->chip_hot)
++		cc = min(cc, SM5713_CHG_CC_CHIP_HOT_MA);
++
 +	/* A part in factory mode ignores its limits */
 +	ret = sm5713_chg_read(chg, SM5713_CHG_FACTORY1, &factory);
 +	if (ret)
@@ -20934,6 +21004,7 @@ index 000000000..e862f0727
 +
 +	__sm5713_chg_update_limit(chg);
 +	__sm5713_chg_update_zone(chg);
++	__sm5713_chg_update_chip(chg);
 +
 +	allow = !chg->limit_active && !__sm5713_chg_program_limits(chg);
 +	if (sm5713_chg_update_bits(chg, SM5713_CHG_CNTL1,
@@ -21186,15 +21257,40 @@ index 000000000..e862f0727
 +{
 +	union power_supply_propval val;
 +
-+	if (!chg->typec)
-+		chg->typec = power_supply_get_by_name("sm5713-typec");
-+
 +	if (!chg->typec ||
 +	    power_supply_get_property(chg->typec,
 +				      POWER_SUPPLY_PROP_CURRENT_MAX, &val))
 +		return 0;
 +
 +	return min(val.intval / 1000U, SM5713_CHG_LIMIT_TYPEC);
++}
++
++/* With a power delivery contract its current counts, not the resistor's */
++static bool sm5713_chg_has_contract(struct sm5713_charger *chg)
++{
++	union power_supply_propval val;
++
++	return chg->typec &&
++	       !power_supply_get_property(chg->typec,
++					  POWER_SUPPLY_PROP_USB_TYPE, &val) &&
++	       val.intval == POWER_SUPPLY_USB_TYPE_PD;
++}
++
++/*
++ * The Type-C driver says that the voltage is about to change: take less at once,
++ * not at the next poll.
++ */
++static int sm5713_chg_psy_event(struct notifier_block *nb, unsigned long event,
++				void *data)
++{
++	struct sm5713_charger *chg = container_of(nb, struct sm5713_charger, nb);
++	struct power_supply *psy = data;
++
++	if (event == PSY_EVENT_PROP_CHANGED && !chg->suspended &&
++	    !strcmp(psy->desc->name, "sm5713-typec"))
++		mod_delayed_work(system_highpri_wq, &chg->cable_work, 0);
++
++	return NOTIFY_OK;
 +}
 +
 +/*
@@ -21204,6 +21300,7 @@ index 000000000..e862f0727
 + */
 +static void sm5713_chg_notify(struct sm5713_charger *chg)
 +{
++	struct power_supply *typec = power_supply_get_by_name("sm5713-typec");
 +	union power_supply_propval val;
 +	bool tell = false, tell_typec = false;
 +
@@ -21214,8 +21311,8 @@ index 000000000..e862f0727
 +		chg->told_vbus = chg->vbus;
 +		chg->told_charging = chg->charging;
 +	}
-+	if (chg->typec &&
-+	    !power_supply_get_property(chg->typec, POWER_SUPPLY_PROP_ONLINE, &val)) {
++	if (typec &&
++	    !power_supply_get_property(typec, POWER_SUPPLY_PROP_ONLINE, &val)) {
 +		tell_typec = val.intval != chg->told_typec;
 +		chg->told_typec = val.intval;
 +	}
@@ -21224,7 +21321,9 @@ index 000000000..e862f0727
 +	if (tell)
 +		power_supply_changed(chg->psy);
 +	if (tell_typec)
-+		power_supply_changed(chg->typec);
++		power_supply_changed(typec);
++	if (typec)
++		power_supply_put(typec);
 +}
 +
 +/**
@@ -21247,8 +21346,8 @@ index 000000000..e862f0727
 +
 +	mutex_lock(&chg->lock);
 +
-+	if (!chg->muic)
-+		chg->muic = power_supply_get_by_name("sm5713-muic");
++	chg->muic = power_supply_get_by_name("sm5713-muic");
++	chg->typec = power_supply_get_by_name("sm5713-typec");
 +
 +	if (chg->muic) {
 +		if (power_supply_get_property(chg->muic,
@@ -21271,8 +21370,19 @@ index 000000000..e862f0727
 +				limit = max(limit, sm5713_chg_typec_limit(chg));
 +		}
 +
++		if (sm5713_chg_has_contract(chg))
++			limit = sm5713_chg_typec_limit(chg);
++		if (chg->chip_hot)
++			limit = min(limit, SM5713_CHG_LIMIT_CHIP_HOT);
++
 +		if (!chg->input_limit_user)
 +			sm5713_chg_apply_input_limit(chg, limit);
++		power_supply_put(chg->muic);
++		chg->muic = NULL;
++	}
++	if (chg->typec) {
++		power_supply_put(chg->typec);
++		chg->typec = NULL;
 +	}
 +
 +	mutex_unlock(&chg->lock);
@@ -21587,49 +21697,48 @@ index 000000000..e862f0727
 +	.max_register	= SM5713_CHG_DEVICEID,
 +};
 +
-+static int sm5713_chg_parse_ntc(struct sm5713_charger *chg)
++static int sm5713_chg_parse_ntc(struct sm5713_charger *chg,
++				struct sm5713_ntc *ntc, const char *channel,
++				const char *prop)
 +{
-+	const char *prop = "siliconmitus,battery-ntc-table";
 +	int i, n;
 +
-+	chg->ntc_chan = devm_iio_channel_get(chg->dev, "battery-temp");
-+	if (IS_ERR(chg->ntc_chan))
-+		return dev_err_probe(chg->dev, PTR_ERR(chg->ntc_chan),
-+				     "no battery thermistor channel\n");
++	ntc->chan = devm_iio_channel_get(chg->dev, channel);
++	if (IS_ERR(ntc->chan))
++		return dev_err_probe(chg->dev, PTR_ERR(ntc->chan),
++				     "no %s channel\n", channel);
 +
 +	n = device_property_count_u32(chg->dev, prop);
 +	if (n < 4 || n % 2)
 +		return dev_err_probe(chg->dev, -EINVAL, "bad %s\n", prop);
 +
-+	chg->ntc = devm_kcalloc(chg->dev, n / 2, sizeof(*chg->ntc), GFP_KERNEL);
-+	if (!chg->ntc)
++	ntc->curve = devm_kcalloc(chg->dev, n / 2, sizeof(*ntc->curve),
++				  GFP_KERNEL);
++	if (!ntc->curve)
 +		return -ENOMEM;
-+	chg->ntc_points = n / 2;
++	ntc->points = n / 2;
 +
 +	/* <adc temp> pairs, the layout of struct sm5713_ntc_point */
-+	n = device_property_read_u32_array(chg->dev, prop, (u32 *)chg->ntc, n);
++	n = device_property_read_u32_array(chg->dev, prop, (u32 *)ntc->curve, n);
 +	if (n)
 +		return n;
 +
-+	for (i = 1; i < chg->ntc_points; i++)
-+		if (chg->ntc[i].adc <= chg->ntc[i - 1].adc ||
-+		    chg->ntc[i].temp >= chg->ntc[i - 1].temp)
++	for (i = 1; i < ntc->points; i++)
++		if (ntc->curve[i].adc <= ntc->curve[i - 1].adc ||
++		    ntc->curve[i].temp >= ntc->curve[i - 1].temp)
 +			return dev_err_probe(chg->dev, -EINVAL,
 +					     "%s is not monotonic\n", prop);
 +
 +	return 0;
 +}
 +
-+/* What the boot chain programmed is the most this driver will ever use. */
++/* The voltage that the boot chain programmed is the most ever used. */
 +static int sm5713_chg_read_ceilings(struct sm5713_charger *chg)
 +{
-+	int mA, ret;
++	int ret;
 +	u32 val;
 +
-+	ret = sm5713_chg_get_cc_current(chg, &mA);
-+	if (ret)
-+		return ret;
-+	chg->cc_max_ma = min(mA, SM5713_CHG_CC_MAX_MA);
++	chg->cc_max_ma = SM5713_CHG_CC_MAX_MA;
 +
 +	ret = sm5713_chg_read(chg, SM5713_CHG_CHGCNTL4, &val);
 +	if (ret)
@@ -21670,9 +21779,16 @@ index 000000000..e862f0727
 +				     "Failed to read device ID\n");
 +
 +	/* Without these the driver stays away and the charger watchdog lapses */
-+	ret = sm5713_chg_parse_ntc(chg);
++	ret = sm5713_chg_parse_ntc(chg, &chg->bat_ntc, "battery-temp",
++				   "siliconmitus,battery-ntc-table");
 +	if (ret)
 +		return ret;
++	if (device_property_present(chg->dev, "siliconmitus,charger-ntc-table")) {
++		ret = sm5713_chg_parse_ntc(chg, &chg->chip_ntc, "charger-temp",
++					   "siliconmitus,charger-ntc-table");
++		if (ret)
++			return ret;
++	}
 +	ret = sm5713_chg_read_ceilings(chg);
 +	if (ret)
 +		return dev_err_probe(&client->dev, ret,
@@ -21711,6 +21827,11 @@ index 000000000..e862f0727
 +
 +	debugfs_create_file("otg_boost", 0644, NULL, chg,
 +			    &sm5713_chg_otg_fops);
++
++	chg->nb.notifier_call = sm5713_chg_psy_event;
++	ret = power_supply_reg_notifier(&chg->nb);
++	if (ret)
++		return ret;
 +
 +	sm5713_chg_kick_watchdog(chg);
 +	sm5713_chg_cable_work(&chg->cable_work.work);
@@ -21757,15 +21878,11 @@ index 000000000..e862f0727
 +{
 +	struct sm5713_charger *chg = i2c_get_clientdata(client);
 +
++	power_supply_unreg_notifier(&chg->nb);
 +	debugfs_lookup_and_remove("otg_boost", NULL);
 +	cancel_delayed_work_sync(&chg->cable_work);
 +	cancel_delayed_work_sync(&chg->wdt_work);
 +	cancel_delayed_work_sync(&chg->limit_work);
-+
-+	if (chg->muic)
-+		power_supply_put(chg->muic);
-+	if (chg->typec)
-+		power_supply_put(chg->typec);
 +}
 +
 +static const struct of_device_id sm5713_chg_of_match[] = {
@@ -22485,10 +22602,10 @@ index 000000000..2e4ca3c31
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/power/supply/sm5713_typec.c b/drivers/power/supply/sm5713_typec.c
 new file mode 100644
-index 000000000..fa342ecfc
+index 000000000..c3bf11005
 --- /dev/null
 +++ b/drivers/power/supply/sm5713_typec.c
-@@ -0,0 +1,307 @@
+@@ -0,0 +1,949 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Silicon Mitus SM5713 USB Type-C port: chargers and accessories
@@ -22496,28 +22613,47 @@ index 000000000..fa342ecfc
 + * A Type-C source says with a resistor on the CC pin whether it supplies the
 + * USB default current, 1.5 A or 3 A; an accessory shows a pull-down there and
 + * waits for 5 V.  The SM5713 looks for both by itself, as the boot chain set it
-+ * up.  This driver only reads the result and writes no register.  For an
-+ * accessory it turns the 5 V on, connects the data pair and makes the USB
-+ * controller the host.  Power delivery is not handled.
++ * up; this driver only reads the result.  For an accessory it turns the 5 V on,
++ * connects the data pair and makes the USB controller the host.
 + *
-+ * Register layout from drivers/usb/typec/sm5713/sm5713_typec.c and .h of
++ * With a charger it speaks USB Power Delivery 2.0, as a sink only: it takes the
++ * fixed voltage, 9 V at most, that gives the phone the most power.  Every role
++ * swap is refused.  The part checks and acknowledges messages and counts their
++ * IDs.  A source that never answers is left at what its resistor says.
++ *
++ * Register layout and the order of the resets from drivers/usb/typec/sm5713/
++ * sm5713_typec.c, .h, sm5713_pd.c and sm5713_policy.c of
 + * map220v/kernel_samsung_a51-linux at 9941c7a0f25c:
 + * Copyrights (C) 2018 Samsung Electronics, Inc.
 + * Copyrights (C) 2018 Silicon Mitus, Inc.
 + */
 +
 +#include <linux/bitfield.h>
++#include <linux/delay.h>
 +#include <linux/i2c.h>
++#include <linux/interrupt.h>
 +#include <linux/jiffies.h>
 +#include <linux/mod_devicetable.h>
 +#include <linux/module.h>
++#include <linux/mutex.h>
 +#include <linux/mux/consumer.h>
 +#include <linux/power_supply.h>
 +#include <linux/property.h>
 +#include <linux/regulator/consumer.h>
++#include <linux/unaligned.h>
++#include <linux/usb/pd.h>
 +#include <linux/usb/role.h>
 +#include <linux/workqueue.h>
 +
++#define SM5713_TYPEC_INT1		0x01
++#define SM5713_TYPEC_INT1_ATTACH	BIT(3)
++#define SM5713_TYPEC_INT1_DETACH	BIT(4)
++#define SM5713_TYPEC_INT4_RX_DONE	BIT(0)
++#define SM5713_TYPEC_INT4_PRL_RST_DONE	BIT(4)
++#define SM5713_TYPEC_INT4_HRST_RCVED	BIT(5)
++#define SM5713_TYPEC_INT4_HCRST_DONE	BIT(6)
++#define SM5713_TYPEC_NUM_INT		5
++#define SM5713_TYPEC_INT_MASK1		0x06
 +#define SM5713_TYPEC_CC_STATUS		0x28
 +#define SM5713_TYPEC_ATTACH_TYPE	GENMASK(2, 0)
 +#define SM5713_TYPEC_ATTACH_SOURCE	1
@@ -22525,9 +22661,61 @@ index 000000000..fa342ecfc
 +#define SM5713_TYPEC_ADV_CURR		GENMASK(4, 3)
 +#define SM5713_TYPEC_ADV_CURR_1A5	1
 +#define SM5713_TYPEC_ADV_CURR_3A	2
++#define SM5713_TYPEC_PD_CNTL1		0x38
++#define SM5713_TYPEC_PD_SINK_ON		0x03
++#define SM5713_TYPEC_PD_CNTL2		0x39
++#define SM5713_TYPEC_PD_CNTL2_ROLES	GENMASK(1, 0)	/* 0: sink, device */
++#define SM5713_TYPEC_PD_CNTL4		0x3b
++#define SM5713_TYPEC_PD_HRST_HANDLED	BIT(0)
++#define SM5713_TYPEC_PD_SEND_HRST	BIT(2)
++#define SM5713_TYPEC_PD_PRL_RESET	BIT(3)
++#define SM5713_TYPEC_RX_HEADER		0x40
++#define SM5713_TYPEC_RX_PAYLOAD		0x42
++#define SM5713_TYPEC_RX_SRC		0x5e
++#define SM5713_TYPEC_RX_SRC_MASK	GENMASK(3, 0)	/* 0: SOP */
++#define SM5713_TYPEC_RX_BUF_ST		0x5f
++#define SM5713_TYPEC_RX_BUF_EMPTY	BIT(2)
++#define SM5713_TYPEC_TX_HEADER		0x60
++#define SM5713_TYPEC_TX_PAYLOAD		0x62
++#define SM5713_TYPEC_TX_REQ		0x7e
++#define SM5713_TYPEC_TX_SOP		0x01
++
++/* What the phone takes in, from the battery node of the stock device tree */
++#define SM5713_PD_MAX_MV		9000
++#define SM5713_PD_5V_MA			2400U
++#define SM5713_PD_9V_MA			1650U
++/* While the voltage changes a sink may only take 2.5 W */
++#define SM5713_PD_STANDBY_MA		500
++
++#define SM5713_PD_T_RESET		50
++#define SM5713_PD_T_WAIT_CAP		620
++/* After a hard reset the source turns its supply off and on again */
++#define SM5713_PD_T_RECOVER		2500
++#define SM5713_PD_T_RESPONSE		100
++#define SM5713_PD_T_TRANSITION		550
++#define SM5713_PD_HARD_RESETS		2
 +
 +/* A person plugs the accessory in: nobody notices half a second */
 +#define SM5713_TYPEC_POLL_PERIOD	msecs_to_jiffies(500)
++
++enum sm5713_pd_state {
++	SM5713_PD_OFF,		/* no source on the port */
++	SM5713_PD_RESET,	/* the protocol layer resets, then @next */
++	SM5713_PD_WAIT_CAPS,	/* the source has to say what it has */
++	SM5713_PD_SOFT_RESET,	/* sent, waiting for the Accept */
++	SM5713_PD_REQUESTED,	/* sent, waiting for the Accept */
++	SM5713_PD_TRANSITION,	/* accepted, the voltage changes */
++	SM5713_PD_READY,
++	SM5713_PD_HARD_RESET,	/* being sent */
++	SM5713_PD_SILENT,	/* the source does not speak PD */
++};
++
++/* What to do once the protocol layer is reset */
++enum sm5713_pd_next {
++	SM5713_PD_NEXT_WAIT,
++	SM5713_PD_NEXT_SOFT_RESET,
++	SM5713_PD_NEXT_ACCEPT,
++};
 +
 +/**
 + * struct sm5713_typec - state of the port
@@ -22538,6 +22726,25 @@ index 000000000..fa342ecfc
 + * @role:	role switch of the USB controller, NULL without host support
 + * @host:	an accessory is being served
 + * @failed:	it could not be served; wait until it is unplugged
++ * @psy:	what the source offers, read by the charger driver
++ * @lock:	serialises everything about power delivery below.  Never held
++ *		while calling the regulator: the charger driver reads @psy under
++ *		the lock that the regulator takes
++ * @pd_timer:	ends the wait of the current state at @deadline
++ * @rx_again:	looks for a second message in the buffer
++ * @deadline:	when @pd_timer is due
++ * @timed:	the current state has a deadline
++ * @state:	where the negotiation is
++ * @next:	what follows SM5713_PD_RESET
++ * @wait_ms:	how long to wait for the capabilities
++ * @rx_id:	ID of the last message received, -1 for none
++ * @spoke:	the source sent a message since it was attached
++ * @soft_tried:	a soft reset was tried since the last contract
++ * @hard_tries:	hard resets sent since the last contract
++ * @asked_mv:	voltage requested
++ * @asked_ma:	current requested
++ * @mv:		voltage of the contract, 0 without one
++ * @ma:		current of the contract
 + */
 +struct sm5713_typec {
 +	struct i2c_client *client;
@@ -22547,7 +22754,504 @@ index 000000000..fa342ecfc
 +	struct usb_role_switch *role;
 +	bool host;
 +	bool failed;
++	struct power_supply *psy;
++	struct mutex lock;
++	struct delayed_work pd_timer;
++	struct delayed_work rx_again;
++	unsigned long deadline;
++	bool timed;
++	enum sm5713_pd_state state;
++	enum sm5713_pd_next next;
++	unsigned int wait_ms;
++	int rx_id;
++	bool spoke;
++	bool soft_tried;
++	unsigned int hard_tries;
++	unsigned int asked_mv;
++	unsigned int asked_ma;
++	unsigned int mv;
++	unsigned int ma;
 +};
++
++static const u8 sm5713_typec_ints[SM5713_TYPEC_NUM_INT] = {
++	[0] = SM5713_TYPEC_INT1_ATTACH | SM5713_TYPEC_INT1_DETACH,
++	[3] = SM5713_TYPEC_INT4_RX_DONE | SM5713_TYPEC_INT4_PRL_RST_DONE |
++	      SM5713_TYPEC_INT4_HRST_RCVED | SM5713_TYPEC_INT4_HCRST_DONE,
++};
++
++static int sm5713_pd_write(struct sm5713_typec *port, u8 reg, u8 val)
++{
++	int ret = i2c_smbus_write_byte_data(port->client, reg, val);
++
++	if (ret)
++		dev_err_ratelimited(&port->client->dev,
++				    "failed to write %#04x: %d\n", reg, ret);
++	return ret;
++}
++
++/* A state without a time stays until something happens */
++static void sm5713_pd_set_state(struct sm5713_typec *port,
++				enum sm5713_pd_state state, unsigned int ms)
++{
++	bool was_moving = port->state == SM5713_PD_REQUESTED ||
++			  port->state == SM5713_PD_TRANSITION;
++	bool moving = state == SM5713_PD_REQUESTED ||
++		      state == SM5713_PD_TRANSITION;
++
++	WRITE_ONCE(port->state, state);
++	port->timed = ms;
++	if (ms) {
++		port->deadline = jiffies + msecs_to_jiffies(ms);
++		mod_delayed_work(system_highpri_wq, &port->pd_timer,
++				 msecs_to_jiffies(ms));
++	} else {
++		cancel_delayed_work(&port->pd_timer);
++	}
++
++	/* The charger follows: less current while the voltage moves */
++	if (moving != was_moving)
++		power_supply_changed(port->psy);
++}
++
++static void sm5713_pd_set_contract(struct sm5713_typec *port, unsigned int mv,
++				   unsigned int ma)
++{
++	if (port->mv == mv && port->ma == ma)
++		return;
++
++	WRITE_ONCE(port->ma, ma);
++	WRITE_ONCE(port->mv, mv);
++	if (mv)
++		dev_info(&port->client->dev, "the source gives %u mV, %u mA\n",
++			 mv, ma);
++	power_supply_changed(port->psy);
++}
++
++static void sm5713_pd_send(struct sm5713_typec *port, u8 type, const u32 *obj,
++			   unsigned int count)
++{
++	u8 buf[PD_MAX_PAYLOAD * 4];
++	unsigned int i;
++	__le16 header;
++	int ret = 0;
++
++	/* The part fills in the message ID */
++	header = PD_HEADER_LE(type, TYPEC_SINK, TYPEC_DEVICE, PD_REV20, 0,
++			      count);
++	for (i = 0; i < count; i++)
++		put_unaligned_le32(obj[i], buf + 4 * i);
++
++	if (count)
++		ret = i2c_smbus_write_i2c_block_data(port->client,
++						     SM5713_TYPEC_TX_PAYLOAD,
++						     4 * count, buf);
++	if (!ret)
++		ret = i2c_smbus_write_i2c_block_data(port->client,
++						     SM5713_TYPEC_TX_HEADER,
++						     sizeof(header),
++						     (u8 *)&header);
++	if (!ret)
++		ret = i2c_smbus_write_byte_data(port->client,
++						SM5713_TYPEC_TX_REQ,
++						SM5713_TYPEC_TX_SOP);
++	if (ret)
++		dev_err_ratelimited(&port->client->dev,
++				    "failed to send a message: %d\n", ret);
++}
++
++static void sm5713_pd_reset(struct sm5713_typec *port, enum sm5713_pd_next next,
++			    unsigned int wait_ms)
++{
++	port->next = next;
++	port->wait_ms = wait_ms;
++	port->rx_id = -1;
++	sm5713_pd_set_state(port, SM5713_PD_RESET, SM5713_PD_T_RESET);
++	sm5713_pd_write(port, SM5713_TYPEC_PD_CNTL4, SM5713_TYPEC_PD_PRL_RESET);
++}
++
++static void sm5713_pd_reset_done(struct sm5713_typec *port)
++{
++	sm5713_pd_write(port, SM5713_TYPEC_PD_CNTL1, SM5713_TYPEC_PD_SINK_ON);
++
++	switch (port->next) {
++	case SM5713_PD_NEXT_SOFT_RESET:
++		sm5713_pd_send(port, PD_CTRL_SOFT_RESET, NULL, 0);
++		sm5713_pd_set_state(port, SM5713_PD_SOFT_RESET,
++				    SM5713_PD_T_RESPONSE);
++		return;
++	case SM5713_PD_NEXT_ACCEPT:
++		sm5713_pd_send(port, PD_CTRL_ACCEPT, NULL, 0);
++		break;
++	case SM5713_PD_NEXT_WAIT:
++		break;
++	}
++	sm5713_pd_set_state(port, SM5713_PD_WAIT_CAPS, port->wait_ms);
++}
++
++static void sm5713_pd_start(struct sm5713_typec *port)
++{
++	int val;
++
++	port->spoke = false;
++	port->soft_tried = false;
++	port->hard_tries = 0;
++
++	val = i2c_smbus_read_byte_data(port->client, SM5713_TYPEC_PD_CNTL2);
++	if (val >= 0)
++		sm5713_pd_write(port, SM5713_TYPEC_PD_CNTL2,
++				val & ~SM5713_TYPEC_PD_CNTL2_ROLES);
++	sm5713_pd_reset(port, SM5713_PD_NEXT_WAIT, SM5713_PD_T_WAIT_CAP);
++}
++
++static void sm5713_pd_stop(struct sm5713_typec *port)
++{
++	sm5713_pd_set_state(port, SM5713_PD_OFF, 0);
++	sm5713_pd_set_contract(port, 0, 0);
++	sm5713_pd_write(port, SM5713_TYPEC_PD_CNTL2, 0);
++	sm5713_pd_write(port, SM5713_TYPEC_PD_CNTL4, 0);
++	sm5713_pd_write(port, SM5713_TYPEC_PD_CNTL1, 0);
++}
++
++/* Start or stop with the source; the interrupt and the poll both call this */
++static void sm5713_pd_check_source(struct sm5713_typec *port, int status)
++{
++	bool source = FIELD_GET(SM5713_TYPEC_ATTACH_TYPE, status) ==
++		      SM5713_TYPEC_ATTACH_SOURCE;
++
++	if (source && port->state == SM5713_PD_OFF)
++		sm5713_pd_start(port);
++	else if (!source && port->state != SM5713_PD_OFF)
++		sm5713_pd_stop(port);
++}
++
++static void sm5713_pd_send_hard_reset(struct sm5713_typec *port)
++{
++	dev_warn(&port->client->dev, "power delivery stuck, hard reset\n");
++	port->hard_tries++;
++	sm5713_pd_set_state(port, SM5713_PD_HARD_RESET, SM5713_PD_T_RESPONSE);
++	sm5713_pd_write(port, SM5713_TYPEC_PD_CNTL4, SM5713_TYPEC_PD_SEND_HRST);
++}
++
++/* Sent or received: the source goes back to 5 V and starts over */
++static void sm5713_pd_hard_reset_done(struct sm5713_typec *port)
++{
++	sm5713_pd_set_contract(port, 0, 0);
++	sm5713_pd_write(port, SM5713_TYPEC_PD_CNTL4,
++			SM5713_TYPEC_PD_HRST_HANDLED);
++	sm5713_pd_reset(port, SM5713_PD_NEXT_WAIT, SM5713_PD_T_RECOVER);
++}
++
++/*
++ * No answer in time.  A source that never said a word gets no hard reset: it
++ * most likely has no power delivery, and a PC would cut the 5 V.
++ */
++static void sm5713_pd_recover(struct sm5713_typec *port)
++{
++	if (!port->soft_tried) {
++		port->soft_tried = true;
++		sm5713_pd_reset(port, SM5713_PD_NEXT_SOFT_RESET,
++				SM5713_PD_T_WAIT_CAP);
++	} else if (port->spoke && port->hard_tries < SM5713_PD_HARD_RESETS) {
++		sm5713_pd_send_hard_reset(port);
++	} else {
++		sm5713_pd_set_state(port, SM5713_PD_SILENT, 0);
++	}
++}
++
++static void sm5713_pd_timer(struct work_struct *work)
++{
++	struct sm5713_typec *port = container_of(to_delayed_work(work),
++						 struct sm5713_typec, pd_timer);
++
++	mutex_lock(&port->lock);
++	/* A message may have come while this waited for the lock */
++	if (!port->timed || time_before(jiffies, port->deadline))
++		goto out;
++
++	switch (port->state) {
++	case SM5713_PD_RESET:
++		sm5713_pd_reset_done(port);
++		break;
++	case SM5713_PD_HARD_RESET:
++		sm5713_pd_hard_reset_done(port);
++		break;
++	case SM5713_PD_TRANSITION:
++		/* Nobody knows what the voltage is now */
++		sm5713_pd_send_hard_reset(port);
++		break;
++	default:
++		sm5713_pd_recover(port);
++		break;
++	}
++out:
++	mutex_unlock(&port->lock);
++}
++
++static void sm5713_pd_request(struct sm5713_typec *port, const u32 *pdo,
++			      unsigned int count)
++{
++	unsigned int i, mv, ma, best = 0, best_mv = 0, best_ma = 0;
++	u32 rdo;
++
++	for (i = 0; i < count; i++) {
++		if (pdo_type(pdo[i]) != PDO_TYPE_FIXED)
++			continue;
++		mv = pdo_fixed_voltage(pdo[i]);
++		if (mv > SM5713_PD_MAX_MV)
++			continue;
++		ma = min(pdo_max_current(pdo[i]),
++			 mv > 5000 ? SM5713_PD_9V_MA : SM5713_PD_5V_MA);
++		dev_dbg(&port->client->dev, "offer %u: %u mV, %u mA\n", i + 1,
++			mv, ma);
++		if (mv * ma > best_mv * best_ma) {
++			best = i + 1;
++			best_mv = mv;
++			best_ma = ma;
++		}
++	}
++
++	/* The first object is always 5 V; anything else is a broken message */
++	if (!best) {
++		sm5713_pd_recover(port);
++		return;
++	}
++
++	port->asked_mv = best_mv;
++	port->asked_ma = best_ma;
++	rdo = RDO_FIXED(best, best_ma, best_ma, RDO_USB_COMM | RDO_NO_SUSPEND);
++	sm5713_pd_send(port, PD_DATA_REQUEST, &rdo, 1);
++	sm5713_pd_set_state(port, SM5713_PD_REQUESTED, SM5713_PD_T_RESPONSE);
++}
++
++static void sm5713_pd_control(struct sm5713_typec *port, u8 type)
++{
++	static const u32 sink_caps[] = {
++		PDO_FIXED(5000, SM5713_PD_5V_MA,
++			  PDO_FIXED_USB_COMM | PDO_FIXED_HIGHER_CAP),
++		PDO_FIXED(9000, SM5713_PD_9V_MA, 0),
++	};
++
++	switch (type) {
++	case PD_CTRL_ACCEPT:
++		if (port->state == SM5713_PD_REQUESTED)
++			sm5713_pd_set_state(port, SM5713_PD_TRANSITION,
++					    SM5713_PD_T_TRANSITION);
++		else if (port->state == SM5713_PD_SOFT_RESET)
++			sm5713_pd_set_state(port, SM5713_PD_WAIT_CAPS,
++					    SM5713_PD_T_WAIT_CAP);
++		break;
++	case PD_CTRL_REJECT:
++	case PD_CTRL_WAIT:
++		/* The old contract, or the 5 V without one, goes on */
++		if (port->state == SM5713_PD_REQUESTED)
++			sm5713_pd_set_state(port, SM5713_PD_READY, 0);
++		break;
++	case PD_CTRL_PS_RDY:
++		if (port->state != SM5713_PD_TRANSITION)
++			break;
++		port->soft_tried = false;
++		port->hard_tries = 0;
++		sm5713_pd_set_contract(port, port->asked_mv, port->asked_ma);
++		sm5713_pd_set_state(port, SM5713_PD_READY, 0);
++		break;
++	case PD_CTRL_SOFT_RESET:
++		sm5713_pd_reset(port, SM5713_PD_NEXT_ACCEPT,
++				SM5713_PD_T_WAIT_CAP);
++		/* Until the next message this one is still in the buffer */
++		port->rx_id = 0;
++		break;
++	case PD_CTRL_GET_SINK_CAP:
++		sm5713_pd_send(port, PD_DATA_SINK_CAP, sink_caps,
++			       ARRAY_SIZE(sink_caps));
++		break;
++	case PD_CTRL_GET_SOURCE_CAP:
++	case PD_CTRL_DR_SWAP:
++	case PD_CTRL_PR_SWAP:
++	case PD_CTRL_VCONN_SWAP:
++		sm5713_pd_send(port, PD_CTRL_REJECT, NULL, 0);
++		break;
++	}
++}
++
++static void sm5713_pd_receive(struct sm5713_typec *port, bool again)
++{
++	u8 buf[PD_MAX_PAYLOAD * 4];
++	u32 obj[PD_MAX_PAYLOAD];
++	unsigned int i, count, id, type;
++	int src, ret;
++	u16 header;
++
++	if (port->state == SM5713_PD_OFF)
++		return;
++
++	ret = i2c_smbus_read_i2c_block_data(port->client, SM5713_TYPEC_RX_HEADER,
++					    2, buf);
++	if (ret != 2)
++		return;
++	header = get_unaligned_le16(buf);
++	count = pd_header_cnt(header);
++	type = pd_header_type(header);
++	id = pd_header_msgid(header);
++
++	if (count) {
++		ret = i2c_smbus_read_i2c_block_data(port->client,
++						    SM5713_TYPEC_RX_PAYLOAD,
++						    4 * count, buf);
++		if (ret != 4 * count)
++			return;
++		for (i = 0; i < count; i++)
++			obj[i] = get_unaligned_le32(buf + 4 * i);
++	}
++
++	src = i2c_smbus_read_byte_data(port->client, SM5713_TYPEC_RX_SRC);
++	if (!header || src < 0 || FIELD_GET(SM5713_TYPEC_RX_SRC_MASK, src))
++		return;
++
++	/* Sent again; a soft reset starts the numbers from 0 */
++	if (id == port->rx_id &&
++	    (again || count || type != PD_CTRL_SOFT_RESET))
++		return;
++	port->rx_id = id;
++	port->spoke = true;
++	dev_dbg(&port->client->dev, "message %#06x in state %d\n", header,
++		port->state);
++
++	/* Vendor messages may go without an answer; nothing else applies */
++	if (header & PD_HEADER_EXT_HDR)
++		return;
++	if (!count)
++		sm5713_pd_control(port, type);
++	else if (type == PD_DATA_SOURCE_CAP)
++		sm5713_pd_request(port, obj, count);
++}
++
++static void sm5713_pd_rx_again(struct work_struct *work)
++{
++	struct sm5713_typec *port = container_of(to_delayed_work(work),
++						 struct sm5713_typec, rx_again);
++	int status;
++
++	mutex_lock(&port->lock);
++	status = i2c_smbus_read_byte_data(port->client, SM5713_TYPEC_RX_BUF_ST);
++	if (status >= 0 && !(status & SM5713_TYPEC_RX_BUF_EMPTY))
++		sm5713_pd_receive(port, true);
++	mutex_unlock(&port->lock);
++}
++
++static irqreturn_t sm5713_pd_irq(int irq, void *data)
++{
++	struct sm5713_typec *port = data;
++	u8 ints[SM5713_TYPEC_NUM_INT];
++	int status, ret, i;
++
++	mutex_lock(&port->lock);
++
++	/* Reading clears them */
++	ret = i2c_smbus_read_i2c_block_data(port->client, SM5713_TYPEC_INT1,
++					    sizeof(ints), ints);
++	if (ret != sizeof(ints)) {
++		/* The line stays low: do not spin on a bus that fails */
++		msleep(20);
++		goto out;
++	}
++	for (i = 0; i < sizeof(ints); i++)
++		ints[i] &= sm5713_typec_ints[i];
++
++	if (ints[0]) {
++		if (ints[0] & SM5713_TYPEC_INT1_DETACH &&
++		    port->state != SM5713_PD_OFF)
++			sm5713_pd_stop(port);
++		status = i2c_smbus_read_byte_data(port->client,
++						  SM5713_TYPEC_CC_STATUS);
++		if (status >= 0)
++			sm5713_pd_check_source(port, status);
++	}
++
++	if (ints[3] & SM5713_TYPEC_INT4_HRST_RCVED &&
++	    port->state != SM5713_PD_OFF) {
++		dev_info(&port->client->dev, "hard reset by the source\n");
++		sm5713_pd_hard_reset_done(port);
++		goto out;
++	}
++	if (ints[3] & SM5713_TYPEC_INT4_HCRST_DONE &&
++	    port->state == SM5713_PD_HARD_RESET)
++		sm5713_pd_hard_reset_done(port);
++	else if (ints[3] & SM5713_TYPEC_INT4_PRL_RST_DONE &&
++		 port->state == SM5713_PD_RESET)
++		sm5713_pd_reset_done(port);
++
++	if (ints[3] & SM5713_TYPEC_INT4_RX_DONE) {
++		sm5713_pd_receive(port, false);
++		mod_delayed_work(system_highpri_wq, &port->rx_again,
++				 msecs_to_jiffies(10));
++	}
++out:
++	mutex_unlock(&port->lock);
++	return IRQ_HANDLED;
++}
++
++static void sm5713_pd_remove(void *data)
++{
++	struct sm5713_typec *port = data;
++	u8 masks[SM5713_TYPEC_NUM_INT];
++
++	memset(masks, 0xff, sizeof(masks));
++	i2c_smbus_write_i2c_block_data(port->client, SM5713_TYPEC_INT_MASK1,
++				       sizeof(masks), masks);
++	disable_irq(port->client->irq);
++	mutex_lock(&port->lock);
++	/* Nobody watches the voltage any more: back to 5 V */
++	if (port->mv > 5000) {
++		sm5713_pd_send_hard_reset(port);
++		msleep(20);
++	}
++	if (port->state != SM5713_PD_OFF)
++		sm5713_pd_stop(port);
++	mutex_unlock(&port->lock);
++	cancel_delayed_work_sync(&port->rx_again);
++	cancel_delayed_work_sync(&port->pd_timer);
++}
++
++static int sm5713_pd_probe(struct sm5713_typec *port)
++{
++	struct i2c_client *client = port->client;
++	u8 regs[SM5713_TYPEC_NUM_INT];
++	int ret, i;
++
++	/* Without the interrupt the answers would come too late */
++	if (!client->irq)
++		return 0;
++
++	for (i = 0; i < sizeof(regs); i++)
++		regs[i] = ~sm5713_typec_ints[i];
++	ret = i2c_smbus_write_i2c_block_data(client, SM5713_TYPEC_INT_MASK1,
++					     sizeof(regs), regs);
++	if (ret)
++		return dev_err_probe(&client->dev, ret,
++				     "failed to set the interrupts up\n");
++	/* Clear what the boot chain left */
++	i2c_smbus_read_i2c_block_data(client, SM5713_TYPEC_INT1, sizeof(regs),
++				      regs);
++
++	ret = devm_request_threaded_irq(&client->dev, client->irq, NULL,
++					sm5713_pd_irq, IRQF_ONESHOT,
++					"sm5713-typec", port);
++	if (ret)
++		return dev_err_probe(&client->dev, ret,
++				     "failed to request the interrupt\n");
++
++	ret = devm_add_action_or_reset(&client->dev, sm5713_pd_remove, port);
++	if (ret)
++		return ret;
++
++	mutex_lock(&port->lock);
++	ret = i2c_smbus_read_byte_data(client, SM5713_TYPEC_CC_STATUS);
++	if (ret >= 0)
++		sm5713_pd_check_source(port, ret);
++	mutex_unlock(&port->lock);
++
++	return 0;
++}
 +
 +static int sm5713_typec_host_on(struct sm5713_typec *port)
 +{
@@ -22600,6 +23304,13 @@ index 000000000..fa342ecfc
 +	status = i2c_smbus_read_byte_data(port->client, SM5713_TYPEC_CC_STATUS);
 +	if (status < 0)
 +		goto again;
++
++	/* In case an interrupt got lost */
++	if (port->client->irq) {
++		mutex_lock(&port->lock);
++		sm5713_pd_check_source(port, status);
++		mutex_unlock(&port->lock);
++	}
 +
 +	accessory = FIELD_GET(SM5713_TYPEC_ATTACH_TYPE, status) ==
 +		    SM5713_TYPEC_ATTACH_SINK;
@@ -22672,12 +23383,16 @@ index 000000000..fa342ecfc
 +				     union power_supply_propval *val)
 +{
 +	struct sm5713_typec *port = power_supply_get_drvdata(psy);
-+	bool attached;
++	enum sm5713_pd_state state = READ_ONCE(port->state);
++	unsigned int mv = READ_ONCE(port->mv);
++	bool attached, moving;
 +	int status;
 +
 +	status = i2c_smbus_read_byte_data(port->client, SM5713_TYPEC_CC_STATUS);
 +	if (status < 0)
 +		return status;
++
++	moving = state == SM5713_PD_REQUESTED || state == SM5713_PD_TRANSITION;
 +
 +	attached = FIELD_GET(SM5713_TYPEC_ATTACH_TYPE, status) ==
 +		   SM5713_TYPEC_ATTACH_SOURCE;
@@ -22691,6 +23406,14 @@ index 000000000..fa342ecfc
 +		val->intval = 0;
 +		if (!attached)
 +			return 0;
++		if (moving) {
++			val->intval = SM5713_PD_STANDBY_MA * 1000;
++			return 0;
++		}
++		if (mv) {
++			val->intval = READ_ONCE(port->ma) * 1000;
++			return 0;
++		}
 +		switch (FIELD_GET(SM5713_TYPEC_ADV_CURR, status)) {
 +		case SM5713_TYPEC_ADV_CURR_1A5:
 +			val->intval = 1500000;
@@ -22700,6 +23423,17 @@ index 000000000..fa342ecfc
 +			break;
 +		}
 +		return 0;
++	case POWER_SUPPLY_PROP_VOLTAGE_MAX:
++		val->intval = attached ? (mv ?: 5000) * 1000 : 0;
++		return 0;
++	case POWER_SUPPLY_PROP_USB_TYPE:
++		if (!attached)
++			val->intval = POWER_SUPPLY_USB_TYPE_UNKNOWN;
++		else if (mv || moving)
++			val->intval = POWER_SUPPLY_USB_TYPE_PD;
++		else
++			val->intval = POWER_SUPPLY_USB_TYPE_C;
++		return 0;
 +	default:
 +		return -EINVAL;
 +	}
@@ -22708,11 +23442,16 @@ index 000000000..fa342ecfc
 +static const enum power_supply_property sm5713_typec_props[] = {
 +	POWER_SUPPLY_PROP_ONLINE,
 +	POWER_SUPPLY_PROP_CURRENT_MAX,
++	POWER_SUPPLY_PROP_VOLTAGE_MAX,
++	POWER_SUPPLY_PROP_USB_TYPE,
 +};
 +
 +static const struct power_supply_desc sm5713_typec_desc = {
 +	.name		= "sm5713-typec",
 +	.type		= POWER_SUPPLY_TYPE_USB,
++	.usb_types	= BIT(POWER_SUPPLY_USB_TYPE_UNKNOWN) |
++			  BIT(POWER_SUPPLY_USB_TYPE_C) |
++			  BIT(POWER_SUPPLY_USB_TYPE_PD),
 +	.properties	= sm5713_typec_props,
 +	.num_properties	= ARRAY_SIZE(sm5713_typec_props),
 +	.get_property	= sm5713_typec_get_property,
@@ -22724,7 +23463,6 @@ index 000000000..fa342ecfc
 +		.fwnode = dev_fwnode(&client->dev),
 +	};
 +	struct sm5713_typec *port;
-+	struct power_supply *psy;
 +	int ret;
 +
 +	ret = i2c_smbus_read_byte_data(client, SM5713_TYPEC_CC_STATUS);
@@ -22737,15 +23475,23 @@ index 000000000..fa342ecfc
 +		return -ENOMEM;
 +
 +	port->client = client;
++	mutex_init(&port->lock);
++	port->rx_id = -1;
 +	INIT_DELAYED_WORK(&port->work, sm5713_typec_work);
++	INIT_DELAYED_WORK(&port->pd_timer, sm5713_pd_timer);
++	INIT_DELAYED_WORK(&port->rx_again, sm5713_pd_rx_again);
 +	i2c_set_clientdata(client, port);
 +	cfg.drv_data = port;
 +
-+	psy = devm_power_supply_register(&client->dev, &sm5713_typec_desc, &cfg);
-+
-+	if (IS_ERR(psy))
-+		return dev_err_probe(&client->dev, PTR_ERR(psy),
++	port->psy = devm_power_supply_register(&client->dev, &sm5713_typec_desc,
++					       &cfg);
++	if (IS_ERR(port->psy))
++		return dev_err_probe(&client->dev, PTR_ERR(port->psy),
 +				     "failed to register the power supply\n");
++
++	ret = sm5713_pd_probe(port);
++	if (ret)
++		return ret;
 +
 +	return sm5713_typec_start(port);
 +}
@@ -22756,6 +23502,11 @@ index 000000000..fa342ecfc
 +	struct sm5713_typec *port = dev_get_drvdata(dev);
 +
 +	cancel_delayed_work_sync(&port->work);
++	if (port->client->irq) {
++		disable_irq(port->client->irq);
++		cancel_delayed_work_sync(&port->rx_again);
++		cancel_delayed_work_sync(&port->pd_timer);
++	}
 +	return 0;
 +}
 +
@@ -22763,6 +23514,14 @@ index 000000000..fa342ecfc
 +{
 +	struct sm5713_typec *port = dev_get_drvdata(dev);
 +
++	if (port->client->irq) {
++		/* Whatever was being said is long over */
++		mutex_lock(&port->lock);
++		if (port->timed)
++			sm5713_pd_start(port);
++		mutex_unlock(&port->lock);
++		enable_irq(port->client->irq);
++	}
 +	if (port->role)
 +		schedule_delayed_work(&port->work, 0);
 +	return 0;

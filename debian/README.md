@@ -3,6 +3,7 @@
 An ordinary, writable Debian: `apt`, `sudo`, no A/B images. Packages come from Debian 13 and Mobian;
 ours are only the kernel and the device package. Mesa comes from trixie-backports, because
 Mesa 25.0's transaction elimination hangs this GPU; it is off for Mesa 26 too (`files/gpu.conf`, `files/gpu.sh`).
+`sac` in a terminal shows the charger's offer and the current into the battery.
 Firefox comes from Mozilla's repository, whose build loads pages a third faster here (`files/mozilla.*`).
 
 - `debian/build`: on the PC, makes `build/work/debian/out/mobian-a51.tar.zst` (root, Debian 13 host, arm64 binfmt)
