@@ -19,7 +19,7 @@ diff -urN a/xrdp/Makefile.am b/xrdp/Makefile.am
  if XRDP_OPENH264
 diff -urN a/xrdp/xrdp_encoder_v4l2.c b/xrdp/xrdp_encoder_v4l2.c
 --- a/xrdp/xrdp_encoder_v4l2.c	1970-01-01 08:00:00.000000000 +0800
-+++ b/xrdp/xrdp_encoder_v4l2.c	2026-12-26 16:39:46.686537361 +0700
++++ b/xrdp/xrdp_encoder_v4l2.c	2026-12-26 18:33:30.294478307 +0700
 @@ -0,0 +1,707 @@
 +/* SPDX-License-Identifier: Apache-2.0 */
 +/*
@@ -754,7 +754,7 @@ diff -urN a/xrdp/xrdp_encoder_v4l2.h b/xrdp/xrdp_encoder_v4l2.h
 +#endif
 diff -urN a/xrdp/xrdp_encoder_x264.c b/xrdp/xrdp_encoder_x264.c
 --- a/xrdp/xrdp_encoder_x264.c	2026-12-26 16:39:46.683512588 +0700
-+++ b/xrdp/xrdp_encoder_x264.c	2026-12-26 16:43:35.130636030 +0700
++++ b/xrdp/xrdp_encoder_x264.c	2026-12-26 18:33:46.986478664 +0700
 @@ -32,6 +32,7 @@
  #include "arch.h"
  #include "os_calls.h"
@@ -798,7 +798,7 @@ diff -urN a/xrdp/xrdp_encoder_x264.c b/xrdp/xrdp_encoder_x264.c
          if (xe->x264_enc_han != NULL)
          {
              LOG(LOG_LEVEL_INFO, "xrdp_encoder_x264_encode: "
-@@ -163,19 +174,42 @@
+@@ -163,19 +174,43 @@
              xe->x264_params.rc.i_vbv_buffer_size = xg->x264_param[ct].vbv_buffer_size;
              x264_param_apply_profile(&(xe->x264_params),
                                       xg->x264_param[ct].profile);
@@ -834,7 +834,9 @@ diff -urN a/xrdp/xrdp_encoder_x264.c b/xrdp/xrdp_encoder_x264.c
 +                    return 1;
 +                }
              }
-             xe->yuvdata = g_new(char, width * height * 2);
+-            xe->yuvdata = g_new(char, width * height * 2);
++            xe->yuvdata = g_new0(char, xe->x264_params.i_width *
++                                 xe->x264_params.i_height * 3 / 2);
              if (xe->yuvdata == NULL)
              {
 -                x264_encoder_close(xe->x264_enc_han);
@@ -849,7 +851,7 @@ diff -urN a/xrdp/xrdp_encoder_x264.c b/xrdp/xrdp_encoder_x264.c
                  return 2;
              }
              flags |= 1;
-@@ -184,7 +218,8 @@
+@@ -184,7 +219,8 @@
          xe->height = height;
      }
  
@@ -859,10 +861,36 @@ diff -urN a/xrdp/xrdp_encoder_x264.c b/xrdp/xrdp_encoder_x264.c
      {
          x264_width_height = xe->x264_params.i_width * xe->x264_params.i_height;
          for (index = 0; index < num_crects; index++)
-@@ -225,6 +260,30 @@
+@@ -225,6 +261,56 @@
                  dst8 += xe->x264_params.i_width;
              }
          }
++        /* the X server captures whole pairs of pixels only: repeat the
++           neighbour of an odd last column and line, or they show green */
++        if ((width & 1) != 0 && width > 3)
++        {
++            dst8 = xe->yuvdata + width - 1;
++            for (y = 0; y < height; y++)
++            {
++                dst8[0] = dst8[-1];
++                dst8 += xe->x264_params.i_width;
++            }
++            dst8 = xe->yuvdata + x264_width_height + width - 1;
++            for (y = 0; y < height / 2; y++)
++            {
++                dst8[0] = dst8[-2];
++                dst8[1] = dst8[-1];
++                dst8 += xe->x264_params.i_width;
++            }
++        }
++        if ((height & 1) != 0 && height > 3)
++        {
++            cx = xe->x264_params.i_width;
++            dst8 = xe->yuvdata + cx * (height - 1);
++            g_memcpy(dst8, dst8 - cx, cx);
++            dst8 = xe->yuvdata + x264_width_height + cx * (height / 2);
++            g_memcpy(dst8, dst8 - cx, cx);
++        }
 +        if (xe->v4l2_enc_han != NULL)
 +        {
 +            frame_size = v4l2_encoder_encode(xe->v4l2_enc_han, xe->yuvdata,

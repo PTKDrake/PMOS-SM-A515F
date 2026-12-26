@@ -1,0 +1,3 @@
+# lets the X server of an RDP desktop (group render) have the GPU write into
+# the memory it shares with xrdp
+KERNEL=="udmabuf", GROUP="render", MODE="0660"

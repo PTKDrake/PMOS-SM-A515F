@@ -1,0 +1,619 @@
+Description: the GPU converts the picture for H.264
+ The X server read each frame back from the GPU, 16 MB at 2560x1600, and turned
+ it into NV12 on the CPU.  Now the GPU writes the NV12 itself, into the memory
+ shared with xrdp (udmabuf over a sealed memfd).  Where that does not work,
+ the old way goes on.  Screens refresh at 60 Hz instead of 50.
+Forwarded: no
+
+diff -urN a/module/rdpCapture.c b/module/rdpCapture.c
+--- a/module/rdpCapture.c	2026-12-26 18:03:56.105553848 +0700
++++ b/module/rdpCapture.c	2026-12-26 18:03:56.107965747 +0700
+@@ -1301,6 +1301,14 @@
+         index++;
+     }
+ 
++#if defined(XORGXRDP_GLAMOR)
++    if (clientCon->dev->glamor && rdpEglNv12Ready(clientCon, id))
++    {
++        rdpEglNv12Capture(clientCon, id, *out_rects, num_rects);
++        return TRUE;
++    }
++#endif
++
+     src = id->pixels;
+     dst = id->shmem_pixels;
+     dst_format = clientCon->rdp_format;
+@@ -1406,7 +1414,10 @@
+             return rdpEglCaptureRfx(clientCon, in_reg, out_rects,
+                                     num_out_rects, id);
+         }
+-        copy_vmem(clientCon->dev, in_reg);
++        if ((mode != CC_GFX_A2) || !rdpEglNv12Ready(clientCon, id))
++        {
++            copy_vmem(clientCon->dev, in_reg);
++        }
+ #endif
+     }
+     switch (mode)
+diff -urN a/module/rdpClientCon.c b/module/rdpClientCon.c
+--- a/module/rdpClientCon.c	2026-12-26 18:03:56.109819014 +0700
++++ b/module/rdpClientCon.c	2026-12-26 18:03:56.112396898 +0700
+@@ -50,6 +50,9 @@
+ #include "rdpInput.h"
+ #include "rdpReg.h"
+ #include "rdpCapture.h"
++#if defined(XORGXRDP_GLAMOR)
++#include "rdpEgl.h"
++#endif
+ #include "rdpRandR.h"
+ 
+ #define LOG_LEVEL 1
+@@ -417,6 +420,9 @@
+     }
+     free_stream(clientCon->out_s);
+     free_stream(clientCon->in_s);
++#if defined(XORGXRDP_GLAMOR)
++    rdpEglNv12Free(clientCon);
++#endif
+     if (clientCon->shmemptr != NULL)
+     {
+         g_free_unmap_fd(clientCon->shmemptr,
+@@ -718,6 +724,9 @@
+                clientCon->shmemfd));
+         return;
+     }
++#if defined(XORGXRDP_GLAMOR)
++    rdpEglNv12Free(clientCon);
++#endif
+     if (clientCon->shmemptr != NULL)
+     {
+         g_free_unmap_fd(clientCon->shmemptr,
+diff -urN a/module/rdpClientCon.h b/module/rdpClientCon.h
+--- a/module/rdpClientCon.h	2026-12-26 18:03:56.114232543 +0700
++++ b/module/rdpClientCon.h	2026-12-26 18:03:56.116603229 +0700
+@@ -110,6 +110,8 @@
+     int shmemfd;
+     uint8_t *shmemptr_next; /* for the frame after, see rdpClientConMaxAhead */
+     int shmemfd_next;
++    void *nv12[2]; /* rdpEgl.c: how the GPU writes to the two buffers above */
++    int nv12_failed;
+     int shmem_bytes;
+     int shmem_lineBytes;
+     RegionPtr shmRegion;
+diff -urN a/module/rdpEgl.c b/module/rdpEgl.c
+--- a/module/rdpEgl.c	2026-12-26 18:03:56.118663569 +0700
++++ b/module/rdpEgl.c	2026-12-26 18:03:56.121064471 +0700
+@@ -29,6 +29,13 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <unistd.h>
++#include <sys/ioctl.h>
++#include <sys/mman.h>
++#include <linux/dma-buf.h>
++#include <linux/udmabuf.h>
+ 
+ /* this should be before all X11 .h files */
+ #include <xorg-server.h>
+@@ -64,6 +71,25 @@
+     GLuint fb[1];
+     GLint tex_loc[4];
+     GLint tex_size_loc[4];
++    GLuint nv12_program[2]; /* luma, chroma */
++    GLint nv12_offset_loc[2];
++    int nv12_state; /* 0 not tried, 1 good, -1 not possible */
++};
++
++/* one of the two shared buffers, as the GPU sees it */
++struct rdp_nv12
++{
++    uint8_t *shmem_pixels;
++    int width;
++    int height;
++    int stride;
++    size_t bytes;
++    uint8_t *own; /* another buffer, where the shared one has the wrong stride */
++    int own_fd;
++    int dmabuf_fd;
++    EGLImageKHR image[2];
++    GLuint tex[2];
++    GLuint fb[2];
+ };
+ 
+ static const GLfloat g_vertices[] =
+@@ -796,3 +822,417 @@
+     free(crcs);
+     return TRUE;
+ }
++
++/******************************************************************************/
++/* the same sums as a8r8g8b8_to_nv12_709fr_box() in rdpCapture.c */
++static const GLchar g_fs_nv12_y[] =
++"\
++uniform sampler2D tex;\n\
++uniform ivec2 offset;\n\
++out vec4 colour;\n\
++void main()\n\
++{\n\
++    vec3 rgb = texelFetch(tex, ivec2(gl_FragCoord.xy) + offset, 0).rgb;\n\
++    float y = dot(rgb * 255.0, vec3(54.0, 183.0, 18.0)) / 256.0;\n\
++    colour = vec4(floor(y + 0.002) / 255.0, 0.0, 0.0, 1.0);\n\
++}\n";
++static const GLchar g_fs_nv12_uv[] =
++"\
++uniform sampler2D tex;\n\
++uniform ivec2 offset;\n\
++out vec4 colour;\n\
++void main()\n\
++{\n\
++    ivec2 at = ivec2(gl_FragCoord.xy) * 2 + offset;\n\
++    vec3 rgb = texelFetch(tex, at, 0).rgb +\n\
++               texelFetch(tex, at + ivec2(1, 0), 0).rgb +\n\
++               texelFetch(tex, at + ivec2(0, 1), 0).rgb +\n\
++               texelFetch(tex, at + ivec2(1, 1), 0).rgb;\n\
++    rgb *= 255.0 / 4.0;\n\
++    float u = dot(rgb, vec3(-29.0, -99.0, 128.0)) / 256.0 + 128.0;\n\
++    float v = dot(rgb, vec3(128.0, -116.0, -12.0)) / 256.0 + 128.0;\n\
++    colour = vec4(clamp(vec2(u, v) - 0.5, 0.0, 255.0) / 255.0, 0.0, 1.0);\n\
++}\n";
++
++/******************************************************************************/
++static GLuint
++rdpEglNv12Shader(GLenum type, const GLchar *source)
++{
++    const GLchar *sources[2];
++    GLuint shader;
++    GLint good;
++    char text[512];
++
++    sources[0] = epoxy_is_desktop_gl() ? "#version 130\n" :
++                 "#version 300 es\nprecision highp float;\n"
++                 "precision highp int;\n";
++    sources[1] = source;
++    shader = glCreateShader(type);
++    glShaderSource(shader, 2, sources, NULL);
++    glCompileShader(shader);
++    glGetShaderiv(shader, GL_COMPILE_STATUS, &good);
++    if (!good)
++    {
++        glGetShaderInfoLog(shader, sizeof(text), NULL, text);
++        LLOGLN(0, ("rdpEglNv12Shader: %s", text));
++        glDeleteShader(shader);
++        return 0;
++    }
++    return shader;
++}
++
++/******************************************************************************/
++static Bool
++rdpEglNv12Programs(struct rdp_egl *egl)
++{
++    static const GLchar vs[] =
++        "in vec2 position;\n"
++        "void main() { gl_Position = vec4(position, 0.0, 1.0); }\n";
++    const GLchar *fs[2] = { g_fs_nv12_y, g_fs_nv12_uv };
++    GLuint vshader;
++    GLuint fshader;
++    GLuint program;
++    GLint good;
++    GLint old_program;
++    int index;
++
++    if (egl->nv12_state != 0)
++    {
++        return egl->nv12_state > 0;
++    }
++    egl->nv12_state = -1;
++    if (!epoxy_has_egl_extension(eglGetCurrentDisplay(),
++                                 "EGL_EXT_image_dma_buf_import") ||
++            !epoxy_has_gl_extension("GL_OES_EGL_image"))
++    {
++        LLOGLN(0, ("rdpEglNv12Programs: no import of dma-bufs"));
++        return FALSE;
++    }
++    glGetIntegerv(GL_CURRENT_PROGRAM, &old_program);
++    for (index = 0; index < 2; index++)
++    {
++        vshader = rdpEglNv12Shader(GL_VERTEX_SHADER, vs);
++        fshader = rdpEglNv12Shader(GL_FRAGMENT_SHADER, fs[index]);
++        if (vshader == 0 || fshader == 0)
++        {
++            return FALSE;
++        }
++        program = glCreateProgram();
++        glAttachShader(program, vshader);
++        glAttachShader(program, fshader);
++        glBindAttribLocation(program, 0, "position");
++        glLinkProgram(program);
++        glDeleteShader(vshader);
++        glDeleteShader(fshader);
++        glGetProgramiv(program, GL_LINK_STATUS, &good);
++        if (!good)
++        {
++            LLOGLN(0, ("rdpEglNv12Programs: link failed"));
++            return FALSE;
++        }
++        egl->nv12_program[index] = program;
++        egl->nv12_offset_loc[index] = glGetUniformLocation(program, "offset");
++        glUseProgram(program);
++        glUniform1i(glGetUniformLocation(program, "tex"), 0);
++    }
++    glUseProgram(old_program);
++    egl->nv12_state = 1;
++    return TRUE;
++}
++
++/******************************************************************************/
++static void
++rdpEglNv12Delete(struct rdp_nv12 *self)
++{
++    int index;
++
++    for (index = 0; index < 2; index++)
++    {
++        if (self->fb[index] != 0)
++        {
++            glDeleteFramebuffers(1, &(self->fb[index]));
++        }
++        if (self->tex[index] != 0)
++        {
++            glDeleteTextures(1, &(self->tex[index]));
++        }
++        if (self->image[index] != EGL_NO_IMAGE_KHR)
++        {
++            eglDestroyImageKHR(eglGetCurrentDisplay(), self->image[index]);
++        }
++    }
++    if (self->dmabuf_fd != -1)
++    {
++        close(self->dmabuf_fd);
++    }
++    if (self->own != NULL)
++    {
++        g_free_unmap_fd(self->own, self->own_fd, self->bytes);
++    }
++    free(self);
++}
++
++/******************************************************************************/
++static struct rdp_nv12 *
++rdpEglNv12Create(const struct image_data *id, int shmem_fd, int shmem_bytes)
++{
++    struct rdp_nv12 *self;
++    struct udmabuf_create create;
++    void *own;
++    int dev_fd;
++    int fd;
++    int index;
++    int status;
++
++    self = g_new0(struct rdp_nv12, 1);
++    if (self == NULL)
++    {
++        return NULL;
++    }
++    self->dmabuf_fd = -1;
++    self->shmem_pixels = id->shmem_pixels;
++    self->width = id->width & ~1;
++    self->height = id->height & ~1;
++    /* the GPU writes only to lines of a multiple of 64 bytes */
++    self->stride = RDPALIGN(id->width, 64);
++    fd = shmem_fd;
++    self->bytes = shmem_bytes;
++    if (self->stride != id->width || (id->height & 1))
++    {
++        self->bytes = (size_t) self->stride * (self->height * 3 / 2);
++        if (g_alloc_shm_map_fd(&own, &fd, self->bytes) != 0)
++        {
++            free(self);
++            return NULL;
++        }
++        self->own = (uint8_t *) own;
++        self->own_fd = fd;
++    }
++    dev_fd = open("/dev/udmabuf", O_RDWR | O_CLOEXEC);
++    if (dev_fd == -1)
++    {
++        LLOGLN(0, ("rdpEglNv12Create: /dev/udmabuf: %s", strerror(errno)));
++        rdpEglNv12Delete(self);
++        return NULL;
++    }
++    memset(&create, 0, sizeof(create));
++    create.memfd = fd;
++    create.flags = UDMABUF_FLAGS_CLOEXEC;
++    create.size = RDPALIGN(self->bytes, (size_t) getpagesize());
++    self->dmabuf_fd = ioctl(dev_fd, UDMABUF_CREATE, &create);
++    if (self->dmabuf_fd < 0)
++    {
++        LLOGLN(0, ("rdpEglNv12Create: UDMABUF_CREATE: %s", strerror(errno)));
++        self->dmabuf_fd = -1;
++        close(dev_fd);
++        rdpEglNv12Delete(self);
++        return NULL;
++    }
++    close(dev_fd);
++    for (index = 0; index < 2; index++)
++    {
++        EGLint attrs[] =
++        {
++            EGL_WIDTH, self->width >> index,
++            EGL_HEIGHT, self->height >> index,
++            EGL_LINUX_DRM_FOURCC_EXT,
++            index == 0 ? DRM_FORMAT_R8 : DRM_FORMAT_GR88,
++            EGL_DMA_BUF_PLANE0_FD_EXT, self->dmabuf_fd,
++            EGL_DMA_BUF_PLANE0_OFFSET_EXT, index * self->stride * self->height,
++            EGL_DMA_BUF_PLANE0_PITCH_EXT, self->stride,
++            EGL_NONE
++        };
++        self->image[index] = eglCreateImageKHR(eglGetCurrentDisplay(),
++                                               EGL_NO_CONTEXT,
++                                               EGL_LINUX_DMA_BUF_EXT,
++                                               NULL, attrs);
++        if (self->image[index] == EGL_NO_IMAGE_KHR)
++        {
++            LLOGLN(0, ("rdpEglNv12Create: eglCreateImageKHR 0x%x",
++                   eglGetError()));
++            rdpEglNv12Delete(self);
++            return NULL;
++        }
++        glGenTextures(1, &(self->tex[index]));
++        glActiveTexture(GL_TEXTURE0);
++        glBindTexture(GL_TEXTURE_2D, self->tex[index]);
++        glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, self->image[index]);
++        glGenFramebuffers(1, &(self->fb[index]));
++        glBindFramebuffer(GL_FRAMEBUFFER, self->fb[index]);
++        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
++                               GL_TEXTURE_2D, self->tex[index], 0);
++        status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
++        glBindFramebuffer(GL_FRAMEBUFFER, 0);
++        glBindTexture(GL_TEXTURE_2D, 0);
++        if (status != GL_FRAMEBUFFER_COMPLETE)
++        {
++            LLOGLN(0, ("rdpEglNv12Create: framebuffer status 0x%x", status));
++            rdpEglNv12Delete(self);
++            return NULL;
++        }
++    }
++    LLOGLN(0, ("rdpEglNv12Create: the GPU writes %dx%d stride %d",
++           self->width, self->height, self->stride));
++    return self;
++}
++
++/******************************************************************************/
++void
++rdpEglNv12Free(rdpClientCon *clientCon)
++{
++    int index;
++
++    for (index = 0; index < 2; index++)
++    {
++        if (clientCon->nv12[index] != NULL)
++        {
++            glamor_block_handler(clientCon->dev->pScreen);
++            rdpEglNv12Delete((struct rdp_nv12 *) (clientCon->nv12[index]));
++            clientCon->nv12[index] = NULL;
++        }
++    }
++    clientCon->nv12_failed = 0;
++}
++
++/******************************************************************************/
++static struct rdp_nv12 *
++rdpEglNv12Find(rdpClientCon *clientCon, const struct image_data *id)
++{
++    struct rdp_nv12 *self;
++    int index;
++
++    for (index = 0; index < 2; index++)
++    {
++        self = (struct rdp_nv12 *) (clientCon->nv12[index]);
++        if (self != NULL && self->shmem_pixels == id->shmem_pixels &&
++                self->width == (id->width & ~1) &&
++                self->height == (id->height & ~1))
++        {
++            return self;
++        }
++    }
++    return NULL;
++}
++
++/******************************************************************************/
++/* whether the GPU can convert this frame straight into the shared memory */
++Bool
++rdpEglNv12Ready(rdpClientCon *clientCon, const struct image_data *id)
++{
++    struct rdp_egl *egl;
++    int index;
++
++    egl = (struct rdp_egl *) (clientCon->dev->egl);
++    if (egl == NULL || clientCon->nv12_failed ||
++            clientCon->rdp_format != XRDP_nv12_709fr)
++    {
++        return FALSE;
++    }
++    if (rdpEglNv12Find(clientCon, id) != NULL)
++    {
++        return TRUE;
++    }
++    /* makes the context current */
++    glamor_block_handler(clientCon->dev->pScreen);
++    index = clientCon->nv12[0] == NULL ? 0 : 1;
++    /* with several monitors the sizes may differ: leave that to the CPU */
++    if (clientCon->nv12[index] == NULL && rdpEglNv12Programs(egl))
++    {
++        clientCon->nv12[index] = rdpEglNv12Create(id, clientCon->shmemfd,
++                                 clientCon->shmem_bytes);
++        if (clientCon->nv12[index] != NULL)
++        {
++            return TRUE;
++        }
++    }
++    rdpEglNv12Free(clientCon);
++    clientCon->nv12_failed = 1;
++    return FALSE;
++}
++
++/******************************************************************************/
++static void
++rdpEglNv12Sync(struct rdp_nv12 *self, uint64_t flags)
++{
++    struct dma_buf_sync sync;
++
++    sync.flags = flags;
++    while (ioctl(self->dmabuf_fd, DMA_BUF_IOCTL_SYNC, &sync) == -1 &&
++            (errno == EINTR || errno == EAGAIN))
++    {
++    }
++}
++
++/******************************************************************************/
++/* rects are even and relative to id->left and id->top */
++void
++rdpEglNv12Capture(rdpClientCon *clientCon, const struct image_data *id,
++                  BoxPtr rects, int num_rects)
++{
++    struct rdp_egl *egl;
++    struct rdp_nv12 *self;
++    ScreenPtr pScreen;
++    PixmapPtr screen_pixmap;
++    BoxPtr box;
++    GLint old_vertex_array;
++    int plane;
++    int index;
++    int y;
++
++    egl = (struct rdp_egl *) (clientCon->dev->egl);
++    self = rdpEglNv12Find(clientCon, id);
++    pScreen = clientCon->dev->pScreen;
++    screen_pixmap = pScreen->GetScreenPixmap(pScreen);
++    /* flushes, and makes the context current */
++    glamor_block_handler(pScreen);
++    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &old_vertex_array);
++    glBindVertexArray(egl->quad_vao[0]);
++    glActiveTexture(GL_TEXTURE0);
++    glBindTexture(GL_TEXTURE_2D, glamor_get_pixmap_texture(screen_pixmap));
++    glDisable(GL_BLEND);
++    glEnable(GL_SCISSOR_TEST);
++    for (plane = 0; plane < 2; plane++)
++    {
++        glBindFramebuffer(GL_FRAMEBUFFER, self->fb[plane]);
++        glViewport(0, 0, self->width >> plane, self->height >> plane);
++        glUseProgram(egl->nv12_program[plane]);
++        glUniform2i(egl->nv12_offset_loc[plane], id->left, id->top);
++        for (index = 0; index < num_rects; index++)
++        {
++            box = rects + index;
++            glScissor(box->x1 >> plane, box->y1 >> plane,
++                      (box->x2 - box->x1) >> plane,
++                      (box->y2 - box->y1) >> plane);
++            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
++        }
++    }
++    glDisable(GL_SCISSOR_TEST);
++    glUseProgram(0);
++    glBindFramebuffer(GL_FRAMEBUFFER, 0);
++    glBindTexture(GL_TEXTURE_2D, 0);
++    glBindVertexArray(old_vertex_array);
++    glFinish();
++    /* nothing the CPU cached of it is true any more */
++    rdpEglNv12Sync(self, DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ);
++    if (self->own != NULL)
++    {
++        for (index = 0; index < num_rects; index++)
++        {
++            box = rects + index;
++            for (y = box->y1; y < box->y2; y++)
++            {
++                memcpy(id->shmem_pixels + y * id->width + box->x1,
++                       self->own + y * self->stride + box->x1,
++                       box->x2 - box->x1);
++            }
++            for (y = box->y1 / 2; y < box->y2 / 2; y++)
++            {
++                memcpy(id->shmem_pixels + (id->height + y) * id->width +
++                       box->x1,
++                       self->own + (self->height + y) * self->stride + box->x1,
++                       box->x2 - box->x1);
++            }
++        }
++    }
++    rdpEglNv12Sync(self, DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ);
++}
+diff -urN a/module/rdpEgl.h b/module/rdpEgl.h
+--- a/module/rdpEgl.h	2026-12-26 18:03:56.123465435 +0700
++++ b/module/rdpEgl.h	2026-12-26 18:03:56.125867730 +0700
+@@ -31,5 +31,12 @@
+ extern _X_EXPORT Bool
+ rdpEglCaptureRfx(rdpClientCon *clientCon, RegionPtr in_reg, BoxPtr *out_rects,
+                  int *num_out_rects, struct image_data *id);
++extern _X_EXPORT Bool
++rdpEglNv12Ready(rdpClientCon *clientCon, const struct image_data *id);
++extern _X_EXPORT void
++rdpEglNv12Capture(rdpClientCon *clientCon, const struct image_data *id,
++                  BoxPtr rects, int num_rects);
++extern _X_EXPORT void
++rdpEglNv12Free(rdpClientCon *clientCon);
+ 
+ #endif
+diff -urN a/module/rdpMisc.c b/module/rdpMisc.c
+--- a/module/rdpMisc.c	2026-12-26 18:03:56.127468917 +0700
++++ b/module/rdpMisc.c	2026-12-26 18:03:56.129542221 +0700
+@@ -21,6 +21,11 @@
+ 
+ */
+ 
++/* memfd_create */
++#ifndef _GNU_SOURCE
++#define _GNU_SOURCE
++#endif
++
+ #if defined(HAVE_CONFIG_H)
+ #include "config_ac.h"
+ #endif
+@@ -571,17 +576,29 @@
+     static unsigned int autoinc;
+ 
+     snprintf(name, 128, "/%8.8X%8.8X", getpid(), autoinc++);
+-    lfd = shm_open(name, O_RDWR | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
++#if defined(MFD_ALLOW_SEALING)
++    /* sealed against shrinking, so that the GPU may write to it too */
++    lfd = memfd_create(name + 1, MFD_CLOEXEC | MFD_ALLOW_SEALING);
++#endif
+     if (lfd == -1)
+     {
+-        return 1;
++        lfd = shm_open(name, O_RDWR | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
++        if (lfd == -1)
++        {
++            return 1;
++        }
++        shm_unlink(name);
+     }
+-    shm_unlink(name);
++    /* whole pages */
++    size = (size + getpagesize() - 1) & ~((size_t) getpagesize() - 1);
+     if (ftruncate(lfd, size) == -1)
+     {
+         close(lfd);
+         return 2;
+     }
++#if defined(F_ADD_SEALS)
++    fcntl(lfd, F_ADD_SEALS, F_SEAL_SHRINK);
++#endif
+     /* map fd to address space */
+     laddr = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, lfd, 0);
+     if (laddr == MAP_FAILED)
+diff -urN a/module/rdpRandR.c b/module/rdpRandR.c
+--- a/module/rdpRandR.c	2026-12-26 18:03:56.131296378 +0700
++++ b/module/rdpRandR.c	2026-12-26 18:03:56.132706377 +0700
+@@ -416,7 +416,7 @@
+     RRModePtr mode;
+     xRRModeInfo modeInfo = {0};
+     char name[64];
+-    const int vfreq = 50;
++    const int vfreq = 60;
+ 
+     LLOGLN(0, ("rdpRRConnectOutput:"));
+     sprintf (name, "%dx%d", width, height);

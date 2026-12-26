@@ -4,16 +4,31 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-26 18:50 +07
+
+- **The GPU converts the RDP picture** (`debian/xorgxrdp/nv12-on-gpu.patch`, xorgxrdp `+a51.3`): it writes NV12 straight into the memory shared with xrdp
+  (udmabuf over a sealed memfd; `/dev/udmabuf` now belongs to group `render`). Capturing a 2560x1600 frame takes 7 ms instead of 22. Without udmabuf the CPU does it
+  as before. The same YouTube video (60 a second) in Firefox, FreeRDP: **57.6 new frames a second over the USB cable, longest answer 21 ms**. No frame is repeated to look faster.
+- **What still stutters is the 5 GHz radio of the owner's router, not the phone.** Every 2.000 s it is slow for about half a second (30-58 % of the pings, up to 180 ms).
+  The rhythm keeps its phase when the phone leaves and joins again, is not there on 2.4 GHz of the same router, and the PC's own Wi-Fi card on the same channel has it at the same moment.
+  No difference: the phone's power save, one-antenna, idle-lite and roaming settings (tried live, put back), Bluetooth off, priority packets. The radio is
+  busy 11-13 % and set to 160 MHz, which reaches into the radar channels; a scan by the router fits, but its settings have not been seen.
+  **For the owner**: 80 MHz, a fixed channel (36-48 or 149-161) and no automatic channel search, then measure again.
+- **Six frames on their way to the PC instead of two** (`XRDP_GFX_FRAMES_IN_FLIGHT`, `samsung-a51-rdp` 1.12): over that 5 GHz 49.5 instead of 45.8 frames a second (two runs each, alternating) and
+  half as many pauses over 30 ms. 2.4 GHz with two: 48-53, longest answer 64 ms instead of 217.
+- Odd widths and heights had a green last column or line: gone (xrdp `+a51.3`; 1501x901, 1916x1053).
+- **Installed, on the normal port 3389.** Killing the main process of the real xrdp kept the owner's desktop and sesman. That desktop still has the old X server module:
+  it is faster after the next Log Out and login. The test port 3390 goes away with the next start of the phone.
+
 ## Mobian, 2026-12-26 17:10 +07
 
 - **The video codec encodes the RDP picture** (`debian/xrdp/`, xrdp `0.10.7-1~bpo13+1+a51.1`): 7 ms and 4 ms of processor time for 2560x1600, x264 took about
   47 and 93. YouTube at 2560x1600, FreeRDP over Wi-Fi, one run each: 37-43 frames a second against 21-25, xrdp at 25 % of a core against 149 %. 48-50 dB on test
   pictures up to 3840x2160. Odd sizes, reconnecting and x264 when the codec cannot be opened work. x264 also stays for slow lines, the codec is
   used without a bandwidth limit. ffmpeg's own `h264_v4l2m2m` crashes with raw input; the code here talks to the driver itself.
-  **Not installed yet**: it runs beside the old one on port 3390 (`a51xrdp2.service`, gone after a restart) until the owner has seen it from Windows.
-  Then: install the package without its restart, and kill the main process of xrdp (below).
-- **xrdp can start anew without sesman** (`RestartMode=direct`, seen with two dummy units): `systemctl kill --kill-whom=main -s KILL xrdp` should cut the
-  connection but keep the desktops. `systemctl restart xrdp` still loses them.
+  The owner has seen it from Windows (smoother, not yet smooth); installed at 18:30, above.
+- **xrdp can start anew without sesman** (`RestartMode=direct`): `systemctl kill --kill-whom=main -s KILL xrdp` cuts the
+  connection but keeps the desktops (seen at 18:30). `systemctl restart xrdp` still loses them.
 - **"Black after login"** (the owner, 16:30) was Xfce's start: 10-12 s in eleven logins, while other things ran. The root window now gets a colour at once
   (`samsung-a51-rdp` 1.11, not seen yet). A lost X server without a session is now closed too; it was tried on the one that was left.
 
