@@ -73,11 +73,11 @@ def apply(percent):
     # what somebody set by hand grows and shrinks along
     ratio = after / before
     if ratio != 1:
-        for line in (query("xfce4-panel", "/panels", "-l") or "").splitlines():
-            if re.fullmatch(r"/panels/panel-\d+/(size|icon-size)", line):
-                size = int(query("xfce4-panel", line) or 0)
-                if size:
-                    put("xfce4-panel", line, "uint", max(16, round(size * ratio)))
+        for line in (query("xfce4-panel", "/", "-l") or "").splitlines():
+            match = re.fullmatch(r"/panels/panel-\d+/(size|icon-size)|/plugins/plugin-\d+/menu-(width|height)", line)
+            size = int(query("xfce4-panel", line) or 0) if match else 0
+            if size:
+                put("xfce4-panel", line, "uint" if match[1] else "int", max(16, round(size * ratio)))
     put("xsettings", "/Xft/DPI", "int", after)
     put("xsettings", "/Gtk/CursorThemeSize", "int", 24 * percent // 100)
     put("xfce4-desktop", "/desktop-icons/icon-size", "uint", 48 * percent // 100)

@@ -17,6 +17,23 @@ export XDG_DATA_DIRS=/usr/share/samsung-a51/rdp/share:/usr/local/share:/usr/shar
 export PAN_MESA_DEBUG=nocrc
 export PULSE_SINK=xrdp-sink PULSE_SOURCE=xrdp-source
 
+# A new look reaches those who had the old one: Xfce copies its defaults at the
+# first start.  What was there stays in old-look.
+look=2
+x=${XDG_CONFIG_HOME:-$HOME/.config}/xfce4
+if [ "$(cat "$x/look" 2>/dev/null)" != $look ]; then
+	c=xfconf/xfce-perchannel-xml
+	mkdir -p "$x/old-look" "$x/panel"
+	for f in xfce4-panel xfwm4 xsettings xfce4-desktop xfce4-terminal; do
+		[ ! -e "$x/$c/$f.xml" ] || mv -f "$x/$c/$f.xml" "$x/old-look/"
+	done
+	rm -rf "$x/old-look/panel"
+	mv "$x/panel" "$x/old-look/"
+	mkdir "$x/panel"
+	cp /usr/share/samsung-a51/rdp/panel/* "$x/panel/"
+	echo $look > "$x/look"
+fi
+
 /usr/libexec/samsung-a51/rdp-sound &
 sound=$!
 

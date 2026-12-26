@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-terminal" version="1.0">
+  <property name="misc-menubar-default" type="bool" value="false"/>
+  <property name="misc-default-geometry" type="string" value="100x28"/>
+  <property name="misc-cursor-shape" type="string" value="TERMINAL_CURSOR_SHAPE_IBEAM"/>
+  <property name="misc-cursor-blinks" type="bool" value="false"/>
+  <property name="font-use-system" type="bool" value="true"/>
+  <property name="scrolling-bar" type="string" value="TERMINAL_SCROLLBAR_NONE"/>
+  <property name="color-foreground" type="string" value="#d7dae0"/>
+  <property name="color-background" type="string" value="#1b1c21"/>
+  <property name="color-cursor" type="string" value="#8ab4f8"/>
+  <property name="color-cursor-use-default" type="bool" value="false"/>
+  <property name="color-palette" type="string" value="#2b2d35;#f07178;#a5d68a;#f2c97d;#8ab4f8;#c4a0f2;#7fd1d6;#c8ccd4;#5a5f6d;#ff8b92;#bfe8a6;#ffdd9a;#a8c7fa;#d8bdf8;#9fe3e7;#ffffff"/>
+</channel>

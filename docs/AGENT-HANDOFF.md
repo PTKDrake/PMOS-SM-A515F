@@ -4,6 +4,12 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-26 13:55 +07
+
+- **A new look for the desktop over RDP** (`samsung-a51-rdp` 1.6, installed; the owner found Xfce's own ugly): Orchis, Inter, the phone's wallpaper,
+  one bar with Whisker menu and Docklike, shadows (xfwm4 takes 6 % of a processor during a video). Seen at 1920x1200 and 2560x1600 with a new user.
+  Whoever has the old look gets it at the next login, the old files go to `~/.config/xfce4/old-look`. **The owner has not seen it yet.**
+
 ## Mobian, 2026-12-26 13:35 +07
 
 - **"Remote only"** (device package 1.15, `samsung-a51-rdp` 1.3, installed; the owner's question): switches Phosh, the login screen and the panel off

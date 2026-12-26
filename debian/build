@@ -190,7 +190,7 @@ chmod 755 "$d/DEBIAN/postinst"
 r=$work/pkg/rdp
 rf=$f/rdp
 mkdir -p "$r/usr/share/samsung-a51/rdp"
-cp -r "$rf/xdg" "$rf/share" "$r/usr/share/samsung-a51/rdp/"
+cp -r "$rf/xdg" "$rf/share" "$rf/panel" "$r/usr/share/samsung-a51/rdp/"
 chmod -R u=rwX,go=rX "$r/usr/share/samsung-a51/rdp"
 put 644 "$rf/xrdp.ini" "$r/usr/share/samsung-a51/rdp/xrdp.ini"
 put 644 "$rf/sesman.ini" "$r/usr/share/samsung-a51/rdp/sesman.ini"
@@ -201,8 +201,8 @@ put 644 "$rf/xrdp.conf" "$r/usr/lib/systemd/system/xrdp.service.d/samsung-a51.co
 put 644 "$rf/xrdp-sesman.conf" "$r/usr/lib/systemd/system/xrdp-sesman.service.d/samsung-a51.conf"
 put 644 "$rf/xorg.conf" "$r/etc/X11/xrdp/samsung-a51.conf"
 put 644 "$rf/apt.pref" "$r/etc/apt/preferences.d/samsung-a51-rdp.pref"
-control "$r" samsung-a51-rdp "1.3" \
-	"coreutils, dbus-daemon, gir1.2-adw-1, pipewire-bin, pipewire-module-xrdp, thunar, x11-utils, x11-xserver-utils, xauth, xfce4, xfce4-terminal, xfconf, xorgxrdp, xrdp (>= 0.10.5)" \
+control "$r" samsung-a51-rdp "1.6" \
+	"coreutils, dbus-daemon, fonts-inter, fonts-jetbrains-mono, gir1.2-adw-1, gnome-backgrounds, orchis-gtk-theme, papirus-icon-theme, pipewire-bin, pipewire-module-xrdp, thunar, x11-utils, x11-xserver-utils, xauth, xfce4, xfce4-docklike-plugin, xfce4-notifyd, xfce4-terminal, xfce4-whiskermenu-plugin, xfconf, xorgxrdp, xrdp (>= 0.10.5)" \
 	"Xfce desktop over RDP for the Samsung Galaxy A51"
 printf '%s\n' /etc/X11/xrdp/samsung-a51.conf /etc/apt/preferences.d/samsung-a51-rdp.pref > "$r/DEBIAN/conffiles"
 cat > "$r/DEBIAN/postinst" <<'EOF'
@@ -281,7 +281,8 @@ apt-get -y -o Dpkg::Options::=--force-confold install /root/debs/*.deb
 apt-get clean
 rm -rf /var/lib/apt/lists/* /root/debs
 EOF
-pkgs=(xrdp xorgxrdp pipewire-module-xrdp xfce4 xfce4-terminal xauth mobian-phosh-phone mobian-phosh phrog greetd phosh-mobile-settings phosh-osk-stub
+pkgs=(xrdp xorgxrdp pipewire-module-xrdp xfce4 xfce4-terminal xfce4-docklike-plugin xfce4-whiskermenu-plugin xfce4-notifyd
+	gnome-backgrounds fonts-inter fonts-jetbrains-mono xauth mobian-phosh-phone mobian-phosh phrog greetd phosh-mobile-settings phosh-osk-stub
 	apt ca-certificates firefox gnome-console gnome-text-editor gnome-calculator gnome-clocks gnome-contacts
 	gnome-calendar gnome-weather gnome-software gnome-software-plugin-deb gnome-software-plugin-flatpak flatpak
 	nautilus loupe papers chatty geoclue-2.0 power-profiles-daemon upower hunspell-vi grim
