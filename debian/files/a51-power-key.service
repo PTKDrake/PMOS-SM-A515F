@@ -1,0 +1,6 @@
+[Unit]
+Description=The power key brings the phone's desktop back
+
+[Service]
+ExecStart=/usr/libexec/samsung-a51/phone-ui key
+Restart=on-failure

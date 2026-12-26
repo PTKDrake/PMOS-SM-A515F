@@ -1,0 +1,11 @@
+[Unit]
+Description=Start without the phone's own desktop
+ConditionPathExists=/var/lib/samsung-a51/remote-only
+After=systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/samsung-a51/phone-ui off
+
+[Install]
+WantedBy=multi-user.target

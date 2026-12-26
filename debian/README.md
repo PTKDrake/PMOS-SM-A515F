@@ -29,6 +29,9 @@ The PC decides the resolution, also when its window is resized; text, panels and
 Its sound goes to the PC, the phone keeps its speaker. Firefox opens in one of the two desktops at a time (one profile).
 To turn it off: `sudo systemctl disable --now xrdp xrdp-sesman`.
 
+**Remote only** (app, or `sudo systemctl start a51-phone-ui@off` and `@on`; `files/a51-phone-ui`): no Phosh and no login screen, the panel dark,
+also after the next starts; xrdp, SSH and Tailscale go on. It saves about 900 MB. The power key brings Phosh back until the next start.
+
 **Tailscale** is on the owner's phone from its own repository (pkgs.tailscale.com), not in the image. Where it is installed, the
 app *Tailscale* (`files/apps/tailnet`) keeps several accounts (also at a server of one's own like Headscale, and with an auth key), switches
 it on and off and copies addresses. It gives its orders with `sudo`, so it needs the `sudo` without a password.

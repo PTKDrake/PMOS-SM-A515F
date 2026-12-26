@@ -1,0 +1,5 @@
+# not needed on a server, and it costs memory
+[Desktop Entry]
+Type=Application
+Name=LocalSearch
+Hidden=true

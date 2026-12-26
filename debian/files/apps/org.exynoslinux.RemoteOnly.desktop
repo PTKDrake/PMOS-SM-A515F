@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Remote only
+Comment=Switch the phone's own desktop off to save memory and power
+Exec=/usr/libexec/samsung-a51/remote-only
+Icon=org.exynoslinux.RemoteOnly
+Terminal=false
+Categories=Settings;
+Keywords=server;headless;screen;launcher;phosh;save;
+X-Purism-FormFactor=Workstation;Mobile;

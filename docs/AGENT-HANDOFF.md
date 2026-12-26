@@ -4,6 +4,16 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-26 13:35 +07
+
+- **"Remote only"** (device package 1.15, `samsung-a51-rdp` 1.3, installed; the owner's question): switches Phosh, the login screen and the panel off
+  and keeps that over starts. Memory in use with one RDP desktop: 1.8 to 1.9 GB with Phosh, 0.9 GB without. Off, on, and the power key (its event made
+  up) tried several times with the owner's RDP connection up all the while; the unit for the start tried by hand, **not in a real start**.
+  `a51-boot-ok` confirms such a start by NetworkManager and the power key's service. **Phosh is off now.**
+- PipeWire stops with Phosh, which cut the sound over RDP; `rdp-sound` connects again.
+- Killing `phosh` by hand saves little: greetd puts its login screen there, which is Phosh too.
+- The program for the PC on the cable (`remote/`) needs Phosh and rests in this mode.
+
 ## Mobian, 2026-12-26 13:25 +07
 
 - **The size of things over RDP** (`samsung-a51-rdp` 1.1, installed): the owner connected from Windows (2560x1600) and found that Xfce's Display

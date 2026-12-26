@@ -1,0 +1,66 @@
+#!/bin/sh
+# Switches the phone's own desktop off and on.  Off, the phone is a server with a
+# desktop only for the PC (samsung-a51-rdp): no Phosh, no login screen, the panel
+# dark.  The power key brings the desktop back.
+#   off      now, and also after the next starts
+#   on       now, and also after the next starts
+#   wake     now, but off again after the next start (the power key)
+#   key      waits for the power key, then wakes (a51-power-key.service)
+#   status   prints on or off
+set -eu
+keep=/var/lib/samsung-a51/remote-only
+want=/run/samsung-a51/phone-ui
+others="a51-remote-screen.service a51-remote-agent.service"
+mkdir -p /run/samsung-a51 "${keep%/*}"
+
+start() {
+	: > "$want"
+	systemctl stop --no-block a51-power-key.service
+	echo 0 > /sys/class/graphics/fb0/blank
+	# without it greetd shows its login screen, as after a logout
+	rm -f /run/greetd.run
+	systemctl start greetd.service
+	for u in $others; do
+		if systemctl is-enabled -q "$u"; then systemctl start "$u"; fi
+	done
+}
+
+case ${1:-} in
+off)
+	: > "$keep"
+	rm -f "$want"
+	systemctl start a51-power-key.service
+	# shellcheck disable=SC2086
+	systemctl stop greetd.service $others
+	# the compositor gives the panel back lit, with an empty console
+	sleep 1
+	echo 4 > /sys/class/graphics/fb0/blank
+	;;
+on)
+	rm -f "$keep"
+	start
+	;;
+wake)
+	start
+	;;
+key)
+	python3 -I - <<-'EOF'
+		import glob, struct
+
+		for name in glob.glob("/sys/class/input/event*/device/name"):
+		    if open(name).read().strip() == "a51-keys":
+		        keys = open("/dev/input/" + name.split("/")[4], "rb", buffering=0)
+		# struct input_event: time, type EV_KEY, code KEY_POWER, value pressed
+		while struct.unpack("qqHHi", keys.read(24))[2:] != (1, 116, 1):
+		    pass
+	EOF
+	systemctl start --no-block a51-phone-ui@wake.service
+	;;
+status)
+	if systemctl is-active -q greetd.service; then echo on; else echo off; fi
+	;;
+*)
+	sed -n '2,/^set/s/^# \{0,1\}//p' "$0" >&2
+	exit 2
+	;;
+esac

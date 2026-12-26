@@ -13,6 +13,11 @@ case $path in
 esac
 # phosh, not only phoc: the login screen runs in phoc too
 good() {
+	# without a desktop of its own (phone-ui) the phone is good when a PC reaches it
+	if [ -e /var/lib/samsung-a51/remote-only ] && ! systemctl is-active -q greetd; then
+		systemctl is-active -q NetworkManager && systemctl is-active -q a51-power-key
+		return
+	fi
 	pgrep -x phoc > /dev/null && pgrep -x phosh > /dev/null &&
 		systemctl is-active -q greetd && systemctl is-active -q NetworkManager
 }

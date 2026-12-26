@@ -17,15 +17,10 @@ export XDG_DATA_DIRS=/usr/share/samsung-a51/rdp/share:/usr/local/share:/usr/shar
 export PAN_MESA_DEBUG=nocrc
 export PULSE_SINK=xrdp-sink PULSE_SOURCE=xrdp-source
 
-sound=
-if pw-cli info 0 >/dev/null 2>&1; then
-	pw-cli -m -d load-module libpipewire-module-xrdp sink.node.latency=2048 \
-		'sink.stream.props={node.name=xrdp-sink}' \
-		'source.stream.props={node.name=xrdp-source}' >/dev/null 2>&1 &
-	sound=$!
-fi
+/usr/libexec/samsung-a51/rdp-sound &
+sound=$!
 
 dbus-run-session -- xfce4-session
 status=$?
-[ -z "$sound" ] || kill "$sound"
+kill "$sound" 2>/dev/null
 exit $status

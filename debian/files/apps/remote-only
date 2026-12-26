@@ -1,0 +1,78 @@
+#!/usr/bin/python3 -I
+"""Switches the phone's own desktop off, for a phone that is only used from a PC."""
+
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("Adw", "1")
+from gi.repository import Adw, GLib  # noqa: E402
+
+APP_ID = "org.exynoslinux.RemoteOnly"
+
+
+def is_on():
+    return subprocess.run(["systemctl", "is-active", "-q", "greetd.service"]).returncode == 0
+
+
+def rdp_runs():
+    return subprocess.run(["systemctl", "is-active", "-q", "xrdp.service"]).returncode == 0
+
+
+def memory():
+    """Free and total memory in GB."""
+    facts = dict(line.split(":") for line in open("/proc/meminfo"))
+    return tuple(int(facts[key].split()[0]) / 1048576 for key in ("MemAvailable", "MemTotal"))
+
+
+class Window(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Remote only", default_width=400, default_height=560)
+        self.setting = False
+        self.switch = Adw.SwitchRow(title="Remote only", subtitle="No desktop on the phone, its screen stays dark")
+        self.switch.connect("notify::active", self.on_switch)
+        self.free = Adw.ActionRow(title="Free memory")
+        group = Adw.PreferencesGroup(description=(
+            "Programs open on the phone's screen are closed. Remote desktop, SSH and Tailscale go on, and the phone does "
+            "not go to sleep.\n\nThe power key brings the desktop back until the next start; this switch for good."))
+        group.add(self.switch)
+        group.add(self.free)
+        page = Adw.PreferencesPage()
+        page.add(group)
+        self.toasts = Adw.ToastOverlay(child=page)
+        view = Adw.ToolbarView(content=self.toasts)
+        view.add_top_bar(Adw.HeaderBar())
+        self.set_content(view)
+        self.refresh()
+        GLib.timeout_add_seconds(3, self.refresh)
+
+    def refresh(self):
+        self.setting = True
+        self.switch.set_active(not is_on())
+        self.setting = False
+        self.free.set_subtitle("%.1f of %.1f GB" % memory())
+        return GLib.SOURCE_CONTINUE
+
+    def on_switch(self, _row, _property):
+        if self.setting:
+            return
+        off = self.switch.get_active()
+        if off and not rdp_runs():
+            self.toasts.add_toast(Adw.Toast(title="Remote desktop does not run"))
+            GLib.idle_add(lambda: self.refresh() and False)
+            return
+        # as a service: this window may end together with the desktop
+        subprocess.run(["sudo", "-n", "systemctl", "start", "--no-block", "a51-phone-ui@%s.service" % ("off" if off else "on")])
+
+
+class App(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID)
+
+    def do_activate(self):
+        (self.props.active_window or Window(self)).present()
+
+
+if __name__ == "__main__":
+    sys.exit(App().run(sys.argv))

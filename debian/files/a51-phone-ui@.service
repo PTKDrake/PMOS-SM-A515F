@@ -1,0 +1,6 @@
+[Unit]
+Description=Switch the phone's own desktop: %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/samsung-a51/phone-ui %i

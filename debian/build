@@ -116,6 +116,12 @@ if [ -e "$here/../build/work/remote/remote-screen" ]; then
 	put 644 "$here/../remote/phone/a51-remote-agent.service" "$u/a51-remote-agent.service"
 fi
 put 755 "$f/a51-boot-ok" "$libexec/boot-ok"
+# the phone's own desktop off and on, for a phone used only from a PC
+put 755 "$f/a51-phone-ui" "$libexec/phone-ui"
+put 644 "$f/a51-phone-ui@.service" "$u/a51-phone-ui@.service"
+put 644 "$f/a51-power-key.service" "$u/a51-power-key.service"
+put 644 "$f/a51-remote-only.service" "$u/a51-remote-only.service"
+put 644 "$f/greetd.conf" "$u/greetd.service.d/50-samsung-a51.conf"
 put 755 "$f/a51-compass" "$libexec/compass"
 put 644 "$f/a51-compass.service" "$u/a51-compass.service"
 put 644 "$f/76-samsung-a51-compass.rules" "$d/usr/lib/udev/rules.d/76-samsung-a51-compass.rules"
@@ -124,7 +130,8 @@ put 755 "$f/sac" "$d/usr/bin/sac"
 # what is on the home screen, and Tailscale if it is installed
 put 755 "$f/apps/home-screen" "$libexec/home-screen"
 put 755 "$f/apps/tailnet" "$libexec/tailnet"
-for x in HomeScreen Tailnet; do
+put 755 "$f/apps/remote-only" "$libexec/remote-only"
+for x in HomeScreen RemoteOnly Tailnet; do
 	put 644 "$f/apps/org.exynoslinux.$x.desktop" "$d/usr/share/applications/org.exynoslinux.$x.desktop"
 	put 644 "$f/apps/org.exynoslinux.$x.svg" "$d/usr/share/icons/hicolor/scalable/apps/org.exynoslinux.$x.svg"
 done
@@ -153,7 +160,7 @@ put 644 "$dbg/50-duranium-usb-debug-nm.conf" "$d/usr/lib/NetworkManager/conf.d/5
 echo "/etc/kernel/cmdline" > "$work/conffiles"
 printf '%s\n' /etc/apt/preferences.d/samsung-a51-mesa.pref /etc/apt/preferences.d/samsung-a51-mozilla.pref \
 	/etc/apt/sources.list.d/mozilla.sources /etc/profile.d/samsung-a51-gpu.sh /etc/phosh/phoc.ini /etc/initramfs/post-update.d/a51-uki >> "$work/conffiles"
-control "$d" device-samsung-a51 "1.14" \
+control "$d" device-samsung-a51 "1.15" \
 	"cryptsetup-bin, e2fsprogs, gir1.2-adw-1, gir1.2-gtk-4.0, grim, initramfs-tools, kmod, libglib2.0-bin, neard, pipewire-bin, procps, python3, python3-gi, systemd-boot-efi, systemd-ukify, util-linux, wireplumber, wlr-randr, wtype" \
 	"Samsung Galaxy A51 support for Mobian"
 cp "$work/conffiles" "$d/DEBIAN/conffiles"
@@ -166,6 +173,9 @@ if [ "$1" = configure ] && [ -z "$2" ]; then
 	systemctl --global enable samsung-a51-nfc-notify.service
 	# the udev rule starts it once there is an adapter
 	systemctl disable neard.service || true
+fi
+if [ "$1" = configure ] && dpkg --compare-versions "$2" lt 1.15; then
+	systemctl enable a51-remote-only.service
 fi
 if [ "$1" = configure ] && dpkg --compare-versions "$2" lt 1.5; then
 	systemctl --global enable a51-display-scale.service
@@ -186,11 +196,12 @@ put 644 "$rf/xrdp.ini" "$r/usr/share/samsung-a51/rdp/xrdp.ini"
 put 644 "$rf/sesman.ini" "$r/usr/share/samsung-a51/rdp/sesman.ini"
 put 755 "$rf/session" "$r/usr/libexec/samsung-a51/rdp-session"
 put 755 "$rf/scale" "$r/usr/libexec/samsung-a51/rdp-scale"
+put 755 "$rf/sound" "$r/usr/libexec/samsung-a51/rdp-sound"
 put 644 "$rf/xrdp.conf" "$r/usr/lib/systemd/system/xrdp.service.d/samsung-a51.conf"
 put 644 "$rf/xrdp-sesman.conf" "$r/usr/lib/systemd/system/xrdp-sesman.service.d/samsung-a51.conf"
 put 644 "$rf/xorg.conf" "$r/etc/X11/xrdp/samsung-a51.conf"
 put 644 "$rf/apt.pref" "$r/etc/apt/preferences.d/samsung-a51-rdp.pref"
-control "$r" samsung-a51-rdp "1.1" \
+control "$r" samsung-a51-rdp "1.3" \
 	"coreutils, dbus-daemon, gir1.2-adw-1, pipewire-bin, pipewire-module-xrdp, thunar, x11-utils, x11-xserver-utils, xauth, xfce4, xfce4-terminal, xfconf, xorgxrdp, xrdp (>= 0.10.5)" \
 	"Xfce desktop over RDP for the Samsung Galaxy A51"
 printf '%s\n' /etc/X11/xrdp/samsung-a51.conf /etc/apt/preferences.d/samsung-a51-rdp.pref > "$r/DEBIAN/conffiles"
