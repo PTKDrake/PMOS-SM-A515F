@@ -4,6 +4,14 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-26 16:45 +07
+
+- **One RDP desktop for each user** (`samsung-a51-rdp` 1.9): the policy no longer looks at the client's colours; five connections with other sizes and
+  16, 24 and 32 bits, one of them while another client was connected, all came to the same desktop. sesman (0.10.7) forgets its sessions when it
+  is started anew: the next login then closes the lost desktop and its programs. So an update of xrdp ends the desktop.
+- **`xrdp-sesrun` for a user who has a session crashes sesman** (`logout_pre_session` without a sesexec): do not use it for that. It happened in this test,
+  so the owner's desktop of 16:17 (display :13) is a lost one: it lives as long as it stays connected. sesman now starts again by itself.
+
 ## Mobian, 2026-12-26 16:30 +07
 
 - **No sound over RDP, two causes** (`samsung-a51-rdp` 1.8): the restart of xrdp fell into the owner's new login, sesman forgot that session and
