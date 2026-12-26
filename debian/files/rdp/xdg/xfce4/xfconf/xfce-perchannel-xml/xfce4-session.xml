@@ -1,10 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- only the window manager differs from Xfce's own session -->
+<!-- Xfce's own session without the window manager, which rdp-session starts -->
 <channel name="xfce4-session" version="1.0">
   <property name="sessions" type="empty">
     <property name="Failsafe" type="empty">
+      <property name="Count" type="int" value="4"/>
       <property name="Client0_Command" type="array">
-        <value type="string" value="/usr/libexec/samsung-a51/rdp-wm"/>
+        <value type="string" value="xfsettingsd"/>
+      </property>
+      <property name="Client1_Command" type="array">
+        <value type="string" value="xfce4-panel"/>
+      </property>
+      <property name="Client2_Command" type="array">
+        <value type="string" value="Thunar"/>
+        <value type="string" value="--daemon"/>
+      </property>
+      <property name="Client3_Command" type="array">
+        <value type="string" value="xfdesktop"/>
       </property>
     </property>
   </property>

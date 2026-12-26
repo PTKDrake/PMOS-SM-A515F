@@ -4,6 +4,18 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-26 22:31 +07
+
+- **Open, new and serious: the power firmware (ACPM) hung once**, 485 s after the start of 22:14 (`logs/test-runs/2026-12-26-acpm-hang/`, not in git). Its own log ends inside a read of PMIC
+  register 0x1b of bank 1: `mfd0_ipc` without the `mfd_ipc-` that ends every other one. From then on channel 2 takes nothing (tx front 0, rear 1): CPU and GPU cannot change voltage, the CPU stays
+  slow and the GPU loses jobs, the desktop stands still for 10 s at a time. Not in the two boots before. Only a real restart clears it. Why is not known;
+  the readings before it were voltage changes of the CPU and GPU like thousands of others, during repeated logins with a test user.
+- **Login to the RDP desktop took 40 s with KWin** (the owner, 22:15): KWin never reports to xfce4-session, which then waits 8 s for it and for each of the four parts after it.
+  `rdp-session` now starts the window manager itself (`samsung-a51-rdp` 1.14, installed): the parts follow each other within a second. Timed only while the firmware above hung,
+  so the whole time of a login is still to be measured.
+- **Restart in Xfce's menu does nothing but log out**: polkit wants a password for a session without a seat and `pkexec` is not installed. Proposed to the owner: `systemctl soft-reboot` for that button,
+  as a real restart waits for the power key at the bootloader warning. Not tried yet.
+
 ## Mobian, 2026-12-26 21:50 +07
 
 - **KWin manages the windows of the RDP desktop** (`samsung-a51-rdp` 1.13, `debian/files/rdp/wm`), xfwm4 steps in when it fails (tried: KWin killed). Installed; the owner's desktop

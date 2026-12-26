@@ -1,12 +1,16 @@
 #!/bin/sh
 # The window manager of the desktop for the PC: KWin, and Xfce's own when KWin is
-# missing or fails.  KWin takes its keys from kglobalacceld.
-if command -v kwin_x11 > /dev/null; then
+# missing or fails, or when ~/.config/a51-rdp-xfwm4 exists.  rdp-session starts it
+# and not xfce4-session: KWin never reports to that, which then waits 8 s for it
+# and for each of the parts that follow.
+c=${XDG_CONFIG_HOME:-$HOME/.config}
+if command -v kwin_x11 > /dev/null && [ ! -e "$c/a51-rdp-xfwm4" ]; then
+	# it takes its keys from this
 	for k in /usr/lib/*/libexec/kglobalacceld; do
 		[ ! -x "$k" ] || "$k" &
 	done
 	# the switch in Display (rdp-scale)
-	if [ -e "${XDG_CONFIG_HOME:-$HOME/.config}/a51-rdp-effects" ]; then
+	if [ -e "$c/a51-rdp-effects" ]; then
 		XDG_CONFIG_DIRS=/usr/share/samsung-a51/rdp/xdg-effects:${XDG_CONFIG_DIRS:-/etc/xdg}
 		# only what changed is copied to the screen, not all of it
 		export XDG_CONFIG_DIRS KWIN_USE_BUFFER_AGE=0

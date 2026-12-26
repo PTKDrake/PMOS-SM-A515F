@@ -54,7 +54,7 @@ xsetroot -solid '#4a1f3d' || true
 /usr/libexec/samsung-a51/rdp-sound &
 sound=$!
 
-dbus-run-session -- xfce4-session
+dbus-run-session -- sh -c '/usr/libexec/samsung-a51/rdp-wm & exec xfce4-session'
 status=$?
 kill "$sound" 2>/dev/null
 exit $status

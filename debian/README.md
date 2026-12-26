@@ -30,7 +30,7 @@ The PC decides the resolution, also when its window is resized; text, panels and
 KWin manages the windows (`files/rdp/wm`, `files/rdp/xdg/kwinrc`): Win+arrows or dragging to an edge halve and quarter the screen, Alt+Tab. It runs without its
 compositor, which costs a video up to half of its frames; *Window effects* in *Display* turns it on from the next login (overview with Win+W, tiles with Win+T, shadows, previews).
 If KWin is missing or fails, Xfce's xfwm4 takes over; to go back to it for good:
-`xfconf-query -c xfce4-session -p /sessions/Failsafe/Client0_Command -a -n -t string -s xfwm4` in the desktop, then log out.
+`touch ~/.config/a51-rdp-xfwm4`, then log out.
 Its sound goes to the PC, the phone keeps its speaker. Firefox opens in one of the two desktops at a time (one profile).
 To turn it off: `sudo systemctl disable --now xrdp xrdp-sesman`.
 
