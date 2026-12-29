@@ -4,6 +4,13 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-29 14:49 +07
+
+- **Ghostty (the owner installed 1.4.0) cannot use the phone's GPU**: it wants OpenGL 4.3, panfrost has 3.1 on the Mali-G72, and with the version forced the shaders do not link
+  (no storage buffers in vertex shaders). On the phone only, not in a package: `/usr/local/bin/ghostty` and a menu entry in `/usr/local/share/applications` let the CPU draw it (llvmpipe, 2 threads).
+  Works in the RDP desktop, but it redraws all the time: about a quarter of a core at 755x435, **nearly two cores maximised at 2560x1600, also idle**; cursor blinking, vsync, shader animation and the
+  title bar make no difference. For daily use another terminal is better.
+
 ## Mobian, 2026-12-29 13:46 +07
 
 - **The phone's screen asked for a password again and again** (the owner): "System policy prevents Wi-Fi scans". With an RDP session open polkit counts the programs of the phone's
