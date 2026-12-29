@@ -4,6 +4,16 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-29 11:55 +07
+
+- **Wi-Fi could not be changed from the RDP desktop** (the owner): its session has no seat, so polkit wanted a password nobody asked for, or refused.
+  `samsung-a51-rdp` 1.15 (installed) lets members of `sudo` scan, join, save networks and switch the Wi-Fi (`debian/files/rdp/polkit.rules`); switching off all networking stays refused.
+  Checked with `nmcli` inside the owner's own desktop session: permissions, a scan, a connection added and deleted. The menu itself and a change of network were not tried.
+  Leaving the Wi-Fi the client came through ends the remote connection.
+- **While connected, the list shows only the network in use**, on the phone's screen as well: the driver refuses every scan then (`wlbt_cfg_scan`), as the firmware
+  never runs such a scan and holds the data back meanwhile. Seen today: every scan since the join refused with -16. Another network can only be found after disconnecting,
+  which a remote user cannot do. Open: why the firmware does not scan while associated, as it does under Android; until then an action that disconnects, scans and joins again.
+
 ## Mobian, 2026-12-26 22:31 +07
 
 - **Open, new and serious: the power firmware (ACPM) hung once**, 485 s after the start of 22:14 (`logs/test-runs/2026-12-26-acpm-hang/`, not in git). Its own log ends inside a read of PMIC

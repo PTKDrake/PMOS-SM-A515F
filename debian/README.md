@@ -31,6 +31,7 @@ KWin manages the windows (`files/rdp/wm`, `files/rdp/xdg/kwinrc`): Win+arrows or
 compositor, which costs a video up to half of its frames; *Window effects* in *Display* turns it on from the next login (overview with Win+W, tiles with Win+T, shadows, previews).
 If KWin is missing or fails, Xfce's xfwm4 takes over; to go back to it for good:
 `touch ~/.config/a51-rdp-xfwm4`, then log out.
+Members of `sudo` may change the Wi-Fi from it (`files/rdp/polkit.rules`); while connected only the network in use is listed, as the driver cannot scan then.
 Its sound goes to the PC, the phone keeps its speaker. Firefox opens in one of the two desktops at a time (one profile).
 To turn it off: `sudo systemctl disable --now xrdp xrdp-sesman`.
 
