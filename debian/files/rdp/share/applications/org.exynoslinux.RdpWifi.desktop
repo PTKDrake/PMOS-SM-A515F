@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Wi-Fi networks
+Comment=Find and join another Wi-Fi network
+Keywords=wifi;wlan;wireless;network;internet;
+Exec=/usr/libexec/samsung-a51/rdp-wifi
+Icon=network-wireless
+Categories=GTK;Settings;X-XFCE-SettingsDialog;X-XFCE-HardwareSettings;
+OnlyShowIn=XFCE;

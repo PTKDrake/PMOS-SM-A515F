@@ -4,6 +4,13 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-29 13:40 +07
+
+- **"Wi-Fi networks" in the RDP desktop's menu finds and joins other networks** (`samsung-a51-rdp` 1.16, installed, `debian/files/rdp/wifi`), in place of the scan that the driver
+  refuses while connected: it leaves the network, scans, joins again (17 and 18 s in two runs, 16 to 26 networks) and lists what it found. When a network cannot be joined it goes back to the one before
+  (tried with a wrong password for the owner's network, the test profile is gone afterwards), and also when nobody chooses *Keep* within 3 minutes, as the PC may not reach the new address.
+  The window was tried in the owner's desktop with invented networks. **Not tried**: really changing to another network, and whether a connected PC survives the interruption (nobody was connected).
+
 ## Mobian, 2026-12-29 11:55 +07
 
 - **Wi-Fi could not be changed from the RDP desktop** (the owner): its session has no seat, so polkit wanted a password nobody asked for, or refused.
@@ -12,7 +19,7 @@ elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
   Leaving the Wi-Fi the client came through ends the remote connection.
 - **While connected, the list shows only the network in use**, on the phone's screen as well: the driver refuses every scan then (`wlbt_cfg_scan`), as the firmware
   never runs such a scan and holds the data back meanwhile. Seen today: every scan since the join refused with -16. Another network can only be found after disconnecting,
-  which a remote user cannot do. Open: why the firmware does not scan while associated, as it does under Android; until then an action that disconnects, scans and joins again.
+  which a remote user cannot do (13:40 has a way). Open: why the firmware does not scan while associated, as it does under Android.
 
 ## Mobian, 2026-12-26 22:31 +07
 
