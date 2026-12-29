@@ -4,6 +4,13 @@ A coding agent keeps this file current: what is true now, what is next.
 Newest state on top; trim history that no longer matters. Facts that live
 elsewhere (config.toml, docs/STATUS.md, git log) are linked, not copied.
 
+## Mobian, 2026-12-29 13:46 +07
+
+- **The phone's screen asked for a password again and again** (the owner): "System policy prevents Wi-Fi scans". With an RDP session open polkit counts the programs of the phone's
+  own desktop to that session too, which has no seat; Settings, open on its Wi-Fi page since 11:38, asked for every scan, and 39 prompts from before 1.15 were left in Phosh's queue.
+  Restarting NetworkManager cancelled them all, the page works; the rule of 1.15 answers Settings with yes, so they do not come back.
+  Other actions that polkit allows only at the phone may still ask there once while an RDP session exists.
+
 ## Mobian, 2026-12-29 13:40 +07
 
 - **"Wi-Fi networks" in the RDP desktop's menu finds and joins other networks** (`samsung-a51-rdp` 1.16, installed, `debian/files/rdp/wifi`), in place of the scan that the driver
